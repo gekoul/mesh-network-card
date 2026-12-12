@@ -47,4 +47,8 @@ export interface HomeAssistant {
   user?: { is_admin?: boolean };
   states: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown> }>;
   callWS<T = unknown>(msg: Record<string, unknown>): Promise<T>;
+  callApi?<T = unknown>(method: string, path: string, body?: unknown): Promise<T>;
+  entities?: Record<string, { entity_id: string; device_id?: string | null }>;
+  areas?: Record<string, { area_id: string; name: string; floor_id?: string | null }>;
+  floors?: Record<string, { floor_id: string; name: string; level?: number | null }>;
 }
