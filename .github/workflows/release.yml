@@ -2,7 +2,7 @@ name: Release
 
 # A release is made when package.json on main carries a version that has no tag yet:
 # bump "version", merge to main, and this workflow tests, tags and publishes it.
-# Versions with a hyphen (1.0.0-beta.1) are published as pre-releases; "-dev" versions are never released.
+# Versions with a hyphen (1.0.0-beta.1) and all 0.x versions are published as pre-releases; "-dev" versions are never released.
 on:
   push:
     branches: [main]
@@ -47,4 +47,4 @@ jobs:
           name: ${{ steps.v.outputs.tag }}
           files: dist/mesh-network-card.js
           generate_release_notes: true
-          prerelease: ${{ contains(steps.v.outputs.tag, '-') }}
+          prerelease: ${{ contains(steps.v.outputs.tag, '-') || startsWith(steps.v.outputs.tag, 'v0.') }}

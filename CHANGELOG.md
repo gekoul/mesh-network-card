@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+
+## 0.9.0 (2026-12-12) · pre-release
+First pre-release, for installation tests. Zigbee (ZHA) and Thread (Matter) in one card: tree and circle views, Both mode as a dual ring, info panel, phone layout, visual editor, English and Greek.
+- Gallery script (`npm run gallery`) for all views, networks, four themes and two widths.
+- Quality colours as text are mixed with the theme text colour, so pale theme colours stay readable on light backgrounds.
+- `floor_colors` accepts CSS colours only; saved state is validated; the device link navigates inside Home Assistant.
+- Faster on large meshes: no forced layouts per render, off-screen rows skip layout.
 - Visual editor on ha-form: networks, start network and view, height, refresh, backups, labels limit, Zigbee and Thread thresholds, border router name and area, hide list. Writes only the options you change. Labels and floor colours stay YAML-only.
 - Accessibility: tree semantics for rows and end devices; warning, error and offline text stay readable in light themes; axe checks in CI.
 - Views: toolbar (network, view, updated time, refresh, ZHA rescan with countdown), summary line per network, legend, floor and weak-only filters, backups toggle, collapse/expand. Tree view with quality-coloured connectors, end-device chips, "not reachable" and "no parent" sections, backup arcs on focus. Circle view by floor; Both mode is the dual ring (Zigbee circles outside, Thread hexagons inside, shared floor arcs). Info panel: network overview (uplinks by floor, Thread name, channel, border routers, partitions) or the focused node (path to root with floor crossings, link reports, backups, end devices, warnings, device link). Right panel on wide cards, overlay on medium, bottom sheets and a Filters sheet on phones. Keyboard: arrows move, Enter pins, Esc clears. Banners for loading, missing integration, non-admin user, timeout and failure. English and Greek. Theme variables only.
