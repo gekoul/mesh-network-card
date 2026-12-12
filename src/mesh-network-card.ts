@@ -84,11 +84,12 @@ export class MeshNetworkCard extends LitElement {
     this._view = config.default_view;
     this._backups = config.show_backups;
     const s = this._restore();
-    if (s.view) this._view = s.view;
-    if (s.floor !== undefined) this._floor = s.floor;
-    if (s.weak !== undefined) this._weak = s.weak;
-    if (s.backups !== undefined) this._backups = s.backups;
-    this._savedMode = s.mode;
+    // Saved state is untrusted input (another version, or edited by hand): take only well-formed values.
+    if (s.view === 'tree' || s.view === 'circle') this._view = s.view;
+    if (s.floor === null || typeof s.floor === 'string') this._floor = s.floor;
+    if (typeof s.weak === 'boolean') this._weak = s.weak;
+    if (typeof s.backups === 'boolean') this._backups = s.backups;
+    this._savedMode = s.mode === 'zigbee' || s.mode === 'thread' || s.mode === 'both' ? s.mode : undefined;
     this._started = false;
   }
 
@@ -99,7 +100,8 @@ export class MeshNetworkCard extends LitElement {
   override connectedCallback() {
     super.connectedCallback();
     document.addEventListener('visibilitychange', this._onVis);
-    this._ro = new ResizeObserver(() => requestAnimationFrame(() => this._measure()));
+    // Sizes are read only here, after the browser has laid out: reading them in updated() forced a full layout per render.
+    this._ro = new ResizeObserver(() => this._measure());
     this._ro.observe(this);
     if ('IntersectionObserver' in window) {
       this._io = new IntersectionObserver((e) => {
@@ -115,6 +117,7 @@ export class MeshNetworkCard extends LitElement {
     super.disconnectedCallback();
     document.removeEventListener('visibilitychange', this._onVis);
     this._ro?.disconnect();
+    this._roView = null;
     this._io?.disconnect();
     clearInterval(this._timer);
     clearInterval(this._rescanTimer);
@@ -148,9 +151,16 @@ export class MeshNetworkCard extends LitElement {
   }
 
   protected override updated() {
-    this._measure();
+    const v = this.renderRoot.querySelector('.view');
+    if (v !== this._roView) {
+      if (this._roView) this._ro?.unobserve(this._roView);
+      if (v) this._ro?.observe(v);
+      this._roView = v;
+    }
     this._drawTreeArcs();
   }
+
+  private _roView: Element | null = null;
 
   private _measure() {
     const w = this.getBoundingClientRect().width;
@@ -219,7 +229,8 @@ export class MeshNetworkCard extends LitElement {
   private _restore(): Saved {
     if (!this._config?.remember_state) return {};
     try {
-      return JSON.parse(localStorage.getItem(this._storeKey) || '{}');
+      const s = JSON.parse(localStorage.getItem(this._storeKey) || '{}');
+      return s && typeof s === 'object' && !Array.isArray(s) ? s : {};
     } catch {
       return {};
     }
@@ -245,6 +256,18 @@ export class MeshNetworkCard extends LitElement {
   private get _shown(): Network[] {
     return this._mode === 'both' ? this._nets : [this._mode];
   }
+  // One formatter per language: building an Intl formatter per render costs ~10 ms.
+  private _fmt?: { lang: string; f: Intl.DateTimeFormat };
+  private _timeFmt() {
+    const lang = this.hass?.locale?.language || this.hass?.language || 'en';
+    if (this._fmt?.lang !== lang) {
+      let f: Intl.DateTimeFormat;
+      try { f = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' }); } catch { f = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }); }
+      this._fmt = { lang, f };
+    }
+    return this._fmt.f;
+  }
+
   private get _views(): NetView[] {
     const out: NetView[] = [];
     for (const n of this._shown) {
@@ -340,7 +363,7 @@ export class MeshNetworkCard extends LitElement {
             ${(['tree', 'circle'] as ViewMode[]).map((v) => html`<button class=${this._view === v ? 'on' : ''} aria-pressed=${this._view === v}
               @click=${() => this._set({ view: v })}>${t(v)}</button>`)}</div>`}
       <span class="sp"></span>
-      ${last ? html`<span class="upd ${stale ? 'stale' : ''}">${t('updated', { time: last.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}</span>` : nothing}
+      ${last ? html`<span class="upd ${stale ? 'stale' : ''}">${t('updated', { time: this._timeFmt().format(last) })}</span>` : nothing}
       <button class="icon" title=${t('refresh')} aria-label=${t('refresh')} @click=${() => this._load()}>⟳</button>
       ${zig && !this._hidden('rescan')
         ? html`<button class="pill" ?disabled=${this._rescanLeft !== 0} @click=${() => this._rescan()}>${
@@ -457,7 +480,9 @@ export class MeshNetworkCard extends LitElement {
     if (!a) return;
     const cfg = this._config!;
     const min = v.net === 'zigbee' ? cfg.zigbee.min_lqi : cfg.thread.min_lqi;
-    const x = wrap.clientWidth - 150;
+    // Arcs run just left of the hops column, so they never cross its text.
+    const hopsEl = a.querySelector('.hops') as HTMLElement | null;
+    const x = hopsEl ? hopsEl.getBoundingClientRect().left - wrap.getBoundingClientRect().left - 6 : wrap.clientWidth - 150;
     const ya = a.offsetTop + a.offsetHeight / 2;
     const path = new Set(pathToRoot(v, focus));
     svgEl.setAttribute('width', String(wrap.clientWidth));

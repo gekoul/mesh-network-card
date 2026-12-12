@@ -10,7 +10,9 @@ export function localizer(hass?: HomeAssistant, forced?: string) {
   const lang = (forced || hass?.locale?.language || hass?.language || 'en').split('-')[0];
   const table = LANGS[lang] || en;
   return (key: Key, vars?: Record<string, string | number>) => {
-    let s = table[key] ?? (en as Record<string, string>)[key] ?? key;
+    // Singular: a <key>_one entry is used when n is 1.
+    const one = vars?.n === 1 ? (table[`${key}_one`] ?? (en as Record<string, string>)[`${key}_one`]) : undefined;
+    let s = one ?? table[key] ?? (en as Record<string, string>)[key] ?? key;
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
     return s;
   };

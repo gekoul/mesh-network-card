@@ -49,7 +49,7 @@
   "uplink": "Uplink",
   "hops": "Hops",
   "hops_n": "{n} hops",
-  "hops_short": "{n} hop",
+  "hops_short": "{n} hops",
   "route_source": "Route",
   "reported": "reported",
   "inferred": "inferred",
@@ -105,5 +105,13 @@
   "h_rescan": "Rescan button",
   "h_legend": "Legend",
   "h_summary": "Summary",
-  "h_info": "Info panel"
+  "h_info": "Info panel",
+  "s_routers_one": "{n} router",
+  "s_ends_one": "{n} end device",
+  "s_weak_one": "{n} weak uplink",
+  "s_hidden_one": "{n} router not reachable",
+  "s_orphans_one": "{n} end device without parent",
+  "s_unknown_one": "{n} unknown neighbour",
+  "hops_n_one": "{n} hop",
+  "hops_short_one": "{n} hop"
 }

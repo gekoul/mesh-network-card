@@ -1,10 +1,13 @@
 <!doctype html><html><head><meta charset="utf-8"><title>mesh-network-card harness</title>
 <style>
 body{margin:0;font-family:Roboto,"Segoe UI",sans-serif}
-body.dark{background:#111318;--primary-text-color:#e8eaf0;--secondary-text-color:#9aa3b5;--divider-color:rgba(255,255,255,.12);--card-background-color:#1e2330;--secondary-background-color:rgba(255,255,255,.06);--primary-color:#4f8cff;--text-primary-color:#fff;--disabled-text-color:#6b7280}
-body.light{background:#eef1f6;--primary-text-color:#1d2433;--secondary-text-color:#5b6478;--divider-color:rgba(0,0,0,.12);--card-background-color:#fff;--secondary-background-color:rgba(0,0,0,.04);--primary-color:#2563d9;--text-primary-color:#fff;--disabled-text-color:#9ca3af}
+/* Home Assistant default themes (frontend defaults); "dark"/"light" are aliases. */
+body.ha-dark,body.dark{--primary-background-color:#111111;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--disabled-text-color:#6f6f6f;--divider-color:rgba(225,225,225,.12);--card-background-color:#1c1c1c;--secondary-background-color:#282828;--primary-color:#03a9f4;--text-primary-color:#fff;--success-color:#43a047;--warning-color:#ffa600;--error-color:#db4437}
+body.ha-light,body.light{--primary-background-color:#fafafa;--primary-text-color:#212121;--secondary-text-color:#727272;--disabled-text-color:#bdbdbd;--divider-color:rgba(0,0,0,.12);--card-background-color:#fff;--secondary-background-color:#e5e5e5;--primary-color:#03a9f4;--text-primary-color:#fff;--success-color:#43a047;--warning-color:#ffa600;--error-color:#db4437}
+body{background:var(--lovelace-background,var(--background-image,var(--primary-background-color)));min-height:100vh}
 #w{padding:16px;box-sizing:border-box}
-ha-card{display:block;background:var(--card-background-color);border-radius:14px;border:1px solid var(--divider-color)}
+/* As HA draws ha-card. */
+ha-card{display:block;background:var(--ha-card-background,var(--card-background-color));backdrop-filter:var(--ha-card-backdrop-filter,none);-webkit-backdrop-filter:var(--ha-card-backdrop-filter,none);border-radius:var(--ha-card-border-radius,12px);border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color));box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color)}
 </style>
 <script>
 // Stand-ins for Home Assistant elements.
@@ -19,7 +22,13 @@ customElements.define('ha-icon', class extends HTMLElement {
 <script type="module">
 // Query: ?cfg=<json>&lang=<code>&w=<px>&h=<px>&theme=dark|light&admin=0&fail=zigbee|thread&components=zha,matter
 const q = new URLSearchParams(location.search);
-document.body.className = q.get('theme') || 'dark';
+const theme = q.get('theme') || 'dark';
+document.body.className = theme;
+// Frosted Glass: variables extracted by scripts/gallery.mjs into .local/themes/<fg|fgl>.json.
+if (theme === 'fg' || theme === 'fgl') {
+  const vars = await fetch(`/.local/themes/${theme}.json`).then((r) => r.json());
+  for (const [k, v] of Object.entries(vars)) document.body.style.setProperty(`--${k}`, v);
+}
 const cfg = JSON.parse(q.get('cfg') || '{}');
 const get = (f) => fetch('/test/fixtures/' + f).then((r) => r.json());
 const [zha, thread, reg] = await Promise.all([get('zha-house-a.json'), get('thread-house-a.json'), get('registry-house-a.json')]);
@@ -36,7 +45,7 @@ window.hass = {
   async callWS(msg) {
     window.calls.push(msg.type);
     switch (msg.type) {
-      case 'zha/devices': if (fail === 'zigbee') throw { code: 'unknown_command', message: 'Unknown command.' }; return structuredClone(zha);
+      case 'zha/devices': { if (fail === 'zigbee') throw { code: 'unknown_command', message: 'Unknown command.' }; const d = structuredClone(zha); window.tZha = performance.now(); return d; }
       case 'zha/topology/update': return null;
       case 'config/area_registry/list': return reg.areas;
       case 'config/floor_registry/list': return reg.floors;

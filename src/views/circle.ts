@@ -2,7 +2,7 @@
 import { html, nothing, svg, type SVGTemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { arcPath, curve, hexPath, layoutRings, polar } from './circle-layout';
-import { ariaLabel, filtering, matches, minLqi, pathToRoot, qOf, QCOL, truncate, type NetView, type ViewCtx } from './common';
+import { ariaLabel, filtering, matches, minLqi, pathToRoot, qOf, QCOL, truncate, truncateMid, type NetView, type ViewCtx } from './common';
 
 export function renderCircle(views: NetView[], c: ViewCtx, W: number, H: number) {
   if (W < 50 || H < 50) return html``;
@@ -92,7 +92,7 @@ export function renderCircle(views: NetView[], c: ViewCtx, W: number, H: number)
         const flip = Math.cos(P.a) < 0;
         const lp = polar(L, P.a, labelR);
         R.labels.push(svg`<text class="label ${n.available ? '' : 'offtxt'} ${dim(v, id) ? 'dim' : ''} ${focus === id ? 'focus' : ''}" x=${lp.x} y=${lp.y}
-          text-anchor=${flip ? 'end' : 'start'} transform="rotate(${flip ? deg + 180 : deg} ${lp.x} ${lp.y})">${truncate(n.label, chars)}<title>${n.name}</title></text>`);
+          text-anchor=${flip ? 'end' : 'start'} transform="rotate(${flip ? deg + 180 : deg} ${lp.x} ${lp.y})">${truncateMid(n.label, chars)}<title>${n.name}</title></text>`);
       }
     }
 

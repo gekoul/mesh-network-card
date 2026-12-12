@@ -2,7 +2,15 @@
 import { html, nothing } from 'lit';
 import type { Key } from '../localize';
 import { linkKey } from '../model';
-import { minLqi, pathToRoot, qOf, QCOL, rawText, type NetView, type ViewCtx } from './common';
+import { minLqi, pathToRoot, qOf, QINK, rawText, type NetView, type ViewCtx } from './common';
+
+/** In-app navigation, as HA's own links do: no full page reload. Modified clicks open a new tab as usual. */
+function navigate(e: MouseEvent) {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  history.pushState(null, '', (e.currentTarget as HTMLAnchorElement).getAttribute('href'));
+  window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+}
 
 export function renderInfo(views: NetView[], c: ViewCtx, onClose?: () => void) {
   const id = c.pin ?? c.hover;
@@ -68,7 +76,7 @@ function node(v: NetView, id: string, c: ViewCtx) {
     ${model ? html`<div class="sub">${model}</div>` : nothing}
     ${n.role !== 'root'
       ? html`<div class="kv"><span>${t('hops')}</span><b>${hops ?? '–'}</b></div>
-        <div class="kv"><span>${t('uplink')}</span><b style="color:${QCOL[qq]}">${rawText(raw)} · ${t(`q_${qq}` as Key)}</b></div>
+        <div class="kv"><span>${t('uplink')}</span><b style="color:${QINK(qq)}">${rawText(raw)} · ${t(`q_${qq}` as Key)}</b></div>
         ${n.role === 'router' && p
           ? html`<div class="kv"><span>${t('route_source')}</span><b>${v.topo.inferred.has(id) ? t('inferred') : t('reported')}</b></div>`
           : nothing}`
@@ -88,12 +96,12 @@ function node(v: NetView, id: string, c: ViewCtx) {
       ? html`<div class="kv"><span>${t('last_message')}</span><b>${n.hw.lqi != null ? `${t('lqi')} ${n.hw.lqi}` : ''}${n.hw.rssi != null ? ` · ${n.hw.rssi} dBm` : ''}</b></div>`
       : nothing}
     ${backups.length
-      ? html`<div class="k">${t('backups')}</div>${backups.map((b) => html`<div class="kv link" @click=${() => c.onPin(b.id)}><span>${lab(b.id)}</span><b style="color:${QCOL[qOf(v, b.raw, c.cfg)]}">${b.raw}</b></div>`)}`
+      ? html`<div class="k">${t('backups')}</div>${backups.map((b) => html`<div class="kv link" @click=${() => c.onPin(b.id)}><span>${lab(b.id)}</span><b style="color:${QINK(qOf(v, b.raw, c.cfg))}">${b.raw}</b></div>`)}`
       : nothing}
     ${ends.length
       ? html`<div class="k">${t('end_devices_n', { n: ends.length })}</div><div class="list">${ends.map((e) => html`<a @click=${() => c.onPin(e)} class=${v.g.nodes.get(e)!.available ? '' : 'offtxt'}>${lab(e)}</a>`)}</div>`
       : nothing}
     ${routersBehind ? html`<div class="kv"><span>${t('routers_behind')}</span><b>${routersBehind}</b></div>` : nothing}
     ${warns.map((w) => html`<div class="warn">${w}</div>`)}
-    ${n.deviceId ? html`<a class="open" href="/config/devices/device/${n.deviceId}" target="_top">${t('open_device')}</a>` : nothing}`;
+    ${n.deviceId ? html`<a class="open" href=${`/config/devices/device/${encodeURIComponent(n.deviceId)}`} @click=${navigate}>${t('open_device')}</a>` : nothing}`;
 }

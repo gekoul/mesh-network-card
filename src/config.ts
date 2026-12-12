@@ -31,6 +31,19 @@ export interface Normalised {
   warnings: string[];
 }
 
+/** A CSS colour and nothing else: it goes into a style attribute. */
+const COLOUR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|oklch|lab|lch)\([\d\s.,%/+-]+\)|var\(--[\w-]+\)|[a-z]{3,20})$/i;
+
+function cleanColours(raw: unknown, warnings: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'string' && COLOUR.test(v.trim())) out[k] = v.trim();
+    else warnings.push(`floor_colors.${k} is not a colour; ignored`);
+  }
+  return out;
+}
+
 /** Applies defaults and validates. Throws on values the card cannot work with; unknown keys only warn. */
 export function normaliseConfig(raw: unknown): Normalised {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid configuration');
@@ -75,7 +88,7 @@ export function normaliseConfig(raw: unknown): Normalised {
     height: String(c.height ?? DEFAULTS.height),
     refresh_interval: refresh,
     labels: { ...(c.labels ?? {}) },
-    floor_colors: { ...(c.floor_colors ?? {}) },
+    floor_colors: cleanColours(c.floor_colors, warnings),
     hide: hide.filter((h) => HIDE_KEYS.includes(h as HideKey)) as HideKey[],
     zigbee: { ...DEFAULTS.zigbee, ...(c.zigbee ?? {}) },
     thread: { ...DEFAULTS.thread, ...(c.thread ?? {}) },

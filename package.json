@@ -16,7 +16,8 @@
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "fixtures": "node scripts/sanitise-fixtures.mjs"
+    "fixtures": "node scripts/sanitise-fixtures.mjs",
+    "gallery": "node scripts/gallery.mjs"
   },
   "dependencies": {
     "lit": "^3.3.0"

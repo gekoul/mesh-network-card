@@ -42,4 +42,12 @@ describe('normaliseConfig', () => {
     expect(normaliseConfig({ networks: 'thread' }).config.networks).toEqual(['thread']);
     expect(normaliseConfig({ networks: ['zigbee', 'zigbee'] }).config.networks).toEqual(['zigbee']);
   });
+
+  it("keeps floor colours that are CSS colours and drops anything else (they go into a style attribute)", () => {
+    const { config, warnings } = normaliseConfig({
+      floor_colors: { a: "#4a90d9", b: "rgb(10, 20, 30)", c: "var(--accent-color)", d: "teal", e: "red; background:url(https://x)", f: 12 },
+    });
+    expect(config.floor_colors).toEqual({ a: "#4a90d9", b: "rgb(10, 20, 30)", c: "var(--accent-color)", d: "teal" });
+    expect(warnings.filter((w) => w.startsWith("floor_colors"))).toHaveLength(2);
+  });
 });

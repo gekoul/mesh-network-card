@@ -11,6 +11,10 @@ export const ICONS: Record<Kind, string> = {
   temp: 'mdi:thermometer', button: 'mdi:gesture-tap-button', vibration: 'mdi:vibrate', end: 'mdi:radiobox-marked',
 };
 
+/** Quality colours for text: mixed with the text colour so pale theme colours stay readable on light backgrounds. */
+const ink = (c: string) => `color-mix(in srgb, ${c} 55%, var(--primary-text-color, #888))`;
+export const QINK = (q: Quality): string => (q === 'unknown' ? 'var(--secondary-text-color)' : ink(QCOL[q]));
+
 export const QCOL: Record<Quality, string> = {
   good: 'var(--success-color, #1D9E75)',
   fair: 'var(--warning-color, #EF9F27)',
@@ -75,6 +79,14 @@ export function pathToRoot(v: NetView, id: string | null): string[] {
 }
 
 export const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+/** Shortens in the middle, keeping the end that tells similar names apart. */
+export function truncateMid(s: string, n: number): string {
+  if (n <= 0) return '';
+  if (s.length <= n) return s;
+  const head = Math.max(1, Math.ceil((n - 1) * 0.35));
+  return s.slice(0, head) + '…' + s.slice(s.length - (n - 1 - head));
+}
 export const rawText = (raw: number | undefined) => (raw == null || raw < 0 ? '–' : String(raw));
 
 /** Role, uplink, hops and state, without the name: spoken after the visible name of a tree row. */

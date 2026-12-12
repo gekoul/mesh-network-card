@@ -94,6 +94,8 @@ export const styles = css`
   .num.lqi { font-weight: 600; }
   .bar { height: 5px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
   .bar i { display: block; height: 100%; border-radius: 3px; }
+  /* Off-screen rows skip layout and paint: large meshes render in one frame. */
+  .tree .row, .tree .chips { content-visibility: auto; contain-intrinsic-size: auto 36px; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 1px 14px 5px calc(var(--depth) * var(--ind, 36px) + 64px); }
   .chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 1px 8px 1px 5px; border: 1px solid var(--divider-color); border-radius: 999px; color: var(--secondary-text-color); cursor: pointer; --mdc-icon-size: 13px; }
   .chip b { font-weight: 600; margin-left: 2px; }
