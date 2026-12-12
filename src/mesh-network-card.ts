@@ -186,12 +186,14 @@ export class MeshNetworkCard extends LitElement {
       for (const n of nets) if (!next[n]?.graph) next[n] = { status: 'loading' };
       this._state = next;
       const reg = await fetchRegistries(this.hass);
-      const res = await Promise.all(nets.map((n) => loadNetwork(this.hass!, n, this._config!, reg)));
+      // Each network is shown as soon as it arrives: a slow Matter server must not hold back Zigbee.
+      await Promise.all(nets.map(async (n) => {
+        const r = await loadNetwork(this.hass!, n, this._config!, reg);
+        const prev = this._state[n];
+        this._state = { ...this._state, [n]: r.status === 'error' && prev?.graph ? { ...prev, status: 'error', error: r.error } : r };
+      }));
       const out: Partial<Record<Network, NetState>> = {};
-      nets.forEach((n, i) => {
-        const r = res[i], prev = this._state[n];
-        out[n] = r.status === 'error' && prev?.graph ? { ...prev, status: 'error', error: r.error } : r;
-      });
+      for (const n of nets) out[n] = this._state[n];
       this._state = out;
       const exists = (id: string | null) => !!id && nets.some((n) => out[n]?.graph?.nodes.has(id));
       if (!exists(this._pin)) this._pin = null;
@@ -411,7 +413,7 @@ export class MeshNetworkCard extends LitElement {
         html`<b>${t('s_routers', { n: s.routers })} · ${t('s_ends', { n: s.ends })}</b>`,
         html`${t(v.net === 'zigbee' ? 's_direct_zigbee' : 's_direct_thread', { n: s.direct })}`,
         html`${t('s_deepest', { n: s.deepest })}`,
-        html`<span class=${s.weakUplinks ? 'warnc' : ''}>${t('s_weak', { n: s.weakUplinks })}</span>`,
+        html`<span class=${s.weakUplinks ? 'warnc' : ''} title=${t('s_weak_tip')}>${t('s_weak', { n: s.weakUplinks })}${s.weakUplinks && s.weakRouterUplinks !== s.weakUplinks ? ` (${t('s_weak_routers', { n: s.weakRouterUplinks })})` : ''}</span>`,
         s.offline ? html`<span class="err">${t('s_offline', { n: s.offline })}</span>` : null,
         html`${t('s_cross', { n: s.crossFloor, m: s.routers })}`,
         s.hidden ? html`<span class="err">${t('s_hidden', { n: s.hidden })}</span>` : null,

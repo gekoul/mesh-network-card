@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.9.1 (2026-12-12) · pre-release
+Fixes from the first days of the soak in Aida's Home.
+- Each network is drawn as soon as its data arrives: a slow Matter server no longer holds back Zigbee (it took about a minute on a live install).
+- The weak-uplinks count covers routers and end devices; the summary now also gives the routers among them, and a tooltip says what is counted.
+- Phone layout: hop counts stay on one line.
+- Section headings ("Not reachable", "No parent") use the readable quality text colour in light themes.
+
 ## 0.9.0 (2026-12-12) · pre-release
 First pre-release, for installation tests. Zigbee (ZHA) and Thread (Matter) in one card: tree and circle views, Both mode as a dual ring, info panel, phone layout, visual editor, English and Greek.
 - Gallery script (`npm run gallery`) for all views, networks, four themes and two widths.

@@ -13,7 +13,10 @@ export interface TopologyStats {
   ends: number;
   direct: number;
   deepest: number;
+  /** Weak links to the parent, routers and end devices. */
   weakUplinks: number;
+  /** The routers among weakUplinks. */
+  weakRouterUplinks: number;
   offline: number;
   crossFloor: number;
   /** Router uplinks by floor, keyed "fromFloorId→toFloorId" ("none" for no floor). */
@@ -146,12 +149,14 @@ export function computeTopology(g: MeshGraph, cfg: Pick<CardConfig, 'zigbee'>): 
     if (from !== to) crossFloor++;
   }
   const withUplink = [...routers, ...endNodes].filter((n) => parent.get(n.id));
+  const weak = withUplink.filter((n) => quality(g.protocol, plqi.get(n.id), cfg) === 'poor');
   const stats: TopologyStats = {
     routers: routers.length,
     ends: endNodes.length,
     direct: routers.filter((n) => hops.get(n.id) === 1).length,
     deepest: Math.max(0, ...routers.map((n) => hops.get(n.id) ?? 0)),
-    weakUplinks: withUplink.filter((n) => quality(g.protocol, plqi.get(n.id), cfg) === 'poor').length,
+    weakUplinks: weak.length,
+    weakRouterUplinks: weak.filter((n) => n.role === 'router').length,
     offline: [...N.values()].filter((n) => !n.available).length,
     crossFloor,
     floorMatrix,

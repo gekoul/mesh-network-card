@@ -72,7 +72,7 @@ export const styles = css`
   svg.arcs { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
   .tarc { fill: none; stroke-width: 1.6; stroke-dasharray: 4 3; }
   .treehead { margin: 10px 14px 4px; font-size: 13px; font-weight: 600; }
-  .section { margin: 14px 14px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--mesh-poor); }
+  .section { margin: 14px 14px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: color-mix(in srgb, var(--mesh-poor) 55%, var(--primary-text-color)); }
   .row { display: grid; grid-template-columns: calc(var(--depth) * var(--ind) + 6px) 18px 26px minmax(0, 1fr) 54px 40px 70px; align-items: center;
     gap: 6px; padding: 3px 14px 3px 8px; min-height: 30px; cursor: pointer; outline: none; transition: opacity .12s, background .12s; }
   .row:hover, .row:focus-visible, .row.sel { background: var(--secondary-background-color, rgba(127,127,127,.08)); }
@@ -90,7 +90,7 @@ export const styles = css`
   .name { min-width: 0; display: flex; gap: 8px; align-items: baseline; overflow: hidden; white-space: nowrap; }
   .lbl { color: var(--primary-text-color); overflow: hidden; text-overflow: ellipsis; }
   .meta { color: var(--secondary-text-color); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
-  .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--secondary-text-color); }
+  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 12px; color: var(--secondary-text-color); }
   .num.lqi { font-weight: 600; }
   .bar { height: 5px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
   .bar i { display: block; height: 100%; border-radius: 3px; }
@@ -128,7 +128,7 @@ export const styles = css`
   .dim { opacity: .14; }
   .floorarc.dim, .floorname.dim { opacity: .25; }
 
-  ha-card.phone .row { grid-template-columns: calc(var(--depth) * var(--ind) + 4px) 16px 24px minmax(0, 1fr) 30px 34px; padding-right: 8px; }
+  ha-card.phone .row { grid-template-columns: calc(var(--depth) * var(--ind) + 4px) 16px 24px minmax(0, 1fr) 44px 34px; padding-right: 8px; }
   ha-card.phone .row .bar { display: none; }
   ha-card.phone .chips { padding-left: calc(var(--depth) * var(--ind, 18px) + 50px); }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

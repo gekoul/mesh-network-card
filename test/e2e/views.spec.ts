@@ -99,6 +99,15 @@ test('an integration that is missing shows a banner; the other network still ren
   expect(await inCard(page, '.tree .row').count()).toBeGreaterThan(30);
 });
 
+test('a slow network does not hold back the other one', async ({ page }) => {
+  await load(page, { default_network: 'both' }, '&slow=thread');
+  await expect(inCard(page, '.banner.muted')).toContainText('Thread');
+  expect(await inCard(page, '.tree .row').count()).toBeGreaterThan(30);
+  await page.evaluate(() => (window as any).release());
+  await settled(page);
+  await expect(inCard(page, '.treehead')).toHaveText(['Zigbee', 'Thread']);
+});
+
 test('a non-admin user gets the admin message and no admin calls', async ({ page }) => {
   await load(page, { default_network: 'zigbee' }, '&admin=0');
   await settled(page);

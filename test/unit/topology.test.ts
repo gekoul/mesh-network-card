@@ -59,7 +59,7 @@ describe('computeTopology', () => {
     const f = (id: string) => ({ floor: { id, name: id, level: 0, colorIndex: id === 'up' ? 0 : 1 } });
     const t = computeTopology(graph([node('C', 'root', f('down')), node('R1', 'router', f('down')), node('R2', 'router', { ...f('up'), available: false }), node('E', 'end', f('up'))],
       [['C', 'R1', 200], ['R1', 'R2', 50]], [['R1', 'C'], ['R2', 'R1']], [['E', 'R2', 200]]), cfg);
-    expect(t.stats).toMatchObject({ routers: 2, ends: 1, direct: 1, deepest: 2, weakUplinks: 1, offline: 1, crossFloor: 1, orphans: 0, hidden: 0 });
+    expect(t.stats).toMatchObject({ routers: 2, ends: 1, direct: 1, deepest: 2, weakUplinks: 1, weakRouterUplinks: 1, offline: 1, crossFloor: 1, orphans: 0, hidden: 0 });
     expect(t.stats.floorMatrix).toEqual({ 'up→down': 1, 'down→down': 1 });
     expect(linkKey('b', 'a')).toBe(linkKey('a', 'b'));
   });

@@ -20,7 +20,7 @@ customElements.define('ha-icon', class extends HTMLElement {
 <script type="module" src="../dist/mesh-network-card.js"></script>
 </head><body><div id="w"></div>
 <script type="module">
-// Query: ?cfg=<json>&lang=<code>&w=<px>&h=<px>&theme=dark|light&admin=0&fail=zigbee|thread&components=zha,matter
+// Query: ?cfg=<json>&lang=<code>&w=<px>&h=<px>&theme=dark|light&admin=0&fail=zigbee|thread&slow=zigbee|thread&components=zha,matter
 const q = new URLSearchParams(location.search);
 const theme = q.get('theme') || 'dark';
 document.body.className = theme;
@@ -35,6 +35,9 @@ const [zha, thread, reg] = await Promise.all([get('zha-house-a.json'), get('thre
 const nodeOf = (dev) => thread.nodes.find((n) => n.node_id === parseInt(dev.identifiers[0][1].split('-')[1], 16));
 const hex = (b64) => [...atob(b64)].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
 const fail = q.get('fail') || '';
+// slow=<net>: that network's first call waits until the test calls window.release().
+const slow = q.get('slow') || '';
+const gate = new Promise((r) => (window.release = r));
 window.calls = [];
 window.hass = {
   language: q.get('lang') || 'en',
@@ -45,13 +48,13 @@ window.hass = {
   async callWS(msg) {
     window.calls.push(msg.type);
     switch (msg.type) {
-      case 'zha/devices': { if (fail === 'zigbee') throw { code: 'unknown_command', message: 'Unknown command.' }; const d = structuredClone(zha); window.tZha = performance.now(); return d; }
+      case 'zha/devices': { if (slow === 'zigbee') await gate; if (fail === 'zigbee') throw { code: 'unknown_command', message: 'Unknown command.' }; const d = structuredClone(zha); window.tZha = performance.now(); return d; }
       case 'zha/topology/update': return null;
       case 'config/area_registry/list': return reg.areas;
       case 'config/floor_registry/list': return reg.floors;
       case 'config_entries/get': if (fail === 'thread') return []; return [{ entry_id: thread.matter_entry_id, state: 'loaded' }];
       case 'config/device_registry/list': return thread.devices;
-      case 'otbr/info': return { otbr: { extended_address: thread.otbr.extended_address, channel: thread.otbr.channel } };
+      case 'otbr/info': if (slow === 'thread') await gate; return { otbr: { extended_address: thread.otbr.extended_address, channel: thread.otbr.channel } };
       case 'matter/node_diagnostics': {
         const d = thread.devices.find((x) => x.id === msg.device_id), n = d && nodeOf(d);
         if (!n) throw { code: 'not_found', message: 'not found' };
