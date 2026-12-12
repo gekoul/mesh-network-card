@@ -1,6 +1,6 @@
 // Tree view (spec §6.2): indented router rows from the root, end devices as chips under their parent.
 import { html, nothing, type TemplateResult } from 'lit';
-import { ariaLabel, filtering, ICONS, isWeak, matches, pathToRoot, qOf, QCOL, rawText, type NetView, type ViewCtx } from './common';
+import { ariaDesc, filtering, ICONS, isWeak, matches, pathToRoot, qOf, QCOL, rawText, type NetView, type ViewCtx } from './common';
 
 /** Rows in display order, honouring collapse and filters. ctx = shown only as an ancestor of a match. */
 export function treeRows(v: NetView, c: ViewCtx): { id: string; depth: number; ctx: boolean }[] {
@@ -50,10 +50,10 @@ function chip(v: NetView, e: string, c: ViewCtx) {
   const n = v.g.nodes.get(e)!;
   const raw = v.topo.plqi.get(e);
   const qq = qOf(v, raw, c.cfg);
-  return html`<span class="chip ${n.available ? '' : 'off'} ${c.pin === e ? 'sel' : ''}" tabindex="0" role="button" title=${n.name}
-    aria-label=${ariaLabel(v, n, c.t, c.cfg)} @click=${(ev: Event) => { ev.stopPropagation(); c.onPin(c.pin === e ? null : e); }}
+  return html`<span class="chip ${n.available ? '' : 'off'} ${c.pin === e ? 'sel' : ''}" tabindex="0" role="treeitem" aria-selected=${c.pin === e ? "true" : "false"} title=${n.name}
+    @click=${(ev: Event) => { ev.stopPropagation(); c.onPin(c.pin === e ? null : e); }}
     @keydown=${(ev: KeyboardEvent) => { if (ev.key === 'Enter') c.onPin(e); }}>
-    <ha-icon .icon=${ICONS[n.kind]}></ha-icon>${n.label}<b style="color:${n.available ? QCOL[qq] : QCOL.poor}">${n.available ? rawText(raw) : c.t('off')}</b></span>`;
+    <ha-icon .icon=${ICONS[n.kind]}></ha-icon>${n.label}<span class="sr">${ariaDesc(v, n, c.t, c.cfg)}</span><b style="color:${n.available ? QCOL[qq] : QCOL.poor}">${n.available ? rawText(raw) : c.t('off')}</b></span>`;
 }
 
 export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateResult {
@@ -76,20 +76,21 @@ export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateRe
     const meta = [n.prefix && n.prefix !== n.label ? n.prefix : '', n.area?.name ?? ''].filter(Boolean).join(' · ');
     const [sr, se] = closed ? subtree(v, id) : [0, 0];
     return html`<div class="row ${ctx ? 'ctx' : ''} ${focus && !onPath.has(id) ? 'dim' : ''} ${onPath.has(id) ? 'path' : ''} ${c.pin === id ? 'sel' : ''} ${isWeak(v, id, c.cfg) ? 'weak' : ''}"
-        data-id=${id} tabindex="0" role="button" aria-label=${ariaLabel(v, n, c.t, c.cfg)} style="--depth:${depth};--ind:${ind}px"
+        data-id=${id} tabindex="0" role="treeitem" aria-level=${depth + 1} aria-selected=${c.pin === id ? "true" : "false"}
+        aria-expanded=${kids.length ? String(!closed) : nothing} style="--depth:${depth};--ind:${ind}px"
         @mouseenter=${() => c.onHover(id)} @mouseleave=${() => c.onHover(null)}
         @click=${(ev: Event) => { ev.stopPropagation(); c.onPin(c.pin === id ? null : id); }}
         @keydown=${(e: KeyboardEvent) => c.onKey(e, id, order)}>
         <span class="lead">${depth ? html`<span class="conn ${qq} ${v.topo.inferred.has(id) ? 'inferred' : ''}" style="--q:${n.available ? QCOL[qq] : QCOL.poor}"></span>` : nothing}</span>
         ${kids.length
-          ? html`<button class="tog" aria-label=${closed ? c.t('expand') : c.t('collapse')} aria-expanded=${!closed}
+          ? html`<button class="tog" tabindex="-1" aria-label=${closed ? c.t('expand') : c.t('collapse')}
               @click=${(e: Event) => { e.stopPropagation(); c.onToggle(id); }}>${closed ? '▸' : '▾'}</button>`
           : html`<span class="tog"></span>`}
         ${badge(v, id)}
-        <span class="name"><span class="lbl ${n.available ? '' : 'offtxt'}">${n.label}</span>${meta && !c.phone ? html`<span class="meta">${meta}</span>` : nothing}
+        <span class="name"><span class="lbl ${n.available ? '' : 'offtxt'}">${n.label}</span><span class="sr">${ariaDesc(v, n, c.t, c.cfg)}</span>${meta && !c.phone ? html`<span class="meta">${meta}</span>` : nothing}
           ${closed ? html`<span class="meta more">${c.t('collapsed_n', { r: sr, e: se })}</span>` : nothing}</span>
         <span class="num hops">${hops ? c.t('hops_short', { n: hops }) : ''}</span>
-        <span class="num lqi" style="color:${n.role === 'root' ? 'inherit' : n.available ? QCOL[qq] : QCOL.poor}">${n.role === 'root' ? '' : n.available ? rawText(raw) : c.t('off')}</span>
+        <span class="num lqi" style="color:${n.role === 'root' ? 'inherit' : n.available ? QCOL[qq] : 'var(--secondary-text-color)'}">${n.role === 'root' ? '' : n.available ? rawText(raw) : c.t('off')}</span>
         <span class="bar">${n.role === 'root' || raw == null || raw < 0 ? nothing : html`<i style="width:${Math.round((100 * raw) / max)}%;background:${QCOL[qq]}"></i>`}</span>
       </div>
       ${ends.length && !closed ? html`<div class="chips" style="--depth:${depth};--ind:${ind}px">${ends.map((e) => chip(v, e, c))}</div>` : nothing}`;
@@ -97,7 +98,7 @@ export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateRe
 
   const orphans = v.topo.orphans.filter((e) => !filt || endMatches(v, e, c));
   const hidden = v.topo.hidden.filter((id) => !filt || matches(v, id, c, c.cfg));
-  return html`<div class="tree" data-net=${v.net}>
+  return html`<div class="tree" role="tree" aria-label=${c.t(v.net)} data-net=${v.net}>
     ${heading ? html`<h3 class="treehead">${heading}</h3>` : nothing}
     ${rows.map((r) => row(r.id, r.depth, r.ctx))}
     ${!rows.length && filt ? html`<div class="empty">${c.t('no_match')}</div>` : nothing}

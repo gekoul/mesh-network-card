@@ -1,0 +1,19 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { load, settled } from './helpers';
+
+const cases: [string, Record<string, unknown>, string][] = [
+  ['zigbee tree, dark', { default_network: 'zigbee', default_view: 'tree' }, '&theme=dark'],
+  ['both circle, light', { default_network: 'both', default_view: 'circle' }, '&theme=light'],
+  ['thread tree, phone', { default_network: 'thread', default_view: 'tree' }, '&theme=light&w=390&h=780'],
+];
+
+for (const [name, cfg, extra] of cases)
+  test(`axe: no serious or critical violations (${name})`, async ({ page }) => {
+    await load(page, cfg, extra);
+    await settled(page);
+    // Active buttons take the theme's primary colour and its text colour: the theme decides that contrast, not the card.
+    const r = await new AxeBuilder({ page }).include('mesh-network-card').exclude([['mesh-network-card', 'button.on']]).analyze();
+    const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(bad.map((v) => `${v.id}: ${v.nodes.length} × ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  });

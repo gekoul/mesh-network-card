@@ -390,7 +390,7 @@ export class MeshNetworkCard extends LitElement {
         s.orphans ? html`<span class="err">${t('s_orphans', { n: s.orphans })}</span>` : null,
         s.unknownNeighbours ? html`${t('s_unknown', { n: s.unknownNeighbours })}` : null,
       ].filter((b) => b !== null);
-      return html`<div class="sline">${views.length > 1 ? html`<span class="tag">${t(v.net)}</span>` : nothing}${bits.map((b, i) => html`${i ? ' · ' : ''}${b}`)}${v.g.warnings.map((w) => html`<span class="warnc"> · ${w}</span>`)}</div>`;
+      return html`<div class="sline">${views.length > 1 ? html`<span class="tag">${t(v.net)}</span>` : nothing}${bits.map((b, i) => html`${i ? ' · ' : ''}${b}`)}${v.g.warnings.map((w) => html` · <span class="warnc">${w}</span>`)}</div>`;
     })}</div>`;
   }
 

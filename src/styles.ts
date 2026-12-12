@@ -16,13 +16,15 @@ export const styles = css`
   .icon { border: none; background: transparent; font-size: 16px; color: var(--secondary-text-color); padding: 2px 6px; border-radius: 50%; }
   .icon:hover { background: var(--secondary-background-color); }
   .upd { font-size: 12px; color: var(--secondary-text-color); }
-  .upd.stale { color: var(--mesh-fair); font-weight: 600; }
+  .upd.stale { color: var(--primary-text-color); font-weight: 600; box-shadow: inset 0 -2px 0 var(--mesh-fair); }
   .fdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .sum { font-size: 12.5px; color: var(--secondary-text-color); line-height: 1.5; }
   .sum b { color: var(--primary-text-color); font-weight: 500; }
   .sline .tag { font-weight: 600; color: var(--primary-text-color); margin-right: 6px; }
-  .err { color: var(--mesh-poor); }
-  .warnc { color: var(--mesh-fair); }
+  .err { color: var(--primary-text-color); box-shadow: inset 0 -2px 0 var(--mesh-poor); }
+  /* Warnings: text colour stays readable in light themes; the quality colour marks it. */
+  .warnc { color: var(--primary-text-color); box-shadow: inset 0 -2px 0 var(--mesh-fair); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--secondary-text-color); align-items: center; }
   .legend span { display: inline-flex; align-items: center; gap: 5px; }
   .legend .lg { gap: 10px; }
@@ -51,7 +53,7 @@ export const styles = css`
   .info { padding: 12px 14px; position: relative; font-size: 12.5px; line-height: 1.55; color: var(--secondary-text-color); }
   .info h4 { margin: 0 24px 2px 0; font-size: 14px; font-weight: 600; color: var(--primary-text-color); }
   .info .sub { margin-bottom: 2px; }
-  .info .k { margin-top: 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); opacity: .85; }
+  .info .k { margin-top: 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); }
   .info .kv { display: flex; justify-content: space-between; gap: 10px; }
   .info .kv b { color: var(--primary-text-color); font-weight: 500; text-align: right; }
   .info .kv.link, .info .list a { cursor: pointer; }
@@ -59,11 +61,11 @@ export const styles = css`
   .info .list { display: flex; flex-wrap: wrap; gap: 2px 10px; }
   .info .route { color: var(--primary-text-color); }
   .info .route i { color: var(--secondary-text-color); font-style: normal; }
-  .info .warn { margin-top: 6px; color: var(--mesh-fair); }
+  .info .warn { margin-top: 6px; color: var(--primary-text-color); border-left: 3px solid var(--mesh-fair); padding-left: 7px; }
   .info .open { display: inline-block; margin-top: 10px; color: var(--primary-color); text-decoration: none; font-weight: 500; }
   .info section + section { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--divider-color); }
   .x { position: absolute; top: 8px; right: 8px; border: none; background: transparent; color: var(--secondary-text-color); font-size: 14px; }
-  .offtxt { color: var(--mesh-poor) !important; }
+  .offtxt { color: var(--secondary-text-color) !important; text-decoration: underline dashed var(--mesh-poor); text-underline-offset: 3px; }
 
   /* tree */
   .treewrap { position: relative; padding: 6px 0 20px; }

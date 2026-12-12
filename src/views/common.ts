@@ -77,6 +77,11 @@ export function pathToRoot(v: NetView, id: string | null): string[] {
 export const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 export const rawText = (raw: number | undefined) => (raw == null || raw < 0 ? '–' : String(raw));
 
+/** Role, uplink, hops and state, without the name: spoken after the visible name of a tree row. */
+export function ariaDesc(v: NetView, n: MeshNode, t: Localize, cfg: CardConfig): string {
+  return ariaLabel(v, n, t, cfg).slice(n.label.length);
+}
+
 export function ariaLabel(v: NetView, n: MeshNode, t: Localize, cfg: CardConfig): string {
   const raw = v.topo.plqi.get(n.id);
   const hops = v.topo.hops.get(n.id);
