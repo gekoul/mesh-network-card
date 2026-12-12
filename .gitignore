@@ -1,0 +1,11 @@
+node_modules/
+build/
+test/out/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+# Raw captures of a live Home Assistant: never commit. Only sanitised fixtures (scripts/sanitise-fixtures.mjs) go in test/fixtures/.
+fixtures-raw/
+.local/
+*.raw.json

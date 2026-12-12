@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><title>mesh-network-card harness</title>
+<style>body{margin:0;background:#1c1c1e;font-family:sans-serif;color:#eee}#w{padding:16px}ha-card{display:block}</style>
+<script>
+// Stand-ins for Home Assistant elements.
+customElements.define('ha-card', class extends HTMLElement {});
+</script>
+<script type="module" src="../dist/mesh-network-card.js"></script>
+</head><body><div id="w"></div>
+<script type="module">
+// Query: ?cfg=<json card config>&lang=<code>&w=<width px>. Fixtures are wired into callWS in phase 3.
+const q = new URLSearchParams(location.search);
+const cfg = JSON.parse(q.get('cfg') || '{}');
+window.calls = [];
+window.hass = {
+  language: q.get('lang') || 'en',
+  locale: { language: q.get('lang') || 'en' },
+  user: { is_admin: q.get('admin') !== '0' },
+  states: {},
+  async callWS(msg) { window.calls.push(['ws', msg.type, msg]); return []; },
+};
+await customElements.whenDefined('mesh-network-card');
+const el = document.createElement('mesh-network-card');
+window.el = el;
+try { el.setConfig({ type: 'custom:mesh-network-card', ...cfg }); }
+catch (e) { window.configError = String(e.message || e); }
+el.hass = window.hass;
+const w = document.getElementById('w');
+w.style.width = (q.get('w') || 1200) + 'px';
+w.appendChild(el);
+</script>
+</body></html>

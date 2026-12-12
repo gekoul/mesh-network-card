@@ -1,0 +1,50 @@
+name: Release
+
+# A release is made when package.json on main carries a version that has no tag yet:
+# bump "version", merge to main, and this workflow tests, tags and publishes it.
+# Versions with a hyphen (1.0.0-beta.1) are published as pre-releases; "-dev" versions are never released.
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Version and tag
+        id: v
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          echo "tag=$v" >> "$GITHUB_OUTPUT"
+          if [[ "$v" == *-dev* ]] || git rev-parse -q --verify "refs/tags/$v" >/dev/null; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v7
+        if: steps.v.outputs.skip == 'false'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.v.outputs.skip == 'false'
+        run: npm ci
+      - if: steps.v.outputs.skip == 'false'
+        run: npm run typecheck && npm run build && npm run test:unit
+      - name: dist matches the source
+        if: steps.v.outputs.skip == 'false'
+        run: git diff --exit-code -- dist/
+      - if: steps.v.outputs.skip == 'false'
+        run: npx playwright install --with-deps chromium && npm run test:e2e
+      - uses: softprops/action-gh-release@v3
+        if: steps.v.outputs.skip == 'false'
+        with:
+          tag_name: ${{ steps.v.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ steps.v.outputs.tag }}
+          files: dist/mesh-network-card.js
+          generate_release_notes: true
+          prerelease: ${{ contains(steps.v.outputs.tag, '-') }}

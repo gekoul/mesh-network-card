@@ -1,0 +1,186 @@
+{
+ "floors": [
+  {
+   "floor_id": "level_0",
+   "name": "Level 1",
+   "level": 1
+  },
+  {
+   "floor_id": "level_1",
+   "name": "Level 0",
+   "level": 0
+  },
+  {
+   "floor_id": "level_2",
+   "name": "Level -1",
+   "level": -1
+  }
+ ],
+ "areas": [
+  {
+   "area_id": "room_01",
+   "name": "Room 01",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_02",
+   "name": "Room 02",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_03",
+   "name": "Room 03",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_04",
+   "name": "Room 04",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_05",
+   "name": "Room 05",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_06",
+   "name": "Room 06",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_07",
+   "name": "Room 07",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_08",
+   "name": "Room 08",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_09",
+   "name": "Room 09",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_10",
+   "name": "Room 10",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_11",
+   "name": "Room 11",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_12",
+   "name": "Room 12",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_13",
+   "name": "Room 13",
+   "floor_id": "level_0"
+  },
+  {
+   "area_id": "room_14",
+   "name": "Room 14",
+   "floor_id": "level_1"
+  },
+  {
+   "area_id": "room_15",
+   "name": "Room 15",
+   "floor_id": "level_1"
+  },
+  {
+   "area_id": "room_16",
+   "name": "Room 16",
+   "floor_id": "level_1"
+  },
+  {
+   "area_id": "room_17",
+   "name": "Room 17",
+   "floor_id": "level_1"
+  },
+  {
+   "area_id": "room_18",
+   "name": "Room 18",
+   "floor_id": "level_1"
+  },
+  {
+   "area_id": "room_19",
+   "name": "Room 19",
+   "floor_id": "level_1"
+  },
+  {
+   "area_id": "room_20",
+   "name": "Room 20",
+   "floor_id": "level_1"
+  },
+  {
+   "area_id": "room_21",
+   "name": "Room 21",
+   "floor_id": "level_1"
+  },
+  {
+   "area_id": "room_22",
+   "name": "Room 22",
+   "floor_id": "level_1"
+  },
+  {
+   "area_id": "room_23",
+   "name": "Room 23",
+   "floor_id": "level_2"
+  },
+  {
+   "area_id": "room_24",
+   "name": "Room 24",
+   "floor_id": "level_2"
+  },
+  {
+   "area_id": "room_25",
+   "name": "Room 25",
+   "floor_id": "level_2"
+  },
+  {
+   "area_id": "room_26",
+   "name": "Room 26",
+   "floor_id": "level_2"
+  },
+  {
+   "area_id": "room_27",
+   "name": "Room 27",
+   "floor_id": "level_2"
+  },
+  {
+   "area_id": "room_28",
+   "name": "Room 28",
+   "floor_id": "level_2"
+  },
+  {
+   "area_id": "room_29",
+   "name": "Room 29",
+   "floor_id": "level_2"
+  },
+  {
+   "area_id": "room_30",
+   "name": "Room 30",
+   "floor_id": "level_2"
+  },
+  {
+   "area_id": "room_31",
+   "name": "Room 31",
+   "floor_id": "level_2"
+  },
+  {
+   "area_id": "room_32",
+   "name": "Room 32",
+   "floor_id": "level_2"
+  },
+  {
+   "area_id": "room_33",
+   "name": "Room 33",
+   "floor_id": "level_2"
+  }
+ ]
+}

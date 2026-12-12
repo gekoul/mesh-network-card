@@ -1,0 +1,84 @@
+import type { CardConfig, HideKey, Network, ViewMode } from './types';
+
+export const NETWORKS: Network[] = ['zigbee', 'thread'];
+export const VIEWS: ViewMode[] = ['tree', 'circle'];
+export const HIDE_KEYS: HideKey[] = [
+  'network_switch', 'view_switch', 'floor_filter', 'weak_filter', 'backups', 'collapse', 'rescan', 'legend', 'summary', 'info',
+];
+
+export const DEFAULTS: Omit<CardConfig, 'type'> = {
+  networks: null,
+  default_network: null,
+  default_view: 'tree',
+  height: 'fill',
+  refresh_interval: 300,
+  remember_state: true,
+  backups_on_hover: 3,
+  show_backups: false,
+  circle_max_labels: 80,
+  labels: {},
+  floor_colors: {},
+  hide: [],
+  zigbee: { good_lqi: 150, weak_lqi: 80, min_lqi: 40, rescan_delay: 120, indent: 36 },
+  thread: { min_lqi: 1, border_router_name: 'Border router', border_router_area: null, border_router_extaddr: null, concurrency: 6 },
+};
+
+const TOP_KEYS = new Set(['type', 'language', ...Object.keys(DEFAULTS)]);
+
+export interface Normalised {
+  config: CardConfig;
+  /** Unknown keys and clamped values: logged as console warnings, never an error. */
+  warnings: string[];
+}
+
+/** Applies defaults and validates. Throws on values the card cannot work with; unknown keys only warn. */
+export function normaliseConfig(raw: unknown): Normalised {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid configuration');
+  const c = raw as Record<string, any>;
+  const warnings: string[] = [];
+  for (const k of Object.keys(c)) if (!TOP_KEYS.has(k)) warnings.push(`unknown option "${k}"`);
+  for (const sub of ['zigbee', 'thread'] as const) {
+    if (c[sub] !== undefined && (typeof c[sub] !== 'object' || Array.isArray(c[sub]) || c[sub] === null)) throw new Error(`"${sub}" must be a mapping`);
+    for (const k of Object.keys(c[sub] ?? {})) if (!(k in DEFAULTS[sub])) warnings.push(`unknown option "${sub}.${k}"`);
+  }
+
+  let networks: Network[] | null = DEFAULTS.networks;
+  if (c.networks !== undefined) {
+    const list = Array.isArray(c.networks) ? c.networks : [c.networks];
+    const bad = list.filter((n: unknown) => !NETWORKS.includes(n as Network));
+    if (bad.length) throw new Error(`Unknown network ${bad.map((b: unknown) => `"${b}"`).join(', ')}; use ${NETWORKS.join(' or ')}`);
+    if (!list.length) throw new Error('"networks" is empty');
+    networks = [...new Set(list as Network[])];
+  }
+
+  const dn = c.default_network ?? null;
+  if (dn !== null && dn !== 'both' && !NETWORKS.includes(dn)) throw new Error(`default_network must be ${NETWORKS.join(', ')} or both`);
+  if (dn && dn !== 'both' && networks && !networks.includes(dn)) throw new Error(`default_network "${dn}" is not in networks`);
+
+  const dv = c.default_view ?? DEFAULTS.default_view;
+  if (!VIEWS.includes(dv)) throw new Error(`default_view must be ${VIEWS.join(' or ')}`);
+
+  let refresh = Number(c.refresh_interval ?? DEFAULTS.refresh_interval);
+  if (!Number.isFinite(refresh)) throw new Error('refresh_interval must be a number of seconds');
+  if (refresh < 60) { warnings.push('refresh_interval below 60 s; using 60'); refresh = 60; }
+
+  const hide = (Array.isArray(c.hide) ? c.hide : c.hide ? [c.hide] : []) as string[];
+  for (const h of hide) if (!HIDE_KEYS.includes(h as HideKey)) warnings.push(`unknown hide entry "${h}"`);
+
+  const config: CardConfig = {
+    ...DEFAULTS,
+    ...c,
+    type: String(c.type ?? 'custom:mesh-network-card'),
+    networks,
+    default_network: dn,
+    default_view: dv,
+    height: String(c.height ?? DEFAULTS.height),
+    refresh_interval: refresh,
+    labels: { ...(c.labels ?? {}) },
+    floor_colors: { ...(c.floor_colors ?? {}) },
+    hide: hide.filter((h) => HIDE_KEYS.includes(h as HideKey)) as HideKey[],
+    zigbee: { ...DEFAULTS.zigbee, ...(c.zigbee ?? {}) },
+    thread: { ...DEFAULTS.thread, ...(c.thread ?? {}) },
+  };
+  return { config, warnings };
+}

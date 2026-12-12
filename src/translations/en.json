@@ -1,0 +1,11 @@
+{
+  "title": "Mesh networks",
+  "zigbee": "Zigbee",
+  "thread": "Thread",
+  "both": "Both",
+  "tree": "Tree",
+  "circle": "Circle",
+  "scaffold": "Mesh Network Card {version}: the topology views are not built yet.",
+  "networks": "Networks: {list}",
+  "detected": "detected automatically"
+}

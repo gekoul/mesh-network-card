@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest an idea for the card
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: What would you like to see in your mesh, and why? }
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes: { label: How could the card show it? }

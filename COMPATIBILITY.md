@@ -1,0 +1,21 @@
+# Compatibility
+
+The card reads what Home Assistant already knows: the ZHA integration's topology, and the Thread diagnostics that Matter devices
+report through the Matter Server. How much it can show depends on the integration and on what the devices report.
+
+| Network | Integration | Topology source | Status |
+| --- | --- | --- | --- |
+| Zigbee | ZHA | coordinator route table, neighbour tables | In development, tested on a 66-device network (ZBT-2) |
+| Zigbee | Zigbee2MQTT | network map | Planned for v1.1 |
+| Thread | Matter (Matter Server app) + OpenThread Border Router app | each node's Thread Network Diagnostics: neighbour and route tables | In development, tested on 17 nodes, one border router |
+| Thread | Devices commissioned to Apple or Google only | not visible to Home Assistant | Not supported |
+
+Notes:
+
+- Thread devices that do not report their route table fall back to the strongest neighbour link; the card marks those links as
+  inferred.
+- The Thread attributes are the Matter Server's cached values, so some can be stale. A partition warning is shown as *possible*,
+  not certain.
+- Both networks need an administrator account in Home Assistant.
+
+Tried it with other hardware? Please open a **Compatibility report** issue.

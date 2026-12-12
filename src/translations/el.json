@@ -1,0 +1,11 @@
+{
+  "title": "Δίκτυα mesh",
+  "zigbee": "Zigbee",
+  "thread": "Thread",
+  "both": "Και τα δύο",
+  "tree": "Δέντρο",
+  "circle": "Κύκλος",
+  "scaffold": "Mesh Network Card {version}: οι προβολές τοπολογίας δεν έχουν φτιαχτεί ακόμη.",
+  "networks": "Δίκτυα: {list}",
+  "detected": "αυτόματος εντοπισμός"
+}

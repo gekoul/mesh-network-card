@@ -1,0 +1,37 @@
+name: Bug report
+description: Something doesn't work as described
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: What you did, what you expected, what you saw instead. }
+    validations: { required: true }
+  - type: input
+    id: card
+    attributes: { label: Card version, description: Shown in the browser console (MESH-NETWORK-CARD x.y.z). }
+    validations: { required: true }
+  - type: input
+    id: ha
+    attributes: { label: Home Assistant version }
+    validations: { required: true }
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      options: [Zigbee (ZHA), Thread (Matter), Both]
+    validations: { required: true }
+  - type: input
+    id: stack
+    attributes: { label: Coordinator / border router, description: "e.g. ZBT-2, SkyConnect, Sonoff ZBDongle-E; OpenThread Border Router app 3.5" }
+  - type: input
+    id: size
+    attributes: { label: Network size, description: "Routers and end devices, roughly" }
+  - type: input
+    id: browser
+    attributes: { label: Browser and device, description: "e.g. Chrome 140 on Windows, HA app on iPad" }
+  - type: textarea
+    id: config
+    attributes: { label: Card configuration (YAML), render: yaml }
+  - type: textarea
+    id: logs
+    attributes: { label: Browser console errors, render: text }

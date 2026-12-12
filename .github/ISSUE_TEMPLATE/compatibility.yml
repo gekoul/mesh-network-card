@@ -1,0 +1,23 @@
+name: Compatibility report
+description: Tell us how the card works with your coordinator, border router or Zigbee stack
+labels: [compatibility]
+body:
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      options: [Zigbee (ZHA), Zigbee2MQTT, Thread (Matter)]
+    validations: { required: true }
+  - type: input
+    id: hardware
+    attributes: { label: Coordinator / border router and firmware }
+    validations: { required: true }
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options: [Works, Works partly, Does not work]
+    validations: { required: true }
+  - type: textarea
+    id: notes
+    attributes: { label: What worked and what didn't, description: "Routes shown? Backups? Partition warning? Any error the card showed." }

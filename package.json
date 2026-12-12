@@ -1,0 +1,36 @@
+{
+  "name": "mesh-network-card",
+  "version": "0.1.0-dev",
+  "description": "Zigbee (ZHA) and Thread mesh network card for Home Assistant: tree and circle views, routes, link quality and backups",
+  "type": "module",
+  "license": "MIT",
+  "author": "George Koulogiannis",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gekoul/mesh-network-card.git"
+  },
+  "scripts": {
+    "build": "rollup -c",
+    "watch": "rollup -c --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "vitest run",
+    "test:e2e": "playwright test",
+    "fixtures": "node scripts/sanitise-fixtures.mjs"
+  },
+  "dependencies": {
+    "lit": "^3.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@rollup/plugin-json": "^6.1.0",
+    "@rollup/plugin-node-resolve": "^16.0.0",
+    "@rollup/plugin-replace": "^6.0.3",
+    "@rollup/plugin-terser": "^1.0.0",
+    "@rollup/plugin-typescript": "^12.1.0",
+    "rollup": "^4.40.0",
+    "tslib": "^2.8.0",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

@@ -1,0 +1,50 @@
+export type Network = 'zigbee' | 'thread';
+export type ViewMode = 'tree' | 'circle';
+export type HideKey =
+  | 'network_switch' | 'view_switch' | 'floor_filter' | 'weak_filter' | 'backups'
+  | 'collapse' | 'rescan' | 'legend' | 'summary' | 'info';
+
+export interface ZigbeeOptions {
+  good_lqi: number;
+  weak_lqi: number;
+  min_lqi: number;
+  rescan_delay: number;
+  indent: number;
+}
+
+export interface ThreadOptions {
+  min_lqi: number;
+  border_router_name: string;
+  border_router_area: string | null;
+  border_router_extaddr: string | string[] | null;
+  concurrency: number;
+}
+
+/** The card's configuration after defaults are applied (spec §7). */
+export interface CardConfig {
+  type: string;
+  networks: Network[] | null; // null = those detected
+  default_network: Network | 'both' | null;
+  default_view: ViewMode;
+  height: string; // auto | fill | <css length>
+  refresh_interval: number;
+  remember_state: boolean;
+  backups_on_hover: number;
+  show_backups: boolean;
+  circle_max_labels: number;
+  labels: Record<string, string>;
+  floor_colors: Record<string, string>;
+  hide: HideKey[];
+  language?: string;
+  zigbee: ZigbeeOptions;
+  thread: ThreadOptions;
+}
+
+/** The parts of Home Assistant's `hass` object the card reads. */
+export interface HomeAssistant {
+  language?: string;
+  locale?: { language?: string };
+  user?: { is_admin?: boolean };
+  states: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown> }>;
+  callWS<T = unknown>(msg: Record<string, unknown>): Promise<T>;
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Mesh Network Card",
+  "filename": "mesh-network-card.js",
+  "render_readme": true,
+  "homeassistant": "2026.10.0"
+}
