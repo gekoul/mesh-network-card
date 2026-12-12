@@ -14,6 +14,6 @@ describe('translations', () => {
 
   it('falls back to English for an unknown language and fills placeholders', () => {
     const t = localizer({ language: 'xx' } as never);
-    expect(t('networks', { list: 'Zigbee' })).toBe('Networks: Zigbee');
+    expect(t('s_routers', { n: 12 })).toBe('12 routers');
   });
 });

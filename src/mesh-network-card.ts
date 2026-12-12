@@ -1,63 +1,475 @@
-import { LitElement, css, html, type PropertyValues } from 'lit';
+import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { normaliseConfig } from './config';
-import { localizer } from './localize';
-import type { CardConfig, HomeAssistant } from './types';
+import { detectNetworks, fetchRegistries, loadNetwork, rescanZha, type NetState } from './load';
+import { localizer, type Localize } from './localize';
+import { styles } from './styles';
+import type { CardConfig, HideKey, HomeAssistant, Network, ViewMode } from './types';
+import { renderCircle } from './views/circle';
+import { floorColorFn, floorsOf, pathToRoot, type NetView, type ViewCtx } from './views/common';
+import { renderInfo } from './views/info';
+import { renderTree, treeRows } from './views/tree';
 
 declare const __VERSION__: string;
 export const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : '0.0.0';
 export const TAG = 'mesh-network-card';
 
+type Mode = Network | 'both';
+interface Saved { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean }
+
 export class MeshNetworkCard extends LitElement {
-  static override properties = { hass: { attribute: false }, _config: { state: true } };
+  static override properties = {
+    hass: { attribute: false },
+    _config: { state: true },
+    _nets: { state: true },
+    _mode: { state: true },
+    _view: { state: true },
+    _state: { state: true },
+    _hover: { state: true },
+    _pin: { state: true },
+    _floor: { state: true },
+    _weak: { state: true },
+    _backups: { state: true },
+    _collapsed: { state: true },
+    _w: { state: true },
+    _vw: { state: true },
+    _vh: { state: true },
+    _sheet: { state: true },
+    _rescanLeft: { state: true },
+  };
+  static override styles = styles;
 
   hass?: HomeAssistant;
   private _config?: CardConfig;
+  private _nets: Network[] = [];
+  private _mode: Mode = 'zigbee';
+  private _view: ViewMode = 'tree';
+  private _state: Partial<Record<Network, NetState>> = {};
+  private _hover: string | null = null;
+  private _pin: string | null = null;
+  private _floor: string | null = null;
+  private _weak = false;
+  private _backups = false;
+  private _collapsed = new Set<string>();
+  private _w = 0;
+  private _vw = 0;
+  private _vh = 0;
+  private _sheet: 'none' | 'filters' = 'none';
+  private _rescanLeft = 0;
 
-  static getStubConfig() {
-    return { networks: ['zigbee', 'thread'] };
+  private _busy = false;
+  private _savedMode?: Mode;
+  private _timer?: number;
+  private _rescanTimer?: number;
+  private _ro?: ResizeObserver;
+  private _io?: IntersectionObserver;
+  private _visible = true;
+  private _started = false;
+  private _onVis = () => { if (!document.hidden && this._stale()) this._load(); };
+
+  static getStubConfig(hass?: HomeAssistant) {
+    const c = hass?.config?.components;
+    const networks = c ? (['zigbee', 'thread'] as Network[]).filter((n) => c.includes(n === 'zigbee' ? 'zha' : 'matter')) : [];
+    return networks.length ? { networks } : {};
   }
 
   setConfig(raw: unknown) {
     const { config, warnings } = normaliseConfig(raw);
     for (const w of warnings) console.warn(`${TAG}: ${w}`);
     this._config = config;
+    this._view = config.default_view;
+    this._backups = config.show_backups;
+    const s = this._restore();
+    if (s.view) this._view = s.view;
+    if (s.floor !== undefined) this._floor = s.floor;
+    if (s.weak !== undefined) this._weak = s.weak;
+    if (s.backups !== undefined) this._backups = s.backups;
+    this._savedMode = s.mode;
+    this._started = false;
   }
 
-  getCardSize() {
-    return 8;
+  getCardSize() { return 12; }
+  getGridOptions() { return { columns: 'full', rows: 10, min_rows: 6 }; }
+
+  // ---- lifecycle -------------------------------------------------------------------------------------------------
+  override connectedCallback() {
+    super.connectedCallback();
+    document.addEventListener('visibilitychange', this._onVis);
+    this._ro = new ResizeObserver(() => requestAnimationFrame(() => this._measure()));
+    this._ro.observe(this);
+    if ('IntersectionObserver' in window) {
+      this._io = new IntersectionObserver((e) => {
+        const was = this._visible;
+        this._visible = e.some((x) => x.isIntersecting);
+        if (this._visible && !was && this._stale()) this._load();
+      });
+      this._io.observe(this);
+    }
+    this._schedule();
+  }
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    document.removeEventListener('visibilitychange', this._onVis);
+    this._ro?.disconnect();
+    this._io?.disconnect();
+    clearInterval(this._timer);
+    clearInterval(this._rescanTimer);
+    this._timer = this._rescanTimer = undefined;
   }
 
-  getGridOptions() {
-    return { columns: 'full', rows: 8, min_rows: 4 };
+  private _schedule() {
+    clearInterval(this._timer);
+    if (!this._config || !this.isConnected) return;
+    this._timer = window.setInterval(() => {
+      if (!document.hidden && this._visible) this._load();
+    }, this._config.refresh_interval * 1000);
   }
 
   protected override shouldUpdate(changed: PropertyValues) {
-    // hass changes on every state change in the house; until views exist only language matters.
-    if (changed.has('_config')) return true;
+    if (!this._started && this.hass && this._config) return true;
+    if (changed.size > 1 || !changed.has('hass')) return true;
     const old = changed.get('hass') as HomeAssistant | undefined;
     return !old || old.language !== this.hass?.language || old.locale?.language !== this.hass?.locale?.language;
   }
 
+  protected override willUpdate() {
+    if (this.hass && this._config && !this._started) {
+      this._started = true;
+      this._nets = detectNetworks(this.hass, this._config);
+      const want = this._savedMode ?? this._config.default_network ?? (this._nets.length > 1 ? 'both' : this._nets[0]);
+      this._mode = want === 'both' ? (this._nets.length > 1 ? 'both' : this._nets[0]) : this._nets.includes(want) ? want : this._nets[0];
+      this._schedule();
+      this._load();
+    }
+  }
+
+  protected override updated() {
+    this._measure();
+    this._drawTreeArcs();
+  }
+
+  private _measure() {
+    const w = this.getBoundingClientRect().width;
+    const v = this.renderRoot.querySelector('.view') as HTMLElement | null;
+    const vw = v?.clientWidth ?? 0, vh = v?.clientHeight ?? 0;
+    if (Math.abs(w - this._w) > 1) this._w = w;
+    if (Math.abs(vw - this._vw) > 1) this._vw = vw;
+    if (Math.abs(vh - this._vh) > 1) this._vh = vh;
+  }
+
+  // ---- data ------------------------------------------------------------------------------------------------------
+  private _stale() {
+    const ts = Object.values(this._state).map((s) => s?.fetchedAt?.getTime() ?? 0);
+    return !ts.length || Date.now() - Math.min(...ts) > (this._config?.refresh_interval ?? 300) * 1000;
+  }
+
+  private async _load() {
+    if (!this.hass || !this._config || this._busy) return;
+    this._busy = true;
+    try {
+      const nets = this._nets;
+      const next = { ...this._state };
+      for (const n of nets) if (!next[n]?.graph) next[n] = { status: 'loading' };
+      this._state = next;
+      const reg = await fetchRegistries(this.hass);
+      const res = await Promise.all(nets.map((n) => loadNetwork(this.hass!, n, this._config!, reg)));
+      const out: Partial<Record<Network, NetState>> = {};
+      nets.forEach((n, i) => {
+        const r = res[i], prev = this._state[n];
+        out[n] = r.status === 'error' && prev?.graph ? { ...prev, status: 'error', error: r.error } : r;
+      });
+      this._state = out;
+      const exists = (id: string | null) => !!id && nets.some((n) => out[n]?.graph?.nodes.has(id));
+      if (!exists(this._pin)) this._pin = null;
+      if (!exists(this._hover)) this._hover = null;
+    } finally {
+      this._busy = false;
+    }
+  }
+
+  private async _rescan() {
+    if (!this.hass || !this._config || this._rescanLeft !== 0) return;
+    try {
+      await rescanZha(this.hass);
+    } catch {
+      this._rescanLeft = -1;
+      setTimeout(() => (this._rescanLeft = 0), 4000);
+      return;
+    }
+    const end = Date.now() + this._config.zigbee.rescan_delay * 1000;
+    this._rescanLeft = this._config.zigbee.rescan_delay;
+    clearInterval(this._rescanTimer);
+    this._rescanTimer = window.setInterval(() => {
+      this._rescanLeft = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      if (!this._rescanLeft) {
+        clearInterval(this._rescanTimer);
+        this._load();
+      }
+    }, 1000);
+  }
+
+  // ---- state ----------------------------------------------------------------------------------------------------
+  private get _storeKey() {
+    return `${TAG}:${location.pathname}:${(this._config?.networks ?? []).join(',')}:${this._config?.default_view}`;
+  }
+  private _restore(): Saved {
+    if (!this._config?.remember_state) return {};
+    try {
+      return JSON.parse(localStorage.getItem(this._storeKey) || '{}');
+    } catch {
+      return {};
+    }
+  }
+  private _save() {
+    if (!this._config?.remember_state) return;
+    try {
+      const s: Saved = { mode: this._mode, view: this._view, floor: this._floor, weak: this._weak, backups: this._backups };
+      localStorage.setItem(this._storeKey, JSON.stringify(s));
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  private _set(p: { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean }) {
+    if (p.mode !== undefined) this._mode = p.mode;
+    if (p.view !== undefined) this._view = p.view;
+    if (p.floor !== undefined) this._floor = p.floor;
+    if (p.weak !== undefined) this._weak = p.weak;
+    if (p.backups !== undefined) this._backups = p.backups;
+    this._save();
+  }
+
+  private get _shown(): Network[] {
+    return this._mode === 'both' ? this._nets : [this._mode];
+  }
+  private get _views(): NetView[] {
+    const out: NetView[] = [];
+    for (const n of this._shown) {
+      const s = this._state[n];
+      if (s?.graph && s.topo) out.push({ net: n, g: s.graph, topo: s.topo });
+    }
+    return out;
+  }
+  private _hidden(k: HideKey) {
+    return this._config!.hide.includes(k);
+  }
+  private get _phone() { return this._w > 0 && this._w < 600; }
+  private get _wide() { return this._w >= 900; }
+
+  private _ctx(t: Localize, views: NetView[]): ViewCtx {
+    return {
+      t, cfg: this._config!, phone: this._phone,
+      hover: this._hover, pin: this._pin, floor: this._floor, weakOnly: this._weak, showBackups: this._backups, collapsed: this._collapsed,
+      floorColor: floorColorFn(views.map((v) => v.g), this._config!),
+      onHover: (id) => { if (!this._phone) this._hover = id; },
+      onPin: (id) => { this._pin = id; this._hover = null; },
+      onToggle: (id) => {
+        const s = new Set(this._collapsed);
+        if (s.has(id)) s.delete(id); else s.add(id);
+        this._collapsed = s;
+      },
+      onKey: (e, id, order) => this._onKey(e, id, order),
+    };
+  }
+
+  private _onKey(e: KeyboardEvent, id: string, order: string[]) {
+    const i = order.indexOf(id);
+    let next: string | undefined;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = order[(i + 1) % order.length];
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = order[(i - 1 + order.length) % order.length];
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._pin = this._pin === id ? null : id; return; }
+    else if (e.key === 'Escape') { this._pin = null; this._hover = null; return; }
+    if (!next) return;
+    e.preventDefault();
+    const el = this.renderRoot.querySelector(`[data-id="${CSS.escape(next)}"]`) as HTMLElement | null;
+    el?.focus();
+    this._hover = next;
+  }
+
+  // ---- render ---------------------------------------------------------------------------------------------------
   protected override render() {
     if (!this._config) return html``;
     const t = localizer(this.hass, this._config.language);
-    const list = this._config.networks ? this._config.networks.map((n) => t(n)).join(', ') : t('detected');
-    return html`<ha-card>
-      <div class="head">${t('title')}</div>
-      <div class="body">
-        <p>${t('scaffold', { version: VERSION })}</p>
-        <p class="sec">${t('networks', { list })}</p>
+    const views = this._views;
+    const c = this._ctx(t, views);
+    const h = this._config.height;
+    const height = h === 'fill' ? 'calc(100vh - var(--header-height, 56px) - 16px)' : h === 'auto' ? 'max(420px, 72vh)' : h;
+    const focus = this._pin ?? this._hover;
+    const showInfo = !this._hidden('info');
+    const sidePanel = showInfo && this._wide;
+    return html`<ha-card style="height:${height}" class=${this._phone ? 'phone' : ''}>
+      <div class="top">
+        ${this._toolbar1(t)}
+        ${this._hidden('summary') ? nothing : this._summary(t, views)}
+        ${this._phone ? nothing : html`<div class="tb row2">${this._filterButtons(t, views)}</div>`}
+        ${this._hidden('legend') ? nothing : this._legend(t, views, c)}
       </div>
+      <div class="main">
+        <div class="view ${this._view}" @click=${() => (this._pin = null)}>
+          ${this._banners(t)}
+          ${this._body(views, c, t)}
+        </div>
+        ${sidePanel ? html`<aside class="side">${renderInfo(views, c)}</aside>` : nothing}
+      </div>
+      ${showInfo && !sidePanel && focus && !this._phone ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
+      ${this._phone && showInfo && this._pin ? html`<div class="sheet">${renderInfo(views, c, () => (this._pin = null))}</div>` : nothing}
+      ${this._phone && this._sheet === 'filters' ? html`<div class="sheet filters">${this._filterSheet(t, views)}</div>` : nothing}
     </ha-card>`;
   }
 
-  static override styles = css`
-    :host { display: block; }
-    ha-card { padding: 16px; color: var(--primary-text-color); }
-    .head { font-size: 1.1em; font-weight: 600; margin-bottom: 8px; }
-    .body p { margin: 4px 0; }
-    .sec { color: var(--secondary-text-color); }
-  `;
+  private _toolbar1(t: Localize) {
+    const nets = this._nets;
+    const times = this._shown.map((n) => this._state[n]?.fetchedAt).filter((d): d is Date => !!d);
+    const last = times.length ? new Date(Math.min(...times.map((d) => d.getTime()))) : null;
+    const stale = !!last && Date.now() - last.getTime() > 3 * this._config!.refresh_interval * 1000;
+    const zig = this._shown.includes('zigbee') && this.hass?.user?.is_admin !== false;
+    const mm = Math.floor(this._rescanLeft / 60), ss = String(this._rescanLeft % 60).padStart(2, '0');
+    const modes: Mode[] = [...nets, 'both'];
+    return html`<div class="tb">
+      ${nets.length > 1 && !this._hidden('network_switch')
+        ? html`<div class="seg" role="group" aria-label=${t('network')}>
+            ${modes.map((n) => html`<button class=${this._mode === n ? 'on' : ''} aria-pressed=${this._mode === n}
+              @click=${() => { this._set({ mode: n }); this._pin = this._hover = null; }}>${t(n)}</button>`)}</div>`
+        : nothing}
+      ${this._hidden('view_switch')
+        ? nothing
+        : html`<div class="seg" role="group" aria-label=${t('view')}>
+            ${(['tree', 'circle'] as ViewMode[]).map((v) => html`<button class=${this._view === v ? 'on' : ''} aria-pressed=${this._view === v}
+              @click=${() => this._set({ view: v })}>${t(v)}</button>`)}</div>`}
+      <span class="sp"></span>
+      ${last ? html`<span class="upd ${stale ? 'stale' : ''}">${t('updated', { time: last.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}</span>` : nothing}
+      <button class="icon" title=${t('refresh')} aria-label=${t('refresh')} @click=${() => this._load()}>⟳</button>
+      ${zig && !this._hidden('rescan')
+        ? html`<button class="pill" ?disabled=${this._rescanLeft !== 0} @click=${() => this._rescan()}>${
+            this._rescanLeft > 0 ? t('rescan_wait', { time: `${mm}:${ss}` }) : this._rescanLeft < 0 ? t('rescan_failed') : t('rescan')}</button>`
+        : nothing}
+      ${this._phone ? html`<button class="pill ${this._floor || this._weak ? 'on' : ''}" @click=${() => (this._sheet = 'filters')}>${t('filters')}</button>` : nothing}
+    </div>`;
+  }
+
+  private _filterButtons(t: Localize, views: NetView[]) {
+    const floors = floorsOf(views.map((v) => v.g));
+    const fc = floorColorFn(views.map((v) => v.g), this._config!);
+    return html`${this._hidden('floor_filter')
+        ? nothing
+        : html`<div class="seg floors">
+            <button class=${this._floor ? '' : 'on'} @click=${() => this._set({ floor: null })}>${t('all_floors')}</button>
+            ${floors.map((f) => html`<button class=${this._floor === f.id ? 'on' : ''} @click=${() => this._set({ floor: this._floor === f.id ? null : f.id })}>
+              <i class="fdot" style="background:${fc(f.id)}"></i>${f.name}</button>`)}</div>`}
+      ${this._hidden('weak_filter') ? nothing : html`<button class="pill ${this._weak ? 'on' : ''}" aria-pressed=${this._weak} @click=${() => this._set({ weak: !this._weak })}>${t('weak_only')}</button>`}
+      ${this._view === 'circle' && !this._hidden('backups')
+        ? html`<button class="pill ${this._backups ? 'on' : ''}" aria-pressed=${this._backups} @click=${() => this._set({ backups: !this._backups })}>${t('backups')}</button>`
+        : nothing}
+      ${this._view === 'tree' && !this._hidden('collapse')
+        ? html`<button class="pill" @click=${() => this._collapseAll(views)}>${this._collapsed.size ? t('expand_all') : t('collapse_all')}</button>`
+        : nothing}`;
+  }
+
+  private _filterSheet(t: Localize, views: NetView[]) {
+    return html`<div class="info"><button class="x" aria-label=${t('close')} @click=${() => (this._sheet = 'none')}>✕</button>
+      <h4>${t('filters')}</h4><div class="tb wrap">${this._filterButtons(t, views)}</div>
+      ${this._floor || this._weak ? html`<button class="pill" @click=${() => this._set({ floor: null, weak: false })}>${t('clear_filters')}</button>` : nothing}</div>`;
+  }
+
+  private _collapseAll(views: NetView[]) {
+    if (this._collapsed.size) { this._collapsed = new Set(); return; }
+    const s = new Set<string>();
+    for (const v of views) for (const r of v.g.rootIds) for (const k of v.topo.kids.get(r) ?? []) if (v.topo.kids.get(k)?.length) s.add(k);
+    this._collapsed = s;
+  }
+
+  private _summary(t: Localize, views: NetView[]) {
+    return html`<div class="sum">${views.map((v) => {
+      const s = v.topo.stats;
+      const bits = [
+        html`<b>${t('s_routers', { n: s.routers })} · ${t('s_ends', { n: s.ends })}</b>`,
+        html`${t(v.net === 'zigbee' ? 's_direct_zigbee' : 's_direct_thread', { n: s.direct })}`,
+        html`${t('s_deepest', { n: s.deepest })}`,
+        html`<span class=${s.weakUplinks ? 'warnc' : ''}>${t('s_weak', { n: s.weakUplinks })}</span>`,
+        s.offline ? html`<span class="err">${t('s_offline', { n: s.offline })}</span>` : null,
+        html`${t('s_cross', { n: s.crossFloor, m: s.routers })}`,
+        s.hidden ? html`<span class="err">${t('s_hidden', { n: s.hidden })}</span>` : null,
+        s.orphans ? html`<span class="err">${t('s_orphans', { n: s.orphans })}</span>` : null,
+        s.unknownNeighbours ? html`${t('s_unknown', { n: s.unknownNeighbours })}` : null,
+      ].filter((b) => b !== null);
+      return html`<div class="sline">${views.length > 1 ? html`<span class="tag">${t(v.net)}</span>` : nothing}${bits.map((b, i) => html`${i ? ' · ' : ''}${b}`)}${v.g.warnings.map((w) => html`<span class="warnc"> · ${w}</span>`)}</div>`;
+    })}</div>`;
+  }
+
+  private _legend(t: Localize, views: NetView[], c: ViewCtx) {
+    const floors = floorsOf(views.map((v) => v.g));
+    const z = this._config!.zigbee;
+    return html`<div class="legend">
+      ${views.map((v) => html`<span class="lg">${views.length > 1 ? html`<b>${t(v.net)}</b>` : nothing}
+        <span><i class="d good"></i>${t('q_good')} ${v.net === 'zigbee' ? `${z.good_lqi}+` : '3'}</span>
+        <span><i class="d fair"></i>${t('q_fair')} ${v.net === 'zigbee' ? `${z.weak_lqi}–${z.good_lqi - 1}` : '2'}</span>
+        <span><i class="d poor"></i>${t('q_poor')} ${v.net === 'zigbee' ? `<${z.weak_lqi}` : '0–1'}</span></span>`)}
+      <span><i class="d off"></i>${t('offline')}</span>
+      ${views.length > 1 ? html`<span><i class="d shape-z"></i>${t('zigbee')}</span><span><i class="d shape-t"></i>${t('thread')}</span>` : nothing}
+      ${this._phone ? nothing : floors.map((f) => html`<span><i class="d" style="background:${c.floorColor(f.id)}"></i>${f.name}</span>`)}
+    </div>`;
+  }
+
+  private _banners(t: Localize) {
+    return this._shown.map((n) => {
+      const s = this._state[n];
+      if (!s) return nothing;
+      const net = t(n);
+      if (s.status === 'loading') return html`<div class="banner muted">${t('loading', { net })}</div>`;
+      if (s.status !== 'error' || !s.error) return nothing;
+      const msg = s.error.code === 'admin_required' ? t('e_admin', { net })
+        : s.error.message === 'empty' ? t('e_empty', { net })
+        : s.error.code === 'not_loaded' ? t('e_not_loaded', { net })
+        : s.error.code === 'timeout' ? t('e_timeout', { net })
+        : t('e_failed', { net, msg: s.error.message });
+      return html`<div class="banner err" role="alert">${msg}</div>`;
+    });
+  }
+
+  private _body(views: NetView[], c: ViewCtx, t: Localize) {
+    if (!views.length) return nothing;
+    if (this._view === 'circle') {
+      const any = !(c.floor || c.weakOnly) || views.some((v) => treeRows(v, c).length > 0);
+      return html`${renderCircle(views, c, this._vw, this._vh)}${any ? nothing : this._noMatch(t)}`;
+    }
+    return html`<div class="treewrap"><svg class="arcs"></svg>${views.map((v) => renderTree(v, c, views.length > 1 ? t(v.net) : undefined))}</div>`;
+  }
+
+  private _noMatch(t: Localize) {
+    return html`<div class="empty floating">${t('no_match')} <button class="pill" @click=${() => this._set({ floor: null, weak: false })}>${t('clear_filters')}</button></div>`;
+  }
+
+  /** Tree backups: up to backups_on_hover arcs from the focused row, drawn after layout. */
+  private _drawTreeArcs() {
+    const svgEl = this.renderRoot.querySelector('svg.arcs') as SVGSVGElement | null;
+    if (!svgEl) return;
+    while (svgEl.firstChild) svgEl.firstChild.remove();
+    const focus = this._hover ?? this._pin;
+    if (!focus || this._phone || this._view !== 'tree') return;
+    const v = this._views.find((x) => x.g.nodes.has(focus));
+    if (!v) return;
+    const wrap = svgEl.parentElement as HTMLElement;
+    const rowOf = (id: string) => wrap.querySelector(`.row[data-id="${CSS.escape(id)}"]`) as HTMLElement | null;
+    const a = rowOf(focus);
+    if (!a) return;
+    const cfg = this._config!;
+    const min = v.net === 'zigbee' ? cfg.zigbee.min_lqi : cfg.thread.min_lqi;
+    const x = wrap.clientWidth - 150;
+    const ya = a.offsetTop + a.offsetHeight / 2;
+    const path = new Set(pathToRoot(v, focus));
+    svgEl.setAttribute('width', String(wrap.clientWidth));
+    svgEl.setAttribute('height', String(wrap.scrollHeight));
+    for (const b of (v.topo.backups.get(focus) ?? []).filter((b) => b.raw >= min && !path.has(b.id)).slice(0, cfg.backups_on_hover)) {
+      const r = rowOf(b.id);
+      if (!r) continue;
+      const yb = r.offsetTop + r.offsetHeight / 2;
+      const bulge = 30 + Math.min(120, Math.abs(yb - ya) * 0.15);
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', `M${x},${ya} C${x - bulge},${ya} ${x - bulge},${yb} ${x},${yb}`);
+      p.setAttribute('class', 'tarc');
+      const good = v.net === 'zigbee' ? cfg.zigbee.good_lqi : 3, weak = v.net === 'zigbee' ? cfg.zigbee.weak_lqi : 2;
+      p.style.stroke = `var(--${b.raw >= good ? 'success' : b.raw >= weak ? 'warning' : 'error'}-color)`;
+      svgEl.appendChild(p);
+    }
+  }
 }
 
 if (!customElements.get(TAG)) customElements.define(TAG, MeshNetworkCard);

@@ -1,31 +1,72 @@
 <!doctype html><html><head><meta charset="utf-8"><title>mesh-network-card harness</title>
-<style>body{margin:0;background:#1c1c1e;font-family:sans-serif;color:#eee}#w{padding:16px}ha-card{display:block}</style>
+<style>
+body{margin:0;font-family:Roboto,"Segoe UI",sans-serif}
+body.dark{background:#111318;--primary-text-color:#e8eaf0;--secondary-text-color:#9aa3b5;--divider-color:rgba(255,255,255,.12);--card-background-color:#1e2330;--secondary-background-color:rgba(255,255,255,.06);--primary-color:#4f8cff;--text-primary-color:#fff;--disabled-text-color:#6b7280}
+body.light{background:#eef1f6;--primary-text-color:#1d2433;--secondary-text-color:#5b6478;--divider-color:rgba(0,0,0,.12);--card-background-color:#fff;--secondary-background-color:rgba(0,0,0,.04);--primary-color:#2563d9;--text-primary-color:#fff;--disabled-text-color:#9ca3af}
+#w{padding:16px;box-sizing:border-box}
+ha-card{display:block;background:var(--card-background-color);border-radius:14px;border:1px solid var(--divider-color)}
+</style>
 <script>
 // Stand-ins for Home Assistant elements.
 customElements.define('ha-card', class extends HTMLElement {});
+customElements.define('ha-icon', class extends HTMLElement {
+  set icon(v) { this.setAttribute('data-icon', v); }
+  connectedCallback() { this.style.cssText = 'display:inline-block;width:var(--mdc-icon-size,14px);height:var(--mdc-icon-size,14px);border-radius:50%;background:currentColor;opacity:.35;transform:scale(.55)'; }
+});
 </script>
 <script type="module" src="../dist/mesh-network-card.js"></script>
 </head><body><div id="w"></div>
 <script type="module">
-// Query: ?cfg=<json card config>&lang=<code>&w=<width px>. Fixtures are wired into callWS in phase 3.
+// Query: ?cfg=<json>&lang=<code>&w=<px>&h=<px>&theme=dark|light&admin=0&fail=zigbee|thread&components=zha,matter
 const q = new URLSearchParams(location.search);
+document.body.className = q.get('theme') || 'dark';
 const cfg = JSON.parse(q.get('cfg') || '{}');
+const get = (f) => fetch('/test/fixtures/' + f).then((r) => r.json());
+const [zha, thread, reg] = await Promise.all([get('zha-house-a.json'), get('thread-house-a.json'), get('registry-house-a.json')]);
+const nodeOf = (dev) => thread.nodes.find((n) => n.node_id === parseInt(dev.identifiers[0][1].split('-')[1], 16));
+const hex = (b64) => [...atob(b64)].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+const fail = q.get('fail') || '';
 window.calls = [];
 window.hass = {
   language: q.get('lang') || 'en',
   locale: { language: q.get('lang') || 'en' },
   user: { is_admin: q.get('admin') !== '0' },
+  config: { components: (q.get('components') || 'zha,matter').split(',') },
   states: {},
-  async callWS(msg) { window.calls.push(['ws', msg.type, msg]); return []; },
+  async callWS(msg) {
+    window.calls.push(msg.type);
+    switch (msg.type) {
+      case 'zha/devices': if (fail === 'zigbee') throw { code: 'unknown_command', message: 'Unknown command.' }; return structuredClone(zha);
+      case 'zha/topology/update': return null;
+      case 'config/area_registry/list': return reg.areas;
+      case 'config/floor_registry/list': return reg.floors;
+      case 'config_entries/get': if (fail === 'thread') return []; return [{ entry_id: thread.matter_entry_id, state: 'loaded' }];
+      case 'config/device_registry/list': return thread.devices;
+      case 'otbr/info': return { otbr: { extended_address: thread.otbr.extended_address, channel: thread.otbr.channel } };
+      case 'matter/node_diagnostics': {
+        const d = thread.devices.find((x) => x.id === msg.device_id), n = d && nodeOf(d);
+        if (!n) throw { code: 'not_found', message: 'not found' };
+        const role = n.attributes['0/53/1'];
+        return { available: n.available, mac_address: hex(n.attributes['0/51/0'][0]['4']), node_type: role === 2 ? 'sleepy_end_device' : role === 3 ? 'end_device' : 'routing_end_device' };
+      }
+      default: throw { code: 'unknown_command', message: 'Unknown command ' + msg.type };
+    }
+  },
+  async callApi(method, path) {
+    window.calls.push('api ' + path);
+    const id = path.split('/').pop(), d = thread.devices.find((x) => x.id === id), n = d && nodeOf(d);
+    if (!n) throw { status_code: 404 };
+    return { data: { node: { node_id: n.node_id, available: n.available, attributes: n.attributes } } };
+  },
 };
 await customElements.whenDefined('mesh-network-card');
 const el = document.createElement('mesh-network-card');
 window.el = el;
-try { el.setConfig({ type: 'custom:mesh-network-card', ...cfg }); }
+try { el.setConfig({ type: 'custom:mesh-network-card', remember_state: false, height: (q.get('h') || 900) + 'px', ...cfg }); }
 catch (e) { window.configError = String(e.message || e); }
 el.hass = window.hass;
 const w = document.getElementById('w');
-w.style.width = (q.get('w') || 1200) + 'px';
+w.style.width = (q.get('w') || 1280) + 'px';
 w.appendChild(el);
 </script>
 </body></html>

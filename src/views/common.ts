@@ -1,0 +1,108 @@
+// Shared view helpers: colours, icons, filters, focus paths, labels.
+import type { Kind, MeshGraph, MeshNode, Quality } from '../model';
+import { quality } from '../quality';
+import type { Topology } from '../topology';
+import type { CardConfig, Network } from '../types';
+import type { Key, Localize } from '../localize';
+
+export const ICONS: Record<Kind, string> = {
+  coord: 'mdi:router-wireless', plug: 'mdi:power-plug', bulb: 'mdi:lightbulb', repeater: 'mdi:access-point', router: 'mdi:router',
+  motion: 'mdi:motion-sensor', door: 'mdi:door', window: 'mdi:window-closed-variant', leak: 'mdi:water-alert', smoke: 'mdi:smoke-detector',
+  temp: 'mdi:thermometer', button: 'mdi:gesture-tap-button', vibration: 'mdi:vibrate', end: 'mdi:radiobox-marked',
+};
+
+export const QCOL: Record<Quality, string> = {
+  good: 'var(--success-color, #1D9E75)',
+  fair: 'var(--warning-color, #EF9F27)',
+  poor: 'var(--error-color, #E24B4A)',
+  unknown: 'var(--disabled-text-color, #888)',
+};
+
+/** Everything a view needs to draw one network. */
+export interface NetView {
+  net: Network;
+  g: MeshGraph;
+  topo: Topology;
+}
+
+export interface ViewState {
+  hover: string | null;
+  pin: string | null;
+  floor: string | null;
+  weakOnly: boolean;
+  showBackups: boolean;
+  collapsed: Set<string>;
+}
+
+export interface ViewCtx extends ViewState {
+  t: Localize;
+  cfg: CardConfig;
+  phone: boolean;
+  floorColor: (floorId: string | undefined) => string;
+  onHover: (id: string | null) => void;
+  onPin: (id: string | null) => void;
+  onToggle: (id: string) => void;
+  onKey: (e: KeyboardEvent, id: string, order: string[]) => void;
+}
+
+export const qOf = (v: NetView, raw: number | undefined, cfg: CardConfig): Quality => quality(v.net, raw, cfg);
+export const minLqi = (v: NetView, cfg: CardConfig) => (v.net === 'zigbee' ? cfg.zigbee.min_lqi : cfg.thread.min_lqi);
+
+/** Weak: a poor uplink, offline, or an end device behind it that is poor or offline (as the legacy cards). */
+export function isWeak(v: NetView, id: string, cfg: CardConfig): boolean {
+  const n = v.g.nodes.get(id)!;
+  if (!n.available) return true;
+  if (v.topo.parent.get(id) && qOf(v, v.topo.plqi.get(id), cfg) === 'poor') return true;
+  return (v.topo.ends.get(id) ?? []).some((e) => !v.g.nodes.get(e)!.available || qOf(v, v.topo.plqi.get(e), cfg) === 'poor');
+}
+
+export function matches(v: NetView, id: string, s: ViewState, cfg: CardConfig): boolean {
+  const n = v.g.nodes.get(id)!;
+  if (s.floor && n.floor?.id !== s.floor) return false;
+  if (s.weakOnly && !isWeak(v, id, cfg)) return false;
+  return true;
+}
+export const filtering = (s: ViewState) => !!s.floor || s.weakOnly;
+
+/** The node and its ancestors up to the root. */
+export function pathToRoot(v: NetView, id: string | null): string[] {
+  const out: string[] = [];
+  for (let c: string | null | undefined = id, i = 0; c && v.g.nodes.has(c) && i < 30; i++) {
+    out.push(c);
+    c = v.topo.parent.get(c);
+  }
+  return out;
+}
+
+export const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+export const rawText = (raw: number | undefined) => (raw == null || raw < 0 ? '–' : String(raw));
+
+export function ariaLabel(v: NetView, n: MeshNode, t: Localize, cfg: CardConfig): string {
+  const raw = v.topo.plqi.get(n.id);
+  const hops = v.topo.hops.get(n.id);
+  const parts = [n.label, t(`role_${n.role}` as Key)];
+  if (raw != null && raw >= 0) parts.push(`${t('uplink')} ${raw} ${t(`q_${qOf(v, raw, cfg)}` as Key)}`);
+  if (hops != null) parts.push(t('hops_n', { n: hops }));
+  if (!n.available) parts.push(t('offline'));
+  return parts.join(', ');
+}
+
+/** Floor palette; a theme may override --mesh-floor-N, the config per floor id. */
+export const FLOOR_DEFAULTS = ['#378ADD', '#7F77DD', '#1D9E9E', '#D4537E', '#BA7517', '#639922', '#8E6BBF', '#888780'];
+export function floorColorFn(graphs: MeshGraph[], cfg: CardConfig) {
+  const idx = new Map<string, number>();
+  for (const g of graphs) for (const n of g.nodes.values()) if (n.floor && !idx.has(n.floor.id)) idx.set(n.floor.id, n.floor.colorIndex);
+  return (floorId: string | undefined) => {
+    if (!floorId) return 'var(--secondary-text-color)';
+    if (cfg.floor_colors[floorId]) return cfg.floor_colors[floorId];
+    const i = (idx.get(floorId) ?? 7) % 8;
+    return `var(--mesh-floor-${i + 1}, ${FLOOR_DEFAULTS[i]})`;
+  };
+}
+
+/** Sorted floors seen in these graphs, top first. */
+export function floorsOf(graphs: MeshGraph[]) {
+  const m = new Map<string, { id: string; name: string; colorIndex: number }>();
+  for (const g of graphs) for (const n of g.nodes.values()) if (n.floor && !m.has(n.floor.id)) m.set(n.floor.id, n.floor);
+  return [...m.values()].sort((a, b) => a.colorIndex - b.colorIndex);
+}
