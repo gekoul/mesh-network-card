@@ -1,0 +1,134 @@
+// Visual editor (spec §7): ha-form selectors. Labels and floor colours stay YAML-only in v1.
+import { html, LitElement, type TemplateResult } from 'lit';
+import { DEFAULTS, HIDE_KEYS, NETWORKS } from './config';
+import { localizer, type Key, type Localize } from './localize';
+import type { HomeAssistant } from './types';
+
+export const EDITOR_TAG = 'mesh-network-card-editor';
+
+type Raw = Record<string, any>;
+const SUBS = ['zigbee', 'thread'] as const;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The config to emit after a form change: every key the user had keeps its value; a key the form only shows
+ * with its default (or empty) is left out, so the YAML stays as short as the user wrote it.
+ */
+export function editorValue(original: Raw, form: Raw): Raw {
+  const out: Raw = { ...original };
+  for (const [k, v] of Object.entries(form)) {
+    if ((SUBS as readonly string[]).includes(k)) {
+      const sub: Raw = { ...(original[k] ?? {}) };
+      for (const [sk, sv] of Object.entries((v ?? {}) as Raw)) {
+        const dflt = (DEFAULTS[k as (typeof SUBS)[number]] as Raw)[sk];
+        if (sk in sub || !(sv === undefined || sv === '' || same(sv, dflt))) sub[sk] = sv;
+      }
+      for (const sk of Object.keys(sub)) if (sub[sk] === undefined || sub[sk] === '') delete sub[sk];
+      if (Object.keys(sub).length) out[k] = sub;
+      else delete out[k];
+      continue;
+    }
+    const dflt = (DEFAULTS as Raw)[k];
+    const empty = v === undefined || v === '' || (Array.isArray(v) && !v.length);
+    if (k in original ? empty : empty || same(v, dflt)) delete out[k];
+    else out[k] = v;
+  }
+  return out;
+}
+
+/** What the form shows: the config over its defaults. */
+export function formData(config: Raw): Raw {
+  const d: Raw = { ...DEFAULTS, ...config };
+  for (const s of SUBS) d[s] = { ...DEFAULTS[s], ...(config[s] ?? {}) };
+  if (d.networks === null) delete d.networks;
+  if (d.default_network === null) delete d.default_network;
+  return d;
+}
+
+const opts = (t: Localize, keys: string[], prefix = '') => keys.map((k) => ({ value: k, label: t(`${prefix}${k}` as Key) }));
+const num = (min: number, max: number, unit?: string) => ({ number: { min, max, mode: 'box', ...(unit ? { unit_of_measurement: unit } : {}) } });
+
+export function editorSchema(t: Localize, detected: string[]) {
+  const nets = detected.length ? detected : NETWORKS;
+  return [
+    { name: 'networks', selector: { select: { multiple: true, options: opts(t, nets) } } },
+    {
+      type: 'grid',
+      name: '',
+      schema: [
+        { name: 'default_network', selector: { select: { mode: 'dropdown', options: opts(t, [...nets, ...(nets.length > 1 ? ['both'] : [])]) } } },
+        { name: 'default_view', selector: { select: { mode: 'dropdown', options: opts(t, ['tree', 'circle']) } } },
+        { name: 'height', selector: { text: {} } },
+        { name: 'refresh_interval', selector: num(60, 3600, 's') },
+        { name: 'backups_on_hover', selector: num(0, 10) },
+        { name: 'circle_max_labels', selector: num(0, 500) },
+      ],
+    },
+    { name: 'show_backups', selector: { boolean: {} } },
+    { name: 'remember_state', selector: { boolean: {} } },
+    {
+      type: 'expandable',
+      name: 'zigbee',
+      title: t('zigbee'),
+      schema: [
+        {
+          type: 'grid',
+          name: '',
+          schema: [
+            { name: 'good_lqi', selector: num(0, 255) },
+            { name: 'weak_lqi', selector: num(0, 255) },
+            { name: 'min_lqi', selector: num(0, 255) },
+            { name: 'rescan_delay', selector: num(30, 600, 's') },
+          ],
+        },
+      ],
+    },
+    {
+      type: 'expandable',
+      name: 'thread',
+      title: t('thread'),
+      schema: [
+        { name: 'min_lqi', selector: num(0, 3) },
+        { name: 'border_router_name', selector: { text: {} } },
+        { name: 'border_router_area', selector: { area: {} } },
+      ],
+    },
+    { name: 'hide', selector: { select: { multiple: true, options: opts(t, HIDE_KEYS, 'h_') } } },
+  ];
+}
+
+export class MeshNetworkCardEditor extends LitElement {
+  static override properties = { hass: { attribute: false }, _config: { state: true } };
+  hass?: HomeAssistant;
+  private _config: Raw = {};
+
+  setConfig(config: Raw) {
+    this._config = config;
+  }
+
+  private get _detected() {
+    const c = this.hass?.config?.components;
+    return c ? NETWORKS.filter((n) => c.includes(n === 'zigbee' ? 'zha' : 'matter')) : [];
+  }
+
+  protected override render(): TemplateResult {
+    if (!this.hass) return html``;
+    const t = localizer(this.hass);
+    return html`<ha-form
+      .hass=${this.hass}
+      .data=${formData(this._config)}
+      .schema=${editorSchema(t, this._detected)}
+      .computeLabel=${(s: { name: string }) => t(`ed_${s.name}` as Key)}
+      @value-changed=${this._changed}
+    ></ha-form>`;
+  }
+
+  private _changed(ev: CustomEvent<{ value: Raw }>) {
+    ev.stopPropagation();
+    const config = editorValue(this._config, ev.detail.value);
+    this._config = config;
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config }, bubbles: true, composed: true }));
+  }
+}
+
+if (typeof customElements !== 'undefined' && !customElements.get(EDITOR_TAG)) customElements.define(EDITOR_TAG, MeshNetworkCardEditor);

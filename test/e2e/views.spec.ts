@@ -138,3 +138,24 @@ test('polls while attached and visible; no poller is left after detaching', asyn
   await page.clock.runFor(180_000);
   expect(await reads()).toBe(first + 1);
 });
+
+test('visual editor: form gets data and schema; a change emits config-changed with only that change', async ({ page }) => {
+  await load(page, { default_network: 'zigbee' });
+  const out = await page.evaluate(async () => {
+    const Card = customElements.get('mesh-network-card') as any;
+    const ed = Card.getConfigElement();
+    ed.hass = (window as any).hass;
+    ed.setConfig({ type: 'custom:mesh-network-card', default_view: 'circle' });
+    document.body.appendChild(ed);
+    await ed.updateComplete;
+    const form = ed.shadowRoot.querySelector('ha-form');
+    let emitted: any = null;
+    ed.addEventListener('config-changed', (e: any) => (emitted = e.detail.config));
+    form.dispatchEvent(new CustomEvent('value-changed', { detail: { value: { ...form.data, zigbee: { ...form.data.zigbee, good_lqi: 160 } } } }));
+    return { names: form.schema.map((s: any) => s.name), view: form.data.default_view, label: form.computeLabel({ name: 'networks' }), emitted };
+  });
+  expect(out.names).toContain('networks');
+  expect(out.view).toBe('circle');
+  expect(out.label).toBe('Networks');
+  expect(out.emitted).toEqual({ type: 'custom:mesh-network-card', default_view: 'circle', zigbee: { good_lqi: 160 } });
+});

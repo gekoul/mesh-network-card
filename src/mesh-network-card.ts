@@ -1,5 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { normaliseConfig } from './config';
+import { EDITOR_TAG } from './editor';
 import { detectNetworks, fetchRegistries, loadNetwork, rescanZha, type NetState } from './load';
 import { localizer, type Localize } from './localize';
 import { styles } from './styles';
@@ -65,6 +66,10 @@ export class MeshNetworkCard extends LitElement {
   private _visible = true;
   private _started = false;
   private _onVis = () => { if (!document.hidden && this._stale()) this._load(); };
+
+  static getConfigElement() {
+    return document.createElement(EDITOR_TAG);
+  }
 
   static getStubConfig(hass?: HomeAssistant) {
     const c = hass?.config?.components;
