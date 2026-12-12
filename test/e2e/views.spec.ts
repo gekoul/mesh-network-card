@@ -125,3 +125,16 @@ test('phone: filters in a sheet, pinned node in a bottom sheet', async ({ page }
   await inCard(page, '.tree .row').nth(2).click();
   await expect(inCard(page, '.sheet .info.node')).toBeVisible();
 });
+
+test('polls while attached and visible; no poller is left after detaching', async ({ page }) => {
+  await page.clock.install();
+  await load(page, { default_network: 'zigbee', refresh_interval: 60 });
+  await settled(page);
+  const reads = () => page.evaluate(() => (window as any).calls.filter((c: string) => c === 'zha/devices').length);
+  const first = await reads();
+  await page.clock.runFor(61_000);
+  await expect.poll(reads).toBe(first + 1);
+  await page.evaluate(() => (window as any).el.remove());
+  await page.clock.runFor(180_000);
+  expect(await reads()).toBe(first + 1);
+});
