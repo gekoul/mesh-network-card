@@ -192,9 +192,13 @@ export class MeshNetworkCard extends LitElement {
         const prev = this._state[n];
         this._state = { ...this._state, [n]: r.status === 'error' && prev?.graph ? { ...prev, status: 'error', error: r.error } : r };
       }));
-      const out: Partial<Record<Network, NetState>> = {};
-      for (const n of nets) out[n] = this._state[n];
-      this._state = out;
+      // Drop networks no longer configured; a new object only when one is dropped, as each one re-renders the card.
+      if (Object.keys(this._state).some((k) => !nets.includes(k as Network))) {
+        const kept: Partial<Record<Network, NetState>> = {};
+        for (const n of nets) kept[n] = this._state[n];
+        this._state = kept;
+      }
+      const out = this._state;
       const exists = (id: string | null) => !!id && nets.some((n) => out[n]?.graph?.nodes.has(id));
       if (!exists(this._pin)) this._pin = null;
       if (!exists(this._hover)) this._hover = null;

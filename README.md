@@ -1,10 +1,8 @@
 # Mesh Network Card
 
-**Status: in development, not ready to install.** The first release (v1.0) is planned with ZHA and Thread; Zigbee2MQTT follows in v1.1.
+A Home Assistant dashboard card that shows your **Zigbee** (ZHA) and **Thread** (Matter) mesh networks in one place.
 
-<img src="images/dark-both-dual-ring.png" alt="Both mode in a dark theme: Zigbee routers on the outer ring, Thread routers on the inner ring, one router selected with its route, backups and end devices" width="720">
-
-A Home Assistant dashboard card that shows your **Zigbee** (ZHA) and **Thread** (Matter) mesh networks in one place:
+<img src="images/dark-both-circle.png" alt="Both mode in Home Assistant's dark theme: Zigbee routers on the outer ring, Thread routers as hexagons on the inner ring, network overview on the right" width="720">
 
 - **Tree** and **circle** views, by floor and area.
 - Each router's real uplink: from the coordinator's route table on Zigbee and from each node's own route table on Thread. Inferred links are marked.
@@ -13,42 +11,84 @@ A Home Assistant dashboard card that shows your **Zigbee** (ZHA) and **Thread** 
 - Weak-link and floor filters, and route tracing: select a node to see its path to the coordinator or border router.
 - A warning when Thread routers report different partitions.
 - **Both** mode: Zigbee on the outer ring, Thread on the inner, on the same floor sectors.
-- Follows your theme, light and dark. English and Greek.
+- Follows your theme, light and dark. Phone layout with bottom sheets. Keyboard navigation. English and Greek.
+- Visual editor.
+
+Zigbee2MQTT support is planned for v1.1.
 
 ## Screenshots
 
-*Design mockups, drawn from a fictional house: made-up rooms, devices and mesh. The released card will look close to this, not identical.*
+*Rendered from the sanitised test fixtures (generic names), in Home Assistant's default themes.*
 
-| Dark theme · Both mode, a router selected | Light theme · Zigbee tree |
-| --- | --- |
-| <img src="images/dark-both-dual-ring.png" alt="Dark theme, Both mode dual ring with a router selected" width="420"> | <img src="images/light-zigbee-tree.png" alt="Light theme, Zigbee tree with end devices under each router and uplink quality on the right" width="420"> |
+| Light theme · Zigbee tree, a router selected |
+| --- |
+| <img src="images/light-zigbee-tree.png" alt="Light theme, Zigbee tree with end devices under each router, uplink quality on the right, a selected router's path, link reports and backups in the side panel" width="720"> |
 
-On a phone (390 px):
+On a phone:
 
-| Tree, a device selected | Thread circle | Filters |
+| Tree, a router selected | Thread circle | Both networks, tree |
 | --- | --- | --- |
-| <img src="images/phone-tree-light.png" alt="Phone, light theme: Zigbee tree with an offline smoke sensor selected and its route in a bottom sheet" width="230"> | <img src="images/phone-circle-dark.png" alt="Phone, dark theme: Thread circle by floor" width="230"> | <img src="images/phone-filters-light.png" alt="Phone, light theme: filter sheet with floor and weak-link filters" width="230"> |
+| <img src="images/phone-tree-light.png" alt="Phone, light theme: Zigbee tree with a router selected and its details in a bottom sheet" width="230"> | <img src="images/phone-thread-circle-dark.png" alt="Phone, dark theme: Thread circle by floor" width="230"> | <img src="images/phone-both-tree-light.png" alt="Phone, light theme: Zigbee and Thread summaries and the tree" width="230"> |
 
 ## Requirements
 
 - Home Assistant 2026.10 or later.
-- An **administrator** account: Home Assistant only gives the Zigbee topology and the Thread diagnostics to administrators.
+- An **administrator** account: Home Assistant only gives the Zigbee topology and the Thread diagnostics to administrators. Other users see a message instead.
 - Zigbee: the ZHA integration. Thread: the Matter integration with the Matter Server app, plus the OpenThread Border Router app for the border router.
+
+See [COMPATIBILITY.md](COMPATIBILITY.md) for what each network can show.
 
 ## Installation
 
-Not yet. Once released: HACS → custom repository `gekoul/mesh-network-card`, category **Dashboard**.
+**Marketplace (Home Assistant 2026.11 and later) or HACS:** add `https://github.com/gekoul/mesh-network-card` as a custom repository, category **Dashboard** (plugin), install **Mesh Network Card**, then reload the browser. The resource is registered for you.
 
-## Configuration (planned)
+**Manual:** download `mesh-network-card.js` from the [latest release](https://github.com/gekoul/mesh-network-card/releases/latest), copy it to `/config/www/`, and add it under **Settings → Dashboards → Resources** as `/local/mesh-network-card.js` (JavaScript module).
+
+## Configuration
+
+The card has a visual editor. In YAML, the smallest config is:
 
 ```yaml
 type: custom:mesh-network-card
-networks: [zigbee, thread]    # default: those detected
-default_view: circle          # tree | circle
-default_network: both         # zigbee | thread | both
 ```
 
-The full option list comes with v1.0.
+It finds the networks you have and starts on the tree view. For a full-height panel view:
+
+```yaml
+type: custom:mesh-network-card
+networks: [zigbee, thread]
+default_network: both
+default_view: circle
+height: fill
+```
+
+### Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `networks` | detected | `zigbee`, `thread` or both. |
+| `default_network` | `both` if two | Network shown first: `zigbee`, `thread` or `both`. |
+| `default_view` | `tree` | `tree` or `circle`. |
+| `height` | `fill` | `fill` (the rest of the screen, for panel views), `auto`, or a CSS length such as `600px`. |
+| `refresh_interval` | `300` | Seconds between reloads while the card is visible (minimum 60). |
+| `remember_state` | `true` | Remember the network, view and filters per dashboard in this browser. |
+| `show_backups` | `false` | Start with backup links shown. |
+| `backups_on_hover` | `3` | Backup links drawn when a node is focused. |
+| `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
+| `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. |
+| `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`. |
+| `language` | user's | `en` or `el`. |
+| `zigbee.good_lqi` | `150` | LQI from which a link is good. |
+| `zigbee.weak_lqi` | `80` | LQI below which a link is weak. |
+| `zigbee.min_lqi` | `40` | Backup links below this LQI are not drawn. |
+| `zigbee.rescan_delay` | `120` | Seconds to wait after **Rescan** before reloading. |
+| `thread.min_lqi` | `1` | Backup links below this link quality (0–3) are not drawn. |
+| `thread.border_router_name` | `Border router` | Name shown for the border router. |
+| `thread.border_router_area` | none | Area id that places the border router on a floor. |
+| `thread.border_router_extaddr` | detected | The border router's extended address, if it is not detected. |
+
+Unknown options are ignored with a console warning.
 
 ## Development
 

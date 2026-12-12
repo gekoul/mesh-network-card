@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.0.0 (2026-12-12)
+First stable release: ZHA and Thread (Matter), as 0.9.1. Checked on a live install side by side with the three cards it replaces.
+- README: installation, the full option list, screenshots of the real card.
+- One render fewer after each load (0.9.1 re-rendered the whole card once more when the data arrived).
+
 ## 0.9.1 (2026-12-12) · pre-release
 Fixes from the first days of the soak in Aida's Home.
 - Each network is drawn as soon as its data arrives: a slow Matter server no longer holds back Zigbee (it took about a minute on a live install).

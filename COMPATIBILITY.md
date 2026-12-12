@@ -5,9 +5,9 @@ report through the Matter Server. How much it can show depends on the integratio
 
 | Network | Integration | Topology source | Status |
 | --- | --- | --- | --- |
-| Zigbee | ZHA | coordinator route table, neighbour tables | In development, tested on a 66-device network (ZBT-2) |
+| Zigbee | ZHA | coordinator route table, neighbour tables | Supported since v1.0; tested on a 66-device network (ZBT-2) |
 | Zigbee | Zigbee2MQTT | network map | Planned for v1.1 |
-| Thread | Matter (Matter Server app) + OpenThread Border Router app | each node's Thread Network Diagnostics: neighbour and route tables | In development, tested on 17 nodes, one border router |
+| Thread | Matter (Matter Server app) + OpenThread Border Router app | each node's Thread Network Diagnostics: neighbour and route tables | Supported since v1.0; tested on 17 nodes, one border router |
 | Thread | Devices commissioned to Apple or Google only | not visible to Home Assistant | Not supported |
 
 Notes:
