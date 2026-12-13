@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 1.1.0 (2026-12-13)
+The card finds your networks by itself and explains what it needs.
+- One detection module reads the loaded integrations: ZHA for Zigbee, Matter for Thread. It also notices Z-Wave JS, Zigbee2MQTT (MQTT plus a bridge entity) and a Thread border router without Matter, and says what each means.
+- No supported integration: a short explanation with a link to the requirements, instead of an error or an empty Zigbee tab. Also for users who are not administrators.
+- A detected integration with no devices yet gets no tab, only a note. Networks set with `networks:` still show their message.
+- Integrations added or removed while the dashboard is open are picked up without a reload.
+- A network counts as empty when it has only its coordinator or border router.
+- Editor: a "Found:" line; leaving Networks empty means automatic. New cards start with an empty config.
+- `hide: [notes]` hides the notes line.
+- Tests: unit tests for every combination, e2e scenarios for each state.
+
 ## 1.0.1 (2026-12-13)
 Light-theme readability, found checking the card in Frosted Glass Light.
 - Link-quality numbers and section headings are readable in light themes with pale quality colours and a tinted background: in light mode (`hass.themes.darkMode` false) they take 20% of the quality colour instead of 55% (WCAG AA, 4.5:1). Themes can set `--mesh-ink` to change the share.

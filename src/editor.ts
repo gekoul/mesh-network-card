@@ -1,6 +1,7 @@
 // Visual editor (spec §7): ha-form selectors. Labels and floor colours stay YAML-only in v1.
 import { html, LitElement, type TemplateResult } from 'lit';
 import { DEFAULTS, HIDE_KEYS, NETWORKS } from './config';
+import { detect, type Detection } from './detect';
 import { localizer, type Key, type Localize } from './localize';
 import type { HomeAssistant } from './types';
 
@@ -97,6 +98,13 @@ export function editorSchema(t: Localize, detected: string[]) {
   ];
 }
 
+/** The editor's "Found:" line: networks the card draws, then those planned. */
+export function detectedText(t: Localize, det: Detection): string {
+  if (!det.known) return '';
+  const list = [...det.ready.map((n) => t(n)), ...det.later.map((n) => `${t(n)} (${t('planned')})`)];
+  return list.length ? t('ed_detected', { list: list.join(', ') }) : t('ed_detected_none');
+}
+
 export class MeshNetworkCardEditor extends LitElement {
   static override properties = { hass: { attribute: false }, _config: { state: true } };
   hass?: HomeAssistant;
@@ -106,18 +114,16 @@ export class MeshNetworkCardEditor extends LitElement {
     this._config = config;
   }
 
-  private get _detected() {
-    const c = this.hass?.config?.components;
-    return c ? NETWORKS.filter((n) => c.includes(n === 'zigbee' ? 'zha' : 'matter')) : [];
-  }
-
   protected override render(): TemplateResult {
     if (!this.hass) return html``;
     const t = localizer(this.hass);
-    return html`<ha-form
+    const det = detect(this.hass);
+    const found = detectedText(t, det);
+    return html`${found ? html`<p class="found" style="margin:0 0 12px;font-size:13px;color:var(--secondary-text-color)">${found}</p>` : ''}
+    <ha-form
       .hass=${this.hass}
       .data=${formData(this._config)}
-      .schema=${editorSchema(t, this._detected)}
+      .schema=${editorSchema(t, det.known ? det.ready : [])}
       .computeLabel=${(s: { name: string }) => t(`ed_${s.name}` as Key)}
       @value-changed=${this._changed}
     ></ha-form>`;

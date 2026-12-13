@@ -82,7 +82,7 @@
   "e_empty": "Δεν βρέθηκαν συσκευές {net}.",
   "e_timeout": "{net}: το Home Assistant δεν απάντησε εγκαίρως.",
   "e_failed": "{net}: η τοπολογία δεν διαβάστηκε ({msg}).",
-  "ed_networks": "Δίκτυα",
+  "ed_networks": "Δίκτυα (κενό για αυτόματη εύρεση)",
   "ed_default_network": "Δίκτυο στην αρχή",
   "ed_default_view": "Προβολή στην αρχή",
   "ed_height": "Ύψος (auto, fill ή μήκος CSS)",
@@ -116,5 +116,17 @@
   "s_orphans_one": "{n} τελική συσκευή χωρίς γονέα",
   "s_unknown_one": "{n} άγνωστος γείτονας",
   "hops_n_one": "{n} άλμα",
-  "hops_short_one": "{n} άλ."
+  "hops_short_one": "{n} άλ.",
+  "zwave": "Z-Wave",
+  "zigbee2mqtt": "Zigbee2MQTT",
+  "planned": "προγραμματίζεται",
+  "none_title": "Δεν βρέθηκε δίκτυο mesh",
+  "none_body": "Η κάρτα δείχνει δίκτυα Zigbee από την ενσωμάτωση ZHA και δίκτυα Thread από την ενσωμάτωση Matter. Ρυθμίστε μία από αυτές και ανανεώστε.",
+  "none_link": "Τι χρειάζεται η κάρτα",
+  "n_later": "Βρέθηκε {net}: η υποστήριξη έρχεται σε επόμενη έκδοση.",
+  "n_thread_no_matter": "Υπάρχει Thread border router, αλλά όχι η ενσωμάτωση Matter: οι συσκευές Thread διαβάζονται μέσω του Matter.",
+  "n_empty": "Το {net} είναι ρυθμισμένο αλλά δεν έχει ακόμη συσκευές.",
+  "ed_detected": "Βρέθηκαν: {list}",
+  "ed_detected_none": "Δεν βρέθηκε ακόμη υποστηριζόμενο δίκτυο.",
+  "h_notes": "Σημειώσεις"
 }

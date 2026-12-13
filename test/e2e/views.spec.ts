@@ -165,6 +165,6 @@ test('visual editor: form gets data and schema; a change emits config-changed wi
   });
   expect(out.names).toContain('networks');
   expect(out.view).toBe('circle');
-  expect(out.label).toBe('Networks');
+  expect(out.label).toBe('Networks (leave empty to find them automatically)');
   expect(out.emitted).toEqual({ type: 'custom:mesh-network-card', default_view: 'circle', zigbee: { good_lqi: 160 } });
 });
