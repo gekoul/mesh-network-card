@@ -3,7 +3,7 @@ import type { CardConfig, HideKey, Network, ViewMode } from './types';
 export const NETWORKS: Network[] = ['zigbee', 'thread'];
 export const VIEWS: ViewMode[] = ['tree', 'circle'];
 export const HIDE_KEYS: HideKey[] = [
-  'network_switch', 'view_switch', 'floor_filter', 'weak_filter', 'backups', 'collapse', 'rescan', 'legend', 'summary', 'info',
+  'network_switch', 'view_switch', 'floor_filter', 'weak_filter', 'backups', 'collapse', 'rescan', 'legend', 'summary', 'info', 'notes',
 ];
 
 export const DEFAULTS: Omit<CardConfig, 'type'> = {

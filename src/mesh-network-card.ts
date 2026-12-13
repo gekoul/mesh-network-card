@@ -1,7 +1,8 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { normaliseConfig } from './config';
 import { EDITOR_TAG } from './editor';
-import { detectNetworks, fetchRegistries, loadNetwork, rescanZha, type NetState } from './load';
+import { candidates, componentsKey, detect, type Detection } from './detect';
+import { fetchRegistries, loadNetwork, rescanZha, type NetState } from './load';
 import { localizer, type Localize } from './localize';
 import { styles } from './styles';
 import type { CardConfig, HideKey, HomeAssistant, Network, ViewMode } from './types';
@@ -36,6 +37,7 @@ export class MeshNetworkCard extends LitElement {
     _vh: { state: true },
     _sheet: { state: true },
     _rescanLeft: { state: true },
+    _det: { state: true },
   };
   static override styles = styles;
 
@@ -56,8 +58,16 @@ export class MeshNetworkCard extends LitElement {
   private _vh = 0;
   private _sheet: 'none' | 'filters' = 'none';
   private _rescanLeft = 0;
+  /** What detection found (spec §7, 1.1). */
+  private _det: Detection = { ready: [], later: [], threadWithoutMatter: false, known: false };
+  /** Networks tried: the configured ones, or those detected. _nets is these minus auto-detected networks with no devices. */
+  private _cand: Network[] = [];
+  private _compKey = '';
+  /** The mode asked for (saved, configured or picked); _mode is it as far as the shown networks allow. */
+  private _want?: Mode;
 
   private _busy = false;
+  private _again = false;
   private _savedMode?: Mode;
   private _timer?: number;
   private _rescanTimer?: number;
@@ -71,10 +81,9 @@ export class MeshNetworkCard extends LitElement {
     return document.createElement(EDITOR_TAG);
   }
 
-  static getStubConfig(hass?: HomeAssistant) {
-    const c = hass?.config?.components;
-    const networks = c ? (['zigbee', 'thread'] as Network[]).filter((n) => c.includes(n === 'zigbee' ? 'zha' : 'matter')) : [];
-    return networks.length ? { networks } : {};
+  /** Nothing to set: the card finds the networks itself. */
+  static getStubConfig() {
+    return {};
   }
 
   setConfig(raw: unknown) {
@@ -136,21 +145,39 @@ export class MeshNetworkCard extends LitElement {
     if (!this._started && this.hass && this._config) return true;
     if (changed.size > 1 || !changed.has('hass')) return true;
     const old = changed.get('hass') as HomeAssistant | undefined;
-    return !old || old.language !== this.hass?.language || old.locale?.language !== this.hass?.locale?.language;
+    return !old || old.language !== this.hass?.language || old.locale?.language !== this.hass?.locale?.language
+      || componentsKey(this.hass) !== this._compKey;
   }
 
   protected override willUpdate() {
     // Light theme: quality-coloured text takes more of the text colour (see --mesh-ink in styles.ts).
     this.toggleAttribute('light', this.hass?.themes?.darkMode === false);
-    if (this.hass && this._config && !this._started) {
-      this._started = true;
-      this._nets = detectNetworks(this.hass, this._config);
-      const want = this._savedMode ?? this._config.default_network ?? (this._nets.length > 1 ? 'both' : this._nets[0]);
-      this._mode = want === 'both' ? (this._nets.length > 1 ? 'both' : this._nets[0]) : this._nets.includes(want) ? want : this._nets[0];
-      this._schedule();
-      this._load();
-    }
+    if (!this.hass || !this._config) return;
+    const key = componentsKey(this.hass);
+    if (this._started && key === this._compKey) return;
+    // First run, or an integration was added or removed: detect again.
+    const first = !this._started;
+    this._started = true;
+    this._compKey = key;
+    this._det = detect(this.hass);
+    this._cand = candidates(this._det, this._config);
+    this._nets = [...this._cand];
+    if (first) this._want = this._savedMode ?? this._config.default_network ?? undefined;
+    this._fixMode();
+    this._schedule();
+    this._load();
   }
+
+  /** Points _mode at what was asked for, within the networks shown; with nothing asked, both when there are two. */
+  private _fixMode() {
+    const nets = this._nets;
+    if (!nets.length) return;
+    const w = this._want ?? (nets.length > 1 ? 'both' : nets[0]);
+    this._mode = w === 'both' ? (nets.length > 1 ? 'both' : nets[0]) : nets.includes(w) ? w : nets[0];
+  }
+
+  /** Detected networks are hidden when their integration has no devices; configured ones show their error. */
+  private get _auto() { return !this._config?.networks; }
 
   protected override updated() {
     const v = this.renderRoot.querySelector('.view');
@@ -180,10 +207,13 @@ export class MeshNetworkCard extends LitElement {
   }
 
   private async _load() {
-    if (!this.hass || !this._config || this._busy) return;
+    if (!this.hass || !this._config) return;
+    // Asked again mid-load (an integration came or went): load once more when this one ends.
+    if (this._busy) { this._again = true; return; }
     this._busy = true;
     try {
-      const nets = this._nets;
+      const nets = this._cand;
+      if (!nets.length) { this._state = {}; return; }
       const next = { ...this._state };
       for (const n of nets) if (!next[n]?.graph) next[n] = { status: 'loading' };
       this._state = next;
@@ -201,12 +231,24 @@ export class MeshNetworkCard extends LitElement {
         this._state = kept;
       }
       const out = this._state;
+      // An integration that is loaded but has no devices yet gets no tab when it was detected, not configured.
+      const shown = this._auto ? nets.filter((n) => !this._isEmpty(n)) : nets;
+      if (shown.join() !== this._nets.join()) {
+        this._nets = shown;
+        this._fixMode();
+      }
       const exists = (id: string | null) => !!id && nets.some((n) => out[n]?.graph?.nodes.has(id));
       if (!exists(this._pin)) this._pin = null;
       if (!exists(this._hover)) this._hover = null;
     } finally {
       this._busy = false;
+      if (this._again) { this._again = false; this._load(); }
     }
+  }
+
+  private _isEmpty(n: Network) {
+    const s = this._state[n];
+    return !!s && !s.graph && s.status === 'error' && s.error?.message === 'empty';
   }
 
   private async _rescan() {
@@ -253,7 +295,7 @@ export class MeshNetworkCard extends LitElement {
     }
   }
   private _set(p: { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean }) {
-    if (p.mode !== undefined) this._mode = p.mode;
+    if (p.mode !== undefined) this._mode = this._want = p.mode;
     if (p.view !== undefined) this._view = p.view;
     if (p.floor !== undefined) this._floor = p.floor;
     if (p.weak !== undefined) this._weak = p.weak;
@@ -324,6 +366,7 @@ export class MeshNetworkCard extends LitElement {
   protected override render() {
     if (!this._config) return html``;
     const t = localizer(this.hass, this._config.language);
+    if (this._started && !this._nets.length) return this._none(t);
     const views = this._views;
     const c = this._ctx(t, views);
     const h = this._config.height;
@@ -335,6 +378,7 @@ export class MeshNetworkCard extends LitElement {
       <div class="top">
         ${this._toolbar1(t)}
         ${this._hidden('summary') ? nothing : this._summary(t, views)}
+        ${this._hidden('notes') ? nothing : this._notesLine(t)}
         ${this._phone ? nothing : html`<div class="tb row2">${this._filterButtons(t, views)}</div>`}
         ${this._hidden('legend') ? nothing : this._legend(t, views, c)}
       </div>
@@ -348,6 +392,36 @@ export class MeshNetworkCard extends LitElement {
       ${showInfo && !sidePanel && focus && !this._phone ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
       ${this._phone && showInfo && this._pin ? html`<div class="sheet">${renderInfo(views, c, () => (this._pin = null))}</div>` : nothing}
       ${this._phone && this._sheet === 'filters' ? html`<div class="sheet filters">${this._filterSheet(t, views)}</div>` : nothing}
+    </ha-card>`;
+  }
+
+  /** What detection found but the card does not draw: planned networks, Thread without Matter, integrations with no devices. */
+  private _notes(t: Localize): string[] {
+    if (!this._auto) return [];
+    const out = this._det.later.map((n) => t('n_later', { net: t(n) }));
+    if (this._det.threadWithoutMatter) out.push(t('n_thread_no_matter'));
+    for (const n of this._cand) if (this._isEmpty(n)) out.push(t('n_empty', { net: t(n) }));
+    return out;
+  }
+
+  private _notesLine(t: Localize) {
+    const notes = this._notes(t);
+    return notes.length ? html`<div class="notes">${notes.map((n, i) => html`${i ? ' · ' : ''}${n}`)}</div>` : nothing;
+  }
+
+  /** No network to draw: say what the card needs and what was found, instead of an error. */
+  private _none(t: Localize) {
+    const notes = this._hidden('notes') ? [] : this._notes(t);
+    return html`<ha-card class="none">
+      <div class="emptystate" role="status">
+        <h3>${t('none_title')}</h3>
+        <p>${t('none_body')}</p>
+        ${notes.length ? html`<ul>${notes.map((n) => html`<li>${n}</li>`)}</ul>` : nothing}
+        <div class="tb">
+          <a class="pill" href="https://github.com/gekoul/mesh-network-card#requirements" target="_blank" rel="noopener noreferrer">${t('none_link')}</a>
+          <button class="pill" @click=${() => { this._started = false; this.requestUpdate(); }}>${t('refresh')}</button>
+        </div>
+      </div>
     </ha-card>`;
   }
 

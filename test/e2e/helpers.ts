@@ -13,7 +13,7 @@ export async function load(page: Page, cfg: Record<string, unknown> = {}, extra 
 export async function settled(page: Page) {
   await page.waitForFunction(() => {
     const r = (window as any).el?.shadowRoot;
-    return r && !r.querySelector('.banner.muted') && r.querySelector('.row, svg.circle .node, .banner.err');
+    return r && !r.querySelector('.banner.muted') && r.querySelector('.row, svg.circle .node, .banner.err, .emptystate');
   });
 }
 

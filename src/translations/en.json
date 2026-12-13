@@ -82,7 +82,7 @@
   "e_empty": "No {net} devices found.",
   "e_timeout": "{net}: Home Assistant did not answer in time.",
   "e_failed": "{net}: could not read the topology ({msg}).",
-  "ed_networks": "Networks",
+  "ed_networks": "Networks (leave empty to find them automatically)",
   "ed_default_network": "Network shown first",
   "ed_default_view": "View shown first",
   "ed_height": "Height (auto, fill or a CSS length)",
@@ -116,5 +116,17 @@
   "s_orphans_one": "{n} end device without parent",
   "s_unknown_one": "{n} unknown neighbour",
   "hops_n_one": "{n} hop",
-  "hops_short_one": "{n} hop"
+  "hops_short_one": "{n} hop",
+  "zwave": "Z-Wave",
+  "zigbee2mqtt": "Zigbee2MQTT",
+  "planned": "planned",
+  "none_title": "No mesh network found",
+  "none_body": "This card shows Zigbee networks from the ZHA integration and Thread networks from the Matter integration. Set up one of them, then refresh.",
+  "none_link": "What the card needs",
+  "n_later": "{net} found: support is planned for a later version.",
+  "n_thread_no_matter": "A Thread border router is set up, but the Matter integration is not: Thread devices are read through Matter.",
+  "n_empty": "{net} is set up but has no devices yet.",
+  "ed_detected": "Found: {list}",
+  "ed_detected_none": "No supported network found yet.",
+  "h_notes": "Notes"
 }

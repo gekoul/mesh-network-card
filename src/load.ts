@@ -23,17 +23,6 @@ export async function fetchRegistries(hass: HomeAssistant): Promise<Registries> 
   return buildRegistries(areas ?? [], floors ?? []);
 }
 
-/** Networks to show: the configured ones, or those whose integration is loaded. */
-export function detectNetworks(hass: HomeAssistant, cfg: CardConfig): Network[] {
-  if (cfg.networks) return cfg.networks;
-  const comps = hass.config?.components;
-  if (!comps) return ['zigbee', 'thread'];
-  const out: Network[] = [];
-  if (comps.includes('zha')) out.push('zigbee');
-  if (comps.includes('matter')) out.push('thread');
-  return out.length ? out : ['zigbee'];
-}
-
 export async function loadNetwork(hass: HomeAssistant, net: Network, cfg: CardConfig, reg: Registries): Promise<NetState> {
   if (hass.user && hass.user.is_admin === false)
     return { status: 'error', error: { code: 'admin_required', message: 'admin_required' } };
@@ -41,7 +30,9 @@ export async function loadNetwork(hass: HomeAssistant, net: Network, cfg: CardCo
     let graph: MeshGraph;
     if (net === 'zigbee') graph = normaliseZha(await fetchZha(hass), reg, cfg, hass.states);
     else graph = normaliseThread(await fetchThread(hass, cfg), reg, cfg);
-    if (!graph.nodes.size) return { status: 'error', error: { code: 'not_loaded', message: 'empty' } };
+    // Only a coordinator or border router (a fresh install, Matter with no Thread devices yet) counts as empty.
+    if (![...graph.nodes.keys()].some((id) => !graph.rootIds.includes(id)))
+      return { status: 'error', error: { code: 'not_loaded', message: 'empty' } };
     return { status: 'ok', graph, topo: computeTopology(graph, cfg), fetchedAt: new Date() };
   } catch (e) {
     const err = e instanceof AdapterError ? e : classify(e);

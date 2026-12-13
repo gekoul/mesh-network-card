@@ -23,6 +23,7 @@ customElements.define('ha-icon', class extends HTMLElement {
 </head><body><div id="w"></div>
 <script type="module">
 // Query: ?cfg=<json>&lang=<code>&w=<px>&h=<px>&theme=dark|light&admin=0&fail=zigbee|thread&slow=zigbee|thread&components=zha,matter
+//        &empty=zigbee,thread (integration loaded, no devices)&states=<entity ids>&nocomponents=1 (hass.config without components)
 const q = new URLSearchParams(location.search);
 const theme = q.get('theme') || 'dark';
 document.body.className = theme;
@@ -37,6 +38,7 @@ const [zha, thread, reg] = await Promise.all([get('zha-house-a.json'), get('thre
 const nodeOf = (dev) => thread.nodes.find((n) => n.node_id === parseInt(dev.identifiers[0][1].split('-')[1], 16));
 const hex = (b64) => [...atob(b64)].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
 const fail = q.get('fail') || '';
+const empty = (q.get('empty') || '').split(',');
 // slow=<net>: that network's first call waits until the test calls window.release().
 const slow = q.get('slow') || '';
 const gate = new Promise((r) => (window.release = r));
@@ -45,18 +47,18 @@ window.hass = {
   language: q.get('lang') || 'en',
   locale: { language: q.get('lang') || 'en' },
   user: { is_admin: q.get('admin') !== '0' },
-  config: { components: (q.get('components') || 'zha,matter').split(',') },
-  states: {},
+  config: q.get('nocomponents') ? {} : { components: (q.get('components') ?? 'zha,matter').split(',').filter(Boolean) },
+  states: Object.fromEntries((q.get('states') || '').split(',').filter(Boolean).map((id) => [id, { entity_id: id, state: 'on', attributes: {} }])),
   themes: { darkMode: !['light', 'ha-light', 'tint', 'fgl'].includes(theme) },
   async callWS(msg) {
     window.calls.push(msg.type);
     switch (msg.type) {
-      case 'zha/devices': { if (slow === 'zigbee') await gate; if (fail === 'zigbee') throw { code: 'unknown_command', message: 'Unknown command.' }; const d = structuredClone(zha); window.tZha = performance.now(); return d; }
+      case 'zha/devices': { if (slow === 'zigbee') await gate; if (fail === 'zigbee') throw { code: 'unknown_command', message: 'Unknown command.' }; if (empty.includes('zigbee')) return []; const d = structuredClone(zha); window.tZha = performance.now(); return d; }
       case 'zha/topology/update': return null;
       case 'config/area_registry/list': return reg.areas;
       case 'config/floor_registry/list': return reg.floors;
       case 'config_entries/get': if (fail === 'thread') return []; return [{ entry_id: thread.matter_entry_id, state: 'loaded' }];
-      case 'config/device_registry/list': return thread.devices;
+      case 'config/device_registry/list': return empty.includes('thread') ? [] : thread.devices;
       case 'otbr/info': if (slow === 'thread') await gate; return { otbr: { extended_address: thread.otbr.extended_address, channel: thread.otbr.channel } };
       case 'matter/node_diagnostics': {
         const d = thread.devices.find((x) => x.id === msg.device_id), n = d && nodeOf(d);

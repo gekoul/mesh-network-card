@@ -12,9 +12,10 @@ A Home Assistant dashboard card that shows your **Zigbee** (ZHA) and **Thread** 
 - A warning when Thread routers report different partitions.
 - **Both** mode: Zigbee on the outer ring, Thread on the inner, on the same floor sectors.
 - Follows your theme, light and dark. Phone layout with bottom sheets. Keyboard navigation. English and Greek.
+- Finds your networks by itself from the integrations you have loaded, and says what it needs when it finds none.
 - Visual editor.
 
-Zigbee2MQTT support is planned for v1.1.
+Z-Wave (Z-Wave JS) and Zigbee2MQTT are planned. The card already notices them and says so.
 
 ## Screenshots
 
@@ -35,6 +36,8 @@ On a phone:
 - Home Assistant 2026.10 or later.
 - An **administrator** account: Home Assistant only gives the Zigbee topology and the Thread diagnostics to administrators. Other users see a message instead.
 - Zigbee: the ZHA integration. Thread: the Matter integration with the Matter Server app, plus the OpenThread Border Router app for the border router.
+
+The card needs no setup to find them: it looks at the integrations Home Assistant has loaded. With none it can draw, it shows what it needs instead of an error. A network whose integration is loaded but has no devices yet gets no tab, only a note. An integration added later is picked up without reloading the page.
 
 See [COMPATIBILITY.md](COMPATIBILITY.md) for what each network can show.
 
@@ -66,7 +69,7 @@ height: fill
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `networks` | detected | `zigbee`, `thread` or both. |
+| `networks` | found automatically | `zigbee`, `thread` or both. Leave it out to let the card find them (recommended). When you set it, networks with no devices show a message instead of being hidden. |
 | `default_network` | `both` if two | Network shown first: `zigbee`, `thread` or `both`. |
 | `default_view` | `tree` | `tree` or `circle`. |
 | `height` | `fill` | `fill` (the rest of the screen, for panel views), `auto`, or a CSS length such as `600px`. |
@@ -77,7 +80,7 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`. |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about planned networks and integrations without devices). |
 | `language` | user's | `en` or `el`. |
 | `zigbee.good_lqi` | `150` | LQI from which a link is good. |
 | `zigbee.weak_lqi` | `80` | LQI below which a link is weak. |

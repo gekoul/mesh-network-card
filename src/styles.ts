@@ -23,6 +23,12 @@ export const styles = css`
   .sum { font-size: 12.5px; color: var(--secondary-text-color); line-height: 1.5; }
   .sum b { color: var(--primary-text-color); font-weight: 500; }
   .sline .tag { font-weight: 600; color: var(--primary-text-color); margin-right: 6px; }
+  .notes { font-size: 12px; color: var(--secondary-text-color); line-height: 1.5; }
+  a.pill { text-decoration: none; }
+  .emptystate { padding: 20px 22px; color: var(--primary-text-color); }
+  .emptystate h3 { margin: 0 0 6px; font-size: 16px; font-weight: 500; }
+  .emptystate p, .emptystate ul { margin: 0 0 12px; font-size: 13px; color: var(--secondary-text-color); line-height: 1.5; }
+  .emptystate ul { padding-left: 18px; }
   .err { color: var(--primary-text-color); box-shadow: inset 0 -2px 0 var(--mesh-poor); }
   /* Warnings: text colour stays readable in light themes; the quality colour marks it. */
   .warnc { color: var(--primary-text-color); box-shadow: inset 0 -2px 0 var(--mesh-fair); }
