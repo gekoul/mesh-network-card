@@ -15,7 +15,8 @@ A Home Assistant dashboard card that shows your **Zigbee** (ZHA) and **Thread** 
 - Finds your networks by itself from the integrations you have loaded, and says what it needs when it finds none.
 - Visual editor.
 
-Z-Wave (Z-Wave JS) and Zigbee2MQTT are planned. The card already notices them and says so.
+Z-Wave (Z-Wave JS) and Zigbee2MQTT are planned. The card already notices them, and you can help: see [Help add Z-Wave and Zigbee2MQTT](#help-add-z-wave-and-zigbee2mqtt).
+What comes next is decided by votes: see [Ideas and suggestions](#ideas-and-suggestions).
 
 ## Screenshots
 
@@ -80,7 +81,7 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about planned networks and integrations without devices). |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about planned networks and integrations without devices, and the sample button). |
 | `language` | user's | `en` or `el`. |
 | `zigbee.good_lqi` | `150` | LQI from which a link is good. |
 | `zigbee.weak_lqi` | `80` | LQI below which a link is weak. |
@@ -92,6 +93,39 @@ height: fill
 | `thread.border_router_extaddr` | detected | The border router's extended address, if it is not detected. |
 
 Unknown options are ignored with a console warning.
+
+## Help add Z-Wave and Zigbee2MQTT
+
+Support for these networks will be built and tested against real networks, and Aida's Home, where the card is developed, has
+neither. If you run Z-Wave JS or Zigbee2MQTT, you can help in a minute:
+
+1. Add the card with an administrator account and leave **Networks** empty, so it finds your networks itself.
+2. Under the summary (or in the card's message if you have no ZHA or Matter), press **Download Z-Wave sample** or
+   **Download Zigbee2MQTT sample**. For Zigbee2MQTT the card asks the bridge for a network map, which scans the mesh and can take
+   a few minutes.
+3. Open a [Network sample](https://github.com/gekoul/mesh-network-card/issues/new?template=network-sample.yml) issue and attach
+   the file.
+
+The sample holds device models, routes and repeaters, signal strength, link speed and message counters. Names, areas, floors,
+IEEE addresses and the Z-Wave home id are removed or replaced by codes such as `D1`, `A1` and `Z1`. The card sends nothing
+anywhere: the file is saved in your browser and you decide whether to share it.
+
+## Ideas and suggestions
+
+Ideas for the card live in [GitHub Discussions → Ideas](https://github.com/gekoul/mesh-network-card/discussions/categories/ideas), where anyone can upvote them. The most-voted ones are built
+first. The roadmap is already there, one post per idea:
+
+- [Z-Wave support](https://github.com/gekoul/mesh-network-card/discussions/5) and
+  [Zigbee2MQTT support](https://github.com/gekoul/mesh-network-card/discussions/6)
+- [Network health summary and single points of failure](https://github.com/gekoul/mesh-network-card/discussions/7)
+- [Matter names on Thread nodes, and Matter devices on Wi-Fi or Ethernet](https://github.com/gekoul/mesh-network-card/discussions/8)
+- [Link-quality history](https://github.com/gekoul/mesh-network-card/discussions/9),
+  [Wi-Fi and Zigbee channel overlap check](https://github.com/gekoul/mesh-network-card/discussions/10),
+  [Place devices on a floor plan](https://github.com/gekoul/mesh-network-card/discussions/11),
+  [Starter guide for a new mesh](https://github.com/gekoul/mesh-network-card/discussions/12)
+
+Upvote the ones you want, or [start a new idea](https://github.com/gekoul/mesh-network-card/discussions/new?category=ideas).
+Bugs go to [issues](https://github.com/gekoul/mesh-network-card/issues/new/choose).
 
 ## Development
 

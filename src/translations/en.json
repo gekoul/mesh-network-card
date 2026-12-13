@@ -128,5 +128,14 @@
   "n_empty": "{net} is set up but has no devices yet.",
   "ed_detected": "Found: {list}",
   "ed_detected_none": "No supported network found yet.",
-  "h_notes": "Notes"
+  "h_notes": "Notes",
+  "smp_help": "Help bring {net} to this card: download an anonymised sample of your network (no names, areas or addresses) and attach it to a GitHub issue.",
+  "smp_z2m_scan": "Zigbee2MQTT scans the mesh for it, which can take a few minutes.",
+  "smp_btn": "Download {net} sample",
+  "smp_busy": "Collecting… {done} of {total} devices",
+  "smp_busy_z2m": "Waiting for Zigbee2MQTT's network map…",
+  "smp_done": "Saved {file}.",
+  "smp_issue": "Attach it to a new GitHub issue",
+  "smp_failed": "Could not collect the sample ({msg}).",
+  "smp_admin": "An administrator can download an anonymised sample here to help bring {net} to this card."
 }

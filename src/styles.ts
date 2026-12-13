@@ -24,6 +24,9 @@ export const styles = css`
   .sum b { color: var(--primary-text-color); font-weight: 500; }
   .sline .tag { font-weight: 600; color: var(--primary-text-color); margin-right: 6px; }
   .notes { font-size: 12px; color: var(--secondary-text-color); line-height: 1.5; }
+  .sample { font-size: 12px; color: var(--secondary-text-color); line-height: 1.5; display: grid; gap: 6px; }
+  .emptystate .sample { margin: 0 0 12px; font-size: 13px; }
+  .smp-state a { color: var(--primary-color); }
   a.pill { text-decoration: none; }
   .emptystate { padding: 20px 22px; color: var(--primary-text-color); }
   .emptystate h3 { margin: 0 0 6px; font-size: 16px; font-weight: 500; }

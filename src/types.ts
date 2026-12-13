@@ -50,6 +50,8 @@ export interface HomeAssistant {
   states: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown> }>;
   callWS<T = unknown>(msg: Record<string, unknown>): Promise<T>;
   callApi?<T = unknown>(method: string, path: string, body?: unknown): Promise<T>;
+  /** Websocket subscriptions (network samples, 1.1.1). */
+  connection?: { subscribeMessage<T = unknown>(cb: (msg: T) => void, msg: Record<string, unknown>): Promise<() => unknown> };
   entities?: Record<string, { entity_id: string; device_id?: string | null }>;
   areas?: Record<string, { area_id: string; name: string; floor_id?: string | null }>;
   floors?: Record<string, { floor_id: string; name: string; level?: number | null }>;
