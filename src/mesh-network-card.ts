@@ -4,6 +4,7 @@ import { EDITOR_TAG } from './editor';
 import { candidates, componentsKey, detect, type Detection } from './detect';
 import { fetchRegistries, loadNetwork, rescanZha, type NetState } from './load';
 import { localizer, type Localize } from './localize';
+import { collectZ2m, collectZwave, downloadJson, ISSUE_URL, sampleFileName, type SampleKind } from './sample';
 import { styles } from './styles';
 import type { CardConfig, HideKey, HomeAssistant, Network, ViewMode } from './types';
 import { renderCircle } from './views/circle';
@@ -38,6 +39,7 @@ export class MeshNetworkCard extends LitElement {
     _sheet: { state: true },
     _rescanLeft: { state: true },
     _det: { state: true },
+    _sample: { state: true },
   };
   static override styles = styles;
 
@@ -65,6 +67,8 @@ export class MeshNetworkCard extends LitElement {
   private _compKey = '';
   /** The mode asked for (saved, configured or picked); _mode is it as far as the shown networks allow. */
   private _want?: Mode;
+  /** The network sample being collected or just saved (1.1.1). */
+  private _sample?: { kind: SampleKind; phase: 'busy' | 'done' | 'error'; done?: number; total?: number; text?: string };
 
   private _busy = false;
   private _again = false;
@@ -379,6 +383,7 @@ export class MeshNetworkCard extends LitElement {
         ${this._toolbar1(t)}
         ${this._hidden('summary') ? nothing : this._summary(t, views)}
         ${this._hidden('notes') ? nothing : this._notesLine(t)}
+        ${this._hidden('notes') ? nothing : this._sampleBlock(t)}
         ${this._phone ? nothing : html`<div class="tb row2">${this._filterButtons(t, views)}</div>`}
         ${this._hidden('legend') ? nothing : this._legend(t, views, c)}
       </div>
@@ -417,12 +422,48 @@ export class MeshNetworkCard extends LitElement {
         <h3>${t('none_title')}</h3>
         <p>${t('none_body')}</p>
         ${notes.length ? html`<ul>${notes.map((n) => html`<li>${n}</li>`)}</ul>` : nothing}
+        ${this._hidden('notes') ? nothing : this._sampleBlock(t)}
         <div class="tb">
           <a class="pill" href="https://github.com/gekoul/mesh-network-card#requirements" target="_blank" rel="noopener noreferrer">${t('none_link')}</a>
           <button class="pill" @click=${() => { this._started = false; this.requestUpdate(); }}>${t('refresh')}</button>
         </div>
       </div>
     </ha-card>`;
+  }
+
+  /** For networks the card does not draw yet: an administrator can download an anonymised sample for a GitHub issue. */
+  private _sampleBlock(t: Localize) {
+    if (!this._auto) return nothing;
+    const kinds = this._det.later as SampleKind[];
+    if (!kinds.length) return nothing;
+    const nets = kinds.map((k) => t(k)).join(', ');
+    if (this.hass?.user?.is_admin === false) return html`<div class="sample">${t('smp_admin', { net: nets })}</div>`;
+    const s = this._sample;
+    const busy = s?.phase === 'busy';
+    return html`<div class="sample">
+      <span>${t('smp_help', { net: nets })}${kinds.includes('zigbee2mqtt') ? html` ${t('smp_z2m_scan')}` : nothing}</span>
+      <div class="tb">
+        ${kinds.map((k) => html`<button class="pill" ?disabled=${busy} @click=${() => this._collect(k)}>${t('smp_btn', { net: t(k) })}</button>`)}
+      </div>
+      ${s ? html`<div class="smp-state" role="status">${
+        s.phase === 'busy' ? (s.kind === 'zigbee2mqtt' ? t('smp_busy_z2m') : t('smp_busy', { done: s.done ?? 0, total: s.total ?? 0 }))
+        : s.phase === 'done' ? html`${t('smp_done', { file: s.text ?? '' })} <a href=${ISSUE_URL} target="_blank" rel="noopener noreferrer">${t('smp_issue')}</a>`
+        : t('smp_failed', { msg: s.text ?? '' })}</div>` : nothing}
+    </div>`;
+  }
+
+  private async _collect(kind: SampleKind) {
+    if (!this.hass || this._sample?.phase === 'busy') return;
+    this._sample = { kind, phase: 'busy', done: 0, total: 0 };
+    try {
+      const progress = (done: number, total: number) => { this._sample = { kind, phase: 'busy', done, total }; };
+      const data = kind === 'zwave' ? await collectZwave(this.hass, VERSION, progress) : await collectZ2m(this.hass, VERSION, progress);
+      const file = sampleFileName(kind);
+      downloadJson(data, file);
+      this._sample = { kind, phase: 'done', text: file };
+    } catch (e) {
+      this._sample = { kind, phase: 'error', text: e instanceof Error ? e.message : String((e as { message?: unknown })?.message ?? e) };
+    }
   }
 
   private _toolbar1(t: Localize) {

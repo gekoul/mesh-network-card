@@ -1,0 +1,36 @@
+name: Network sample
+description: Share an anonymised sample of your Z-Wave or Zigbee2MQTT network so support can be built and tested against it
+title: "Network sample: "
+labels: [network-sample]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. The card does not draw Z-Wave or Zigbee2MQTT networks yet. Real samples are what that support will be built and tested against.
+
+        **How to make one:** add the Mesh Network Card (1.1.1 or later) to a dashboard with an administrator account, leave **Networks** empty, and press **Download … sample** under the card's summary. A file named `mesh-sample-<network>-<date>.json` is saved.
+
+        **What is in it:** device models and manufacturers, routes and repeaters, signal strength, link speed and counters. Names, areas, floors, IEEE addresses and the Z-Wave home id are removed or replaced by codes like `D1`, `A1`, `Z1`. Open the file before you attach it if you want to check.
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network
+      options: [Z-Wave (Z-Wave JS), Zigbee2MQTT]
+    validations: { required: true }
+  - type: input
+    id: hardware
+    attributes:
+      label: Controller or coordinator and firmware
+      placeholder: "e.g. Zooz ZST39 LR, SDK 7.22 / SONOFF ZBDongle-E, EmberZNet 7.4"
+    validations: { required: true }
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample file
+      description: Drag the downloaded `.json` file here.
+    validations: { required: true }
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything we should know
+      description: "Roughly how many devices, any Long Range devices, a recent route rebuild, devices you know are weak or far away…"

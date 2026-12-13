@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.1.1 (2026-12-13)
+Help bring Z-Wave and Zigbee2MQTT to the card.
+- When the card finds Z-Wave JS or Zigbee2MQTT, an administrator can press **Download … sample**: an anonymised JSON file of what Home Assistant reports about that mesh (Z-Wave: nodes, last working routes with repeaters, RSSI, link speed and counters; Zigbee2MQTT: the raw network map with routes). Names, areas, floors, IEEE addresses and the Z-Wave home id are dropped or replaced by codes. The file stays in the browser; a link opens a **Network sample** issue to attach it.
+- Other users see that an administrator can do it. Hidden with `hide: [notes]` and when `networks` is set by hand.
+- COMPATIBILITY.md lists Z-Wave JS and the planned Zigbee2MQTT support as they stand.
+
 ## 1.1.0 (2026-12-13)
 The card finds your networks by itself and explains what it needs.
 - One detection module reads the loaded integrations: ZHA for Zigbee, Matter for Thread. It also notices Z-Wave JS, Zigbee2MQTT (MQTT plus a bridge entity) and a Thread border router without Matter, and says what each means.
