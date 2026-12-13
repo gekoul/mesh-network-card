@@ -11,8 +11,9 @@ export const ICONS: Record<Kind, string> = {
   temp: 'mdi:thermometer', button: 'mdi:gesture-tap-button', vibration: 'mdi:vibrate', end: 'mdi:radiobox-marked',
 };
 
-/** Quality colours for text: mixed with the text colour so pale theme colours stay readable on light backgrounds. */
-const ink = (c: string) => `color-mix(in srgb, ${c} 55%, var(--primary-text-color, #888))`;
+/** Quality colours for text: mixed with the text colour so pale theme colours stay readable.
+ *  --mesh-ink is the colour's share: 55% on dark themes, 20% on light ones (set in styles.ts). */
+const ink = (c: string) => `color-mix(in srgb, ${c} var(--mesh-ink, 55%), var(--primary-text-color, #888))`;
 export const QINK = (q: Quality): string => (q === 'unknown' ? 'var(--secondary-text-color)' : ink(QCOL[q]));
 
 export const QCOL: Record<Quality, string> = {

@@ -4,6 +4,8 @@ body{margin:0;font-family:Roboto,"Segoe UI",sans-serif}
 /* Home Assistant default themes (frontend defaults); "dark"/"light" are aliases. */
 body.ha-dark,body.dark{--primary-background-color:#111111;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--disabled-text-color:#6f6f6f;--divider-color:rgba(225,225,225,.12);--card-background-color:#1c1c1c;--secondary-background-color:#282828;--primary-color:#03a9f4;--text-primary-color:#fff;--success-color:#43a047;--warning-color:#ffa600;--error-color:#db4437}
 body.ha-light,body.light{--primary-background-color:#fafafa;--primary-text-color:#212121;--secondary-text-color:#727272;--disabled-text-color:#bdbdbd;--divider-color:rgba(0,0,0,.12);--card-background-color:#fff;--secondary-background-color:#e5e5e5;--primary-color:#03a9f4;--text-primary-color:#fff;--success-color:#43a047;--warning-color:#ffa600;--error-color:#db4437}
+/* "tint": a light theme with pastel quality colours and a see-through card over a blue-lavender background, as Frosted Glass Light. */
+body.tint{--primary-background-color:#b0b4de;--primary-text-color:rgba(19,21,54,.98);--secondary-text-color:rgba(19,21,54,.8);--disabled-text-color:#6f7090;--divider-color:rgba(19,21,54,.12);--card-background-color:transparent;--secondary-background-color:rgba(255,255,255,.25);--primary-color:#5a5fd0;--text-primary-color:#fff;--success-color:#76d698;--warning-color:#ffdb75;--error-color:#ea7287}
 body{background:var(--lovelace-background,var(--background-image,var(--primary-background-color)));min-height:100vh}
 #w{padding:16px;box-sizing:border-box}
 /* As HA draws ha-card. */
@@ -45,6 +47,7 @@ window.hass = {
   user: { is_admin: q.get('admin') !== '0' },
   config: { components: (q.get('components') || 'zha,matter').split(',') },
   states: {},
+  themes: { darkMode: !['light', 'ha-light', 'tint', 'fgl'].includes(theme) },
   async callWS(msg) {
     window.calls.push(msg.type);
     switch (msg.type) {

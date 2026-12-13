@@ -2,7 +2,9 @@ import { css } from 'lit';
 
 /** Theme variables only, so Frosted Glass, Frosted Glass Light and the HA defaults all read well (spec §6.7). */
 export const styles = css`
-  :host { display: block; --mesh-good: var(--success-color, #1d9e75); --mesh-fair: var(--warning-color, #ef9f27); --mesh-poor: var(--error-color, #e24b4a); }
+  :host { display: block; --mesh-good: var(--success-color, #1d9e75); --mesh-fair: var(--warning-color, #ef9f27); --mesh-poor: var(--error-color, #e24b4a); --mesh-ink: 55%; }
+  /* Light themes: pale quality colours need far more of the text colour to stay readable as text (WCAG AA on tinted backgrounds). */
+  :host([light]) { --mesh-ink: 20%; }
   ha-card { display: flex; flex-direction: column; min-height: 420px; overflow: hidden; position: relative; color: var(--primary-text-color); font-size: 13px; }
   .top { padding: 10px 14px 8px; border-bottom: 1px solid var(--divider-color); display: flex; flex-direction: column; gap: 6px; }
   .tb { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -72,7 +74,7 @@ export const styles = css`
   svg.arcs { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
   .tarc { fill: none; stroke-width: 1.6; stroke-dasharray: 4 3; }
   .treehead { margin: 10px 14px 4px; font-size: 13px; font-weight: 600; }
-  .section { margin: 14px 14px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: color-mix(in srgb, var(--mesh-poor) 55%, var(--primary-text-color)); }
+  .section { margin: 14px 14px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: color-mix(in srgb, var(--mesh-poor) var(--mesh-ink), var(--primary-text-color)); }
   .row { display: grid; grid-template-columns: calc(var(--depth) * var(--ind) + 6px) 18px 26px minmax(0, 1fr) 54px 40px 70px; align-items: center;
     gap: 6px; padding: 3px 14px 3px 8px; min-height: 30px; cursor: pointer; outline: none; transition: opacity .12s, background .12s; }
   .row:hover, .row:focus-visible, .row.sel { background: var(--secondary-background-color, rgba(127,127,127,.08)); }

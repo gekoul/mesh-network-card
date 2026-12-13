@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.1 (2026-12-13)
+Light-theme readability, found checking the card in Frosted Glass Light.
+- Link-quality numbers and section headings are readable in light themes with pale quality colours and a tinted background: in light mode (`hass.themes.darkMode` false) they take 20% of the quality colour instead of 55% (WCAG AA, 4.5:1). Themes can set `--mesh-ink` to change the share.
+- Both + Tree: the Zigbee and Thread headings sit outside the tree, which may hold only tree items (screen readers; axe `aria-required-children`).
+- Tests: a tinted light theme in the harness and an accessibility check on it.
+
 ## 1.0.0 (2026-12-12)
 First stable release: ZHA and Thread (Matter), as 0.9.1. Checked on a live install side by side with the three cards it replaces.
 - README: installation, the full option list, screenshots of the real card.

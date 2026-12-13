@@ -140,6 +140,8 @@ export class MeshNetworkCard extends LitElement {
   }
 
   protected override willUpdate() {
+    // Light theme: quality-coloured text takes more of the text colour (see --mesh-ink in styles.ts).
+    this.toggleAttribute('light', this.hass?.themes?.darkMode === false);
     if (this.hass && this._config && !this._started) {
       this._started = true;
       this._nets = detectNetworks(this.hass, this._config);

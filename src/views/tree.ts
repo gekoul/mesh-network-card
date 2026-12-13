@@ -98,8 +98,8 @@ export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateRe
 
   const orphans = v.topo.orphans.filter((e) => !filt || endMatches(v, e, c));
   const hidden = v.topo.hidden.filter((id) => !filt || matches(v, id, c, c.cfg));
-  return html`<div class="tree" role="tree" aria-label=${c.t(v.net)} data-net=${v.net}>
-    ${heading ? html`<h3 class="treehead">${heading}</h3>` : nothing}
+  // The heading sits before the tree: a role="tree" may hold only tree items (axe aria-required-children).
+  return html`${heading ? html`<h3 class="treehead">${heading}</h3>` : nothing}<div class="tree" role="tree" aria-label=${c.t(v.net)} data-net=${v.net}>
     ${rows.map((r) => row(r.id, r.depth, r.ctx))}
     ${!rows.length && filt ? html`<div class="empty">${c.t('no_match')}</div>` : nothing}
     ${hidden.length ? html`<div class="section">${c.t('not_reachable')}</div>${hidden.map((id) => row(id, 0, false))}` : nothing}

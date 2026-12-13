@@ -6,6 +6,8 @@ const cases: [string, Record<string, unknown>, string][] = [
   ['zigbee tree, dark', { default_network: 'zigbee', default_view: 'tree' }, '&theme=dark'],
   ['both circle, light', { default_network: 'both', default_view: 'circle' }, '&theme=light'],
   ['thread tree, phone', { default_network: 'thread', default_view: 'tree' }, '&theme=light&w=390&h=780'],
+  // Pale quality colours on a tinted page (Frosted Glass Light): quality-coloured numbers must still pass.
+  ['both tree, tinted light', { default_network: 'both', default_view: 'tree' }, '&theme=tint'],
 ];
 
 for (const [name, cfg, extra] of cases)
