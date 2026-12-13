@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Questions and ideas
-    url: https://github.com/gekoul/mesh-network-card/discussions
-    about: Ask a question or share your mesh
+  - name: Ideas and suggestions
+    url: https://github.com/gekoul/mesh-network-card/discussions/categories/ideas
+    about: Suggest an improvement or upvote the ones you want. The most-voted ideas are built first.
+  - name: Questions
+    url: https://github.com/gekoul/mesh-network-card/discussions/categories/q-a
+    about: Ask how to set up or read the card
+  - name: Show your mesh
+    url: https://github.com/gekoul/mesh-network-card/discussions/categories/show-and-tell
+    about: Share a screenshot of your network

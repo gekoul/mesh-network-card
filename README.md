@@ -16,6 +16,7 @@ A Home Assistant dashboard card that shows your **Zigbee** (ZHA) and **Thread** 
 - Visual editor.
 
 Z-Wave (Z-Wave JS) and Zigbee2MQTT are planned. The card already notices them, and you can help: see [Help add Z-Wave and Zigbee2MQTT](#help-add-z-wave-and-zigbee2mqtt).
+What comes next is decided by votes: see [Ideas and suggestions](#ideas-and-suggestions).
 
 ## Screenshots
 
@@ -108,6 +109,23 @@ neither. If you run Z-Wave JS or Zigbee2MQTT, you can help in a minute:
 The sample holds device models, routes and repeaters, signal strength, link speed and message counters. Names, areas, floors,
 IEEE addresses and the Z-Wave home id are removed or replaced by codes such as `D1`, `A1` and `Z1`. The card sends nothing
 anywhere: the file is saved in your browser and you decide whether to share it.
+
+## Ideas and suggestions
+
+Ideas for the card live in [GitHub Discussions → Ideas](https://github.com/gekoul/mesh-network-card/discussions/categories/ideas), where anyone can upvote them. The most-voted ones are built
+first. The roadmap is already there, one post per idea:
+
+- [Z-Wave support](https://github.com/gekoul/mesh-network-card/discussions/5) and
+  [Zigbee2MQTT support](https://github.com/gekoul/mesh-network-card/discussions/6)
+- [Network health summary and single points of failure](https://github.com/gekoul/mesh-network-card/discussions/7)
+- [Matter names on Thread nodes, and Matter devices on Wi-Fi or Ethernet](https://github.com/gekoul/mesh-network-card/discussions/8)
+- [Link-quality history](https://github.com/gekoul/mesh-network-card/discussions/9),
+  [Wi-Fi and Zigbee channel overlap check](https://github.com/gekoul/mesh-network-card/discussions/10),
+  [Place devices on a floor plan](https://github.com/gekoul/mesh-network-card/discussions/11),
+  [Starter guide for a new mesh](https://github.com/gekoul/mesh-network-card/discussions/12)
+
+Upvote the ones you want, or [start a new idea](https://github.com/gekoul/mesh-network-card/discussions/new?category=ideas).
+Bugs go to [issues](https://github.com/gekoul/mesh-network-card/issues/new/choose).
 
 ## Development
 
