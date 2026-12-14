@@ -26,6 +26,60 @@ export const styles = css`
   .row.hit { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--primary-color) 60%, transparent); }
   .row.hit.sel { box-shadow: inset 3px 0 0 var(--primary-color); }
   .chip.hit { border-color: color-mix(in srgb, var(--primary-color) 60%, transparent); }
+  /* 1.3: why a link is weak, what if a router fails, where to add one */
+  .info ul.why { list-style: none; margin: 2px 0 4px; padding: 0; display: grid; gap: 6px; }
+  .info ul.why li { border-left: 3px solid var(--mesh-fair); padding-left: 7px; }
+  .info ul.why b { display: block; font-weight: 600; color: var(--primary-text-color); }
+  .info ul.why span { display: block; color: var(--secondary-text-color); font-size: 12px; }
+  .info .wi-btn { margin-top: 8px; }
+  .info section.wi { margin-top: 8px; padding: 8px; border-radius: 8px; background: color-mix(in srgb, var(--mesh-poor) 8%, transparent); }
+  .info .k.wi-cut, .info a.wi-cut { color: color-mix(in srgb, var(--mesh-poor) var(--mesh-ink), var(--primary-text-color)); }
+  .info .k.wi-rejoin, .info a.wi-rejoin, .info .k.wi-move, .info a.wi-move { color: color-mix(in srgb, var(--mesh-fair) var(--mesh-ink), var(--primary-text-color)); }
+  .row.wi-fail { box-shadow: inset 3px 0 0 var(--mesh-poor); background: color-mix(in srgb, var(--mesh-poor) 12%, transparent); }
+  .row.wi-fail .lbl { text-decoration: line-through; }
+  .row.wi-cut { background: color-mix(in srgb, var(--mesh-poor) 14%, transparent); box-shadow: inset 3px 0 0 var(--mesh-poor); }
+  .row.wi-move { background: color-mix(in srgb, var(--mesh-fair) 12%, transparent); box-shadow: inset 3px 0 0 var(--mesh-fair); }
+  .chip.wi-cut { border: 1.5px solid var(--mesh-poor); background: color-mix(in srgb, var(--mesh-poor) 14%, transparent); }
+  .chip.wi-move, .chip.wi-rejoin { border: 1.5px solid var(--mesh-fair); background: color-mix(in srgb, var(--mesh-fair) 12%, transparent); }
+  .chip.wi-rejoin { border-style: dashed; }
+  svg.circle g.node.wi-fail .shape { stroke-dasharray: 2 2; }
+  svg.circle g.node.wi-cut .shape { fill: var(--mesh-poor); }
+  svg.circle g.node.wi-move .shape { fill: var(--mesh-fair); }
+  svg.circle .dot.wi-cut { stroke: var(--mesh-poor); stroke-width: 2.5; }
+  svg.circle .dot.wi-move, svg.circle .dot.wi-rejoin { stroke: var(--mesh-fair); stroke-width: 2.5; }
+  .info .adv { padding: 5px 0; cursor: pointer; border-bottom: 1px solid var(--divider-color); }
+  .info .adv:hover b, .info .adv:focus-visible b { color: var(--primary-color); }
+  .info .hint { margin-top: 4px; font-size: 11.5px; }
+  /* 1.4: compact health tile and its popup */
+  ha-card.compact { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; height: 100%; box-sizing: border-box; }
+  ha-card.compact:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .cdot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--disabled-text-color, #888); }
+  .cdot.ok { background: var(--mesh-good); } .cdot.warn { background: var(--mesh-fair); } .cdot.bad { background: var(--mesh-poor); }
+  .cdot.loading { background: transparent; border: 2px dashed var(--secondary-text-color); width: 10px; height: 10px; }
+  .ctext { min-width: 0; font-size: 13px; color: var(--primary-text-color); }
+  .ctext .cstate { color: var(--secondary-text-color); font-size: 12px; }
+  .ctext .cline { color: var(--secondary-text-color); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .popup { position: fixed; inset: 0; z-index: 8; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 12px; }
+  .pop { position: relative; width: min(1200px, 100%); background: var(--primary-background-color, #fafafa); border-radius: var(--ha-card-border-radius, 12px); }
+  .pop > ha-card { box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+  .pop > button.x.popx { position: absolute; top: -6px; right: -6px; z-index: 9; background: var(--card-background-color, #222); border-radius: 50%; width: 28px; height: 28px; }
+  /* 1.4: device actions and the update badge */
+  .info .acts { margin-top: 2px; }
+  .info .confirm { margin-top: 6px; padding: 8px; border-radius: 8px; border: 1px solid var(--mesh-fair); background: color-mix(in srgb, var(--mesh-fair) 10%, transparent); color: var(--primary-text-color); }
+  .info .upd-badge { margin-top: 6px; display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-color) 18%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 50%, transparent); }
+  /* 1.4: area heat map */
+  .amap { padding: 6px 14px 14px; }
+  .amap .band { margin: 10px 0 4px; }
+  .amap .band h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; }
+  .amap .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+  .phone .amap .tiles { grid-template-columns: repeat(2, 1fr); }
+  .tile { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; color: var(--primary-text-color);
+    background: color-mix(in srgb, var(--q) 16%, transparent); border: 1px solid color-mix(in srgb, var(--q) 40%, transparent); border-left: 4px solid var(--q); }
+  button.tile { cursor: pointer; }
+  button.tile:hover, button.tile:focus-visible { background: color-mix(in srgb, var(--q) 26%, transparent); outline: none; }
+  .tile.hasoff { border-style: solid solid solid solid; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--mesh-poor) 60%, transparent); }
+  .tile .tname { font-weight: 600; font-size: 13px; }
+  .tile .tline { font-size: 11.5px; color: var(--secondary-text-color); }
   .icon { border: none; background: transparent; font-size: 16px; color: var(--secondary-text-color); padding: 2px 6px; border-radius: 50%; }
   .icon:hover { background: var(--secondary-background-color); }
   .upd { font-size: 12px; color: var(--secondary-text-color); }

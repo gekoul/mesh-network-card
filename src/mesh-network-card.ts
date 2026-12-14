@@ -2,16 +2,19 @@ import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { normaliseConfig } from './config';
 import { EDITOR_TAG } from './editor';
 import { candidates, componentsKey, detect, type Detection } from './detect';
+import { runAction, type ActionKind, type ActState } from './actions';
+import { impact, singlePoints } from './analysis';
 import { LiveAvailability } from './live';
 import { fetchRegistries, loadNetwork, rescanZha, type NetState } from './load';
 import { computeTopology } from './topology';
-import { localizer, type Localize } from './localize';
+import { localizer, type Key, type Localize } from './localize';
 import { collectZ2m, collectZwave, downloadJson, ISSUE_URL, sampleFileName, type SampleKind } from './sample';
 import { styles } from './styles';
 import type { CardConfig, HideKey, HomeAssistant, Network, ViewMode } from './types';
 import { renderCircle } from './views/circle';
 import { busyCount, floorColorFn, floorsOf, fold, found, pathToRoot, type NetView, type ViewCtx } from './views/common';
 import { renderInfo } from './views/info';
+import { renderMap } from './views/map';
 import { renderTree, treeRows } from './views/tree';
 
 declare const __VERSION__: string;
@@ -43,6 +46,10 @@ export class MeshNetworkCard extends LitElement {
     _det: { state: true },
     _sample: { state: true },
     _q: { state: true },
+    _whatIf: { state: true },
+    _area: { state: true },
+    _act: { state: true },
+    _popup: { state: true },
   };
   static override styles = styles;
 
@@ -75,6 +82,14 @@ export class MeshNetworkCard extends LitElement {
 
   /** Search text as typed (1.2). */
   private _q = '';
+  /** What-if (1.3): the router assumed failed. */
+  private _whatIf: string | null = null;
+  /** Area filter (1.4, from the heat map). */
+  private _area: string | null = null;
+  /** Device action under way (1.4). */
+  private _act: ActState | null = null;
+  /** Compact layout: the full card is open in a popup (1.4). */
+  private _popup = false;
   private _live = new LiveAvailability();
 
   private _busy = false;
@@ -105,7 +120,7 @@ export class MeshNetworkCard extends LitElement {
     this._backups = config.show_backups;
     const s = this._restore();
     // Saved state is untrusted input (another version, or edited by hand): take only well-formed values.
-    if (s.view === 'tree' || s.view === 'circle') this._view = s.view;
+    if (s.view === 'tree' || s.view === 'circle' || s.view === 'map') this._view = s.view;
     if (s.floor === null || typeof s.floor === 'string') this._floor = s.floor;
     if (typeof s.weak === 'boolean') this._weak = s.weak;
     if (typeof s.backups === 'boolean') this._backups = s.backups;
@@ -113,8 +128,9 @@ export class MeshNetworkCard extends LitElement {
     this._started = false;
   }
 
-  getCardSize() { return 12; }
-  getGridOptions() { return { columns: 'full', rows: 10, min_rows: 6 }; }
+  getCardSize() { return this._compact ? 2 : 12; }
+  getGridOptions() { return this._compact ? { columns: 6, rows: 2, min_rows: 1 } : { columns: 'full', rows: 10, min_rows: 6 }; }
+  private get _compact() { return this._config?.layout === 'compact'; }
 
   // ---- lifecycle -------------------------------------------------------------------------------------------------
   override connectedCallback() {
@@ -214,7 +230,8 @@ export class MeshNetworkCard extends LitElement {
   private _roView: Element | null = null;
 
   private _measure() {
-    const w = this.getBoundingClientRect().width;
+    const box = this._popup ? (this.renderRoot.querySelector('.pop') as HTMLElement | null) : null;
+    const w = (box ?? this).getBoundingClientRect().width;
     const v = this.renderRoot.querySelector('.view') as HTMLElement | null;
     const vw = v?.clientWidth ?? 0, vh = v?.clientHeight ?? 0;
     if (Math.abs(w - this._w) > 1) this._w = w;
@@ -265,6 +282,7 @@ export class MeshNetworkCard extends LitElement {
         for (const n of nets) { const s = next[n]; if (s?.graph) next[n] = { ...s, topo: computeTopology(s.graph, this._config) }; }
         this._state = next;
       }
+      if (this._whatIf && !nets.some((n) => this._state[n]?.graph?.nodes.has(this._whatIf!))) this._whatIf = null;
       const exists = (id: string | null) => !!id && nets.some((n) => out[n]?.graph?.nodes.has(id));
       if (!exists(this._pin)) this._pin = null;
       if (!exists(this._hover)) this._hover = null;
@@ -365,9 +383,26 @@ export class MeshNetworkCard extends LitElement {
       t, cfg: this._config!, phone: this._phone, lang: this.hass?.locale?.language || this.hass?.language || 'en',
       hover: this._hover, pin: this._pin, floor: this._floor, weakOnly: this._weak, showBackups: this._backups, collapsed: this._collapsed,
       query: fold(this._q),
+      area: this._area,
+      whatIf: this._whatIfResult(views),
       floorColor: floorColorFn(views.map((v) => v.g), this._config!),
       onHover: (id) => { if (!this._phone) this._hover = id; },
-      onPin: (id) => { this._pin = id; this._hover = null; },
+      onPin: (id) => { this._pin = id; this._hover = null; if (id !== this._whatIf) this._whatIf = null; if (id !== this._act?.id) this._act = null; },
+      onWhatIf: (id) => {
+        this._whatIf = id;
+        if (!id) return;
+        this._pin = id;
+        this.updateComplete.then(() => this.renderRoot.querySelector(`.row[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
+      },
+      onArea: (id) => { this._area = id; if (id && this._view === 'map') this._set({ view: 'tree' }); },
+      dev: {
+        admin: this.hass?.user?.is_admin !== false,
+        ents: (d) => this._live.entitiesOf(d),
+        states: this.hass?.states ?? {},
+        act: this._act,
+        onAct: (kind, id, confirmed) => this._runAct(kind, id, confirmed),
+        onCancel: () => (this._act = null),
+      },
       onToggle: (id) => {
         const s = new Set(this._collapsed);
         if (s.has(id)) s.delete(id); else s.add(id);
@@ -377,13 +412,36 @@ export class MeshNetworkCard extends LitElement {
     };
   }
 
+  /** Device actions (1.4): confirm first where it changes the device, then run and report. */
+  private async _runAct(kind: ActionKind, id: string, confirmed: boolean) {
+    if (!this.hass || this._act?.phase === 'busy') return;
+    if (!confirmed) { this._act = { id, kind, phase: 'confirm' }; return; }
+    const n = this._views.map((v) => v.g.nodes.get(id)).find((x) => !!x);
+    if (!n) return;
+    this._act = { id, kind, phase: 'busy' };
+    try {
+      const result = await runAction(this.hass, kind, n, this._live.entitiesOf(n.deviceId));
+      if (this._act?.id === id) this._act = { id, kind, phase: 'done', result };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String((e as { message?: unknown })?.message ?? e);
+      if (this._act?.id === id) this._act = { id, kind, phase: 'error', text: msg };
+    }
+  }
+
+  /** The what-if result for the chosen router, from the network it belongs to. */
+  private _whatIfResult(views: NetView[]) {
+    const id = this._whatIf;
+    const v = id ? views.find((x) => x.g.nodes.has(id)) : undefined;
+    return v && id ? { id, imp: impact(v, id, this._config!) } : null;
+  }
+
   private _onKey(e: KeyboardEvent, id: string, order: string[]) {
     const i = order.indexOf(id);
     let next: string | undefined;
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = order[(i + 1) % order.length];
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = order[(i - 1 + order.length) % order.length];
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._pin = this._pin === id ? null : id; return; }
-    else if (e.key === 'Escape') { this._pin = null; this._hover = null; return; }
+    else if (e.key === 'Escape') { this._pin = null; this._hover = null; this._whatIf = null; return; }
     if (!next) return;
     e.preventDefault();
     const el = this.renderRoot.querySelector(`[data-id="${CSS.escape(next)}"]`) as HTMLElement | null;
@@ -396,10 +454,66 @@ export class MeshNetworkCard extends LitElement {
     if (!this._config) return html``;
     const t = localizer(this.hass, this._config.language);
     if (this._started && !this._nets.length) return this._none(t);
+    if (this._compact) {
+      return html`${this._tile(t)}${this._popup
+        ? html`<div class="popup" role="dialog" aria-modal="true" aria-label=${t('title')} @click=${() => this._closePopup()}
+            @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); this._closePopup(); } }}>
+            <div class="pop" @click=${(e: Event) => e.stopPropagation()}>
+              <button class="x popx" aria-label=${t('close')} @click=${() => this._closePopup()}>✕</button>
+              ${this._full(t, 'min(88vh, 900px)')}</div></div>`
+        : nothing}`;
+    }
+    const h = this._config.height;
+    return this._full(t, h === 'fill' ? 'calc(100vh - var(--header-height, 56px) - 16px)' : h === 'auto' ? 'max(420px, 72vh)' : h);
+  }
+
+  /** Compact health tile (1.4): a status dot and one line per network; tap opens tap_path or the full card. */
+  private _tile(t: Localize) {
+    const all = this._nets.map((n) => this._state[n]).filter((s) => !!s);
+    const lines = this._nets.map((n) => {
+      const s = this._state[n];
+      if (!s?.topo || !s.graph) return { n, text: s?.status === 'error' ? t('c_error') : t('loading', { net: t(n) }), level: s?.status === 'error' ? 2 : 0 };
+      const st = s.topo.stats;
+      const v: NetView = { net: n, g: s.graph, topo: s.topo };
+      const risk = singlePoints(v, this._config!).size;
+      const offRouters = [...s.graph.nodes.values()].filter((x) => x.role !== 'end' && !x.available).length;
+      const bits = [t('s_routers', { n: st.routers }), st.offline ? t('s_offline', { n: st.offline }) : '', st.weakUplinks ? t('c_weak', { n: st.weakUplinks }) : '', risk ? t('c_risk', { n: risk }) : '']
+        .filter(Boolean);
+      const level = offRouters || st.hidden ? 2 : st.offline || st.weakUplinks || risk || busyCount(v, this._config!) ? 1 : 0;
+      return { n, text: bits.join(' · '), level };
+    });
+    const level = Math.max(0, ...lines.map((l) => l.level));
+    const state = !all.length || all.some((s) => s!.status === 'loading' && !s!.topo) ? 'loading' : (['ok', 'warn', 'bad'] as const)[level];
+    const open = () => {
+      const p = this._config!.tap_path;
+      if (p) { history.pushState(null, '', p); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }
+      else { this._popup = true; this._measureSoon(); }
+    };
+    return html`<ha-card class="compact" role="button" tabindex="0"
+      @click=${open} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}>
+      <i class="cdot ${state}" aria-hidden="true"></i>
+      <div class="ctext"><b>${t('title')}</b> <span class="cstate">${t(`c_${state}` as Key)}</span>
+        ${lines.map((l) => html`<div class="cline">${lines.length > 1 ? html`<b>${t(l.n)}</b> ` : nothing}${l.text}</div>`)}</div>
+    </ha-card>`;
+  }
+
+  /** Closes the popup and gives focus back to the tile. */
+  private _closePopup() {
+    this._popup = false;
+    this.updateComplete.then(() => (this.renderRoot.querySelector('ha-card.compact') as HTMLElement | null)?.focus());
+  }
+
+  /** The popup's width differs from the tile's: measure once it has rendered. */
+  private _measureSoon() {
+    this.updateComplete.then(() => requestAnimationFrame(() => {
+      this._measure();
+      (this.renderRoot.querySelector('.popx') as HTMLElement | null)?.focus();
+    }));
+  }
+
+  private _full(t: Localize, height: string) {
     const views = this._views;
     const c = this._ctx(t, views);
-    const h = this._config.height;
-    const height = h === 'fill' ? 'calc(100vh - var(--header-height, 56px) - 16px)' : h === 'auto' ? 'max(420px, 72vh)' : h;
     const focus = this._pin ?? this._hover;
     const showInfo = !this._hidden('info');
     const sidePanel = showInfo && this._wide;
@@ -508,7 +622,7 @@ export class MeshNetworkCard extends LitElement {
       ${this._hidden('view_switch')
         ? nothing
         : html`<div class="seg" role="group" aria-label=${t('view')}>
-            ${(['tree', 'circle'] as ViewMode[]).map((v) => html`<button class=${this._view === v ? 'on' : ''} aria-pressed=${this._view === v}
+            ${(['tree', 'circle', 'map'] as ViewMode[]).map((v) => html`<button class=${this._view === v ? 'on' : ''} aria-pressed=${this._view === v}
               @click=${() => this._set({ view: v })}>${t(v)}</button>`)}</div>`}
       <span class="sp"></span>
       ${last ? html`<span class="upd ${stale ? 'stale' : ''}">${t('updated', { time: this._timeFmt().format(last) })}</span>` : nothing}
@@ -517,7 +631,7 @@ export class MeshNetworkCard extends LitElement {
         ? html`<button class="pill" ?disabled=${this._rescanLeft !== 0} @click=${() => this._rescan()}>${
             this._rescanLeft > 0 ? t('rescan_wait', { time: `${mm}:${ss}` }) : this._rescanLeft < 0 ? t('rescan_failed') : t('rescan')}</button>`
         : nothing}
-      ${this._phone ? html`<button class="pill ${this._floor || this._weak || this._q ? 'on' : ''}" @click=${() => (this._sheet = 'filters')}>${t('filters')}</button>` : nothing}
+      ${this._phone ? html`<button class="pill ${this._floor || this._weak || this._q || this._area ? 'on' : ''}" @click=${() => (this._sheet = 'filters')}>${t('filters')}</button>` : nothing}
     </div>`;
   }
 
@@ -526,6 +640,7 @@ export class MeshNetworkCard extends LitElement {
     const fc = floorColorFn(views.map((v) => v.g), this._config!);
     return html`${this._hidden('search') ? nothing : html`<input class="search" type="search" .value=${this._q} placeholder=${t('search')} aria-label=${t('search')}
         @input=${(e: Event) => (this._q = (e.target as HTMLInputElement).value)} @keydown=${(e: KeyboardEvent) => this._searchKey(e, views)}>`}
+      ${this._area ? html`<button class="pill on" aria-label=${t('area_clear')} @click=${() => (this._area = null)}>${this._areaName(views)} ✕</button>` : nothing}
       ${this._hidden('floor_filter')
         ? nothing
         : html`<div class="seg floors">
@@ -544,11 +659,17 @@ export class MeshNetworkCard extends LitElement {
   private _filterSheet(t: Localize, views: NetView[]) {
     return html`<div class="info"><button class="x" aria-label=${t('close')} @click=${() => (this._sheet = 'none')}>✕</button>
       <h4>${t('filters')}</h4><div class="tb wrap">${this._filterButtons(t, views)}</div>
-      ${this._floor || this._weak || this._q ? html`<button class="pill" @click=${() => this._clear()}>${t('clear_filters')}</button>` : nothing}</div>`;
+      ${this._floor || this._weak || this._q || this._area ? html`<button class="pill" @click=${() => this._clear()}>${t('clear_filters')}</button>` : nothing}</div>`;
+  }
+
+  private _areaName(views: NetView[]) {
+    for (const v of views) for (const n of v.g.nodes.values()) if (n.area?.id === this._area) return n.area.name;
+    return this._area ?? '';
   }
 
   private _clear() {
     this._q = '';
+    this._area = null;
     this._set({ floor: null, weak: false });
   }
 
@@ -590,6 +711,7 @@ export class MeshNetworkCard extends LitElement {
         html`${t('s_deepest', { n: s.deepest })}`,
         html`<span class=${s.weakUplinks ? 'warnc' : ''} title=${t('s_weak_tip')}>${t('s_weak', { n: s.weakUplinks })}${s.weakUplinks && s.weakRouterUplinks !== s.weakUplinks ? ` (${t('s_weak_routers', { n: s.weakRouterUplinks })})` : ''}</span>`,
         s.offline ? html`<span class="err">${t('s_offline', { n: s.offline })}</span>` : null,
+        singlePoints(v, this._config!).size ? html`<span class="warnc" title=${t('s_spof_tip')}>${t('s_spof', { n: singlePoints(v, this._config!).size })}</span>` : null,
         busyCount(v, this._config!) ? html`<span class="warnc" title=${t('s_busy_tip', { max: v.net === 'zigbee' ? this._config!.zigbee.max_children : this._config!.thread.max_children })}>${t('s_busy', { n: busyCount(v, this._config!) })}</span>` : null,
         html`${t('s_cross', { n: s.crossFloor, m: s.routers })}`,
         s.hidden ? html`<span class="err">${t('s_hidden', { n: s.hidden })}</span>` : null,
@@ -632,8 +754,9 @@ export class MeshNetworkCard extends LitElement {
 
   private _body(views: NetView[], c: ViewCtx, t: Localize) {
     if (!views.length) return nothing;
+    if (this._view === 'map') return renderMap(views, c);
     if (this._view === 'circle') {
-      const any = !(c.floor || c.weakOnly || c.query) || views.some((v) => treeRows(v, c).length > 0);
+      const any = !(c.floor || c.weakOnly || c.query || c.area) || views.some((v) => treeRows(v, c).length > 0);
       return html`${renderCircle(views, c, this._vw, this._vh)}${any ? nothing : this._noMatch(t)}`;
     }
     return html`<div class="treewrap"><svg class="arcs"></svg>${views.map((v) => renderTree(v, c, views.length > 1 ? t(v.net) : undefined))}</div>`;

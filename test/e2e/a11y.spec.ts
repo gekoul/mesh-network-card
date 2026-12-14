@@ -8,6 +8,10 @@ const cases: [string, Record<string, unknown>, string][] = [
   ['thread tree, phone', { default_network: 'thread', default_view: 'tree' }, '&theme=light&w=390&h=780'],
   // Pale quality colours on a tinted page (Frosted Glass Light): quality-coloured numbers must still pass.
   ['both tree, tinted light', { default_network: 'both', default_view: 'tree' }, '&theme=tint'],
+  // 1.4: area tiles tinted by quality, and the compact tile.
+  ['both areas, tinted light', { default_network: 'both', default_view: 'map' }, '&theme=tint'],
+  ['zigbee areas, dark', { default_network: 'zigbee', default_view: 'map' }, '&theme=dark'],
+  ['compact, light', { layout: 'compact' }, '&theme=light'],
 ];
 
 for (const [name, cfg, extra] of cases)

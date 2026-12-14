@@ -56,6 +56,11 @@ export class LiveAvailability {
   private byDev = new Map<string, string[]>();
   private entRef: unknown;
   private base: Base[] = [];
+  /** A device's entity ids (from hass.entities, as of the last load). */
+  entitiesOf(deviceId: string | undefined): string[] {
+    return (deviceId && this.byDev.get(deviceId)) || [];
+  }
+
   /** Ids of the nodes offline now, as one string: compared on every hass update. */
   key = '';
 

@@ -28,10 +28,10 @@ test('offline for: the overview lists offline devices, longest gone first; the n
   await settled(page);
   const side = inCard(page, '.side');
   await expect(side).toContainText(/Offline \(\d+\)/);
-  const days = (await side.locator('.kv.link b').allInnerTexts()).map((s) => parseInt(s));
+  const days = (await side.locator('.kv.offi b').allInnerTexts()).map((s) => parseInt(s));
   expect(days.length).toBeGreaterThan(3);
   expect([...days].sort((a, b) => b - a)).toEqual(days);
-  await side.locator('.kv.link').first().click();
+  await side.locator('.kv.offi').first().click();
   await expect(side).toContainText('Offline for');
 });
 

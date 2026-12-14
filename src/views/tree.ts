@@ -1,6 +1,6 @@
 // Tree view (spec §6.2): indented router rows from the root, end devices as chips under their parent.
 import { html, nothing, type TemplateResult } from 'lit';
-import { ariaDesc, childCount, childLimit, filtering, found, ICONS, isBusy, isWeak, matches, pathToRoot, qOf, QCOL, QINK, rawText, type NetView, type ViewCtx } from './common';
+import { ariaDesc, childCount, childLimit, filtering, found, ICONS, isBusy, isWeak, matches, pathToRoot, qOf, QCOL, QINK, rawText, wiClass, type NetView, type ViewCtx } from './common';
 import { offTip } from './info';
 
 /** Rows in display order, honouring collapse and filters. ctx = shown only as an ancestor of a match. */
@@ -30,6 +30,7 @@ function endMatches(v: NetView, e: string, c: ViewCtx) {
   if (c.floor && n.floor?.id !== c.floor) return false;
   if (c.weakOnly && n.available && qOf(v, v.topo.plqi.get(e), c.cfg) !== 'poor') return false;
   if (c.query && !found(n, c.query)) return false;
+  if (c.area && n.area?.id !== c.area) return false;
   return true;
 }
 
@@ -52,7 +53,7 @@ function chip(v: NetView, e: string, c: ViewCtx) {
   const n = v.g.nodes.get(e)!;
   const raw = v.topo.plqi.get(e);
   const qq = qOf(v, raw, c.cfg);
-  return html`<span class="chip ${n.available ? '' : 'off'} ${c.pin === e ? 'sel' : ''} ${c.query && found(n, c.query) ? 'hit' : ''}" tabindex="0" role="treeitem" aria-selected=${c.pin === e ? "true" : "false"} title=${n.available ? n.name : `${n.name} · ${offTip(n, c)}`}
+  return html`<span class="chip ${n.available ? '' : 'off'} ${c.pin === e ? 'sel' : ''} ${c.query && found(n, c.query) ? 'hit' : ''} ${wiClass(c, e)}" tabindex="0" role="treeitem" aria-selected=${c.pin === e ? "true" : "false"} title=${n.available ? n.name : `${n.name} · ${offTip(n, c)}`}
     @click=${(ev: Event) => { ev.stopPropagation(); c.onPin(c.pin === e ? null : e); }}
     @keydown=${(ev: KeyboardEvent) => { if (ev.key === 'Enter') c.onPin(e); }}>
     <ha-icon .icon=${ICONS[n.kind]}></ha-icon>${n.label}<span class="sr">${ariaDesc(v, n, c.t, c.cfg)}</span><b style="color:${n.available ? QINK(qq) : 'var(--secondary-text-color)'}">${n.available ? rawText(raw) : c.t('off')}</b></span>`;
@@ -77,7 +78,7 @@ export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateRe
     const hops = v.topo.hops.get(id);
     const meta = [n.prefix && n.prefix !== n.label ? n.prefix : '', n.area?.name ?? ''].filter(Boolean).join(' · ');
     const [sr, se] = closed ? subtree(v, id) : [0, 0];
-    return html`<div class="row ${ctx ? 'ctx' : ''} ${focus && !onPath.has(id) ? 'dim' : ''} ${onPath.has(id) ? 'path' : ''} ${c.pin === id ? 'sel' : ''} ${isWeak(v, id, c.cfg) ? 'weak' : ''} ${c.query && !ctx ? 'hit' : ''}"
+    return html`<div class="row ${ctx ? 'ctx' : ''} ${focus && !onPath.has(id) ? 'dim' : ''} ${onPath.has(id) ? 'path' : ''} ${c.pin === id ? 'sel' : ''} ${isWeak(v, id, c.cfg) ? 'weak' : ''} ${c.query && !ctx ? 'hit' : ''} ${wiClass(c, id)}"
         data-id=${id} tabindex="0" role="treeitem" aria-level=${depth + 1} aria-selected=${c.pin === id ? "true" : "false"}
         aria-expanded=${kids.length ? String(!closed) : nothing} style="--depth:${depth};--ind:${ind}px"
         @mouseenter=${() => c.onHover(id)} @mouseleave=${() => c.onHover(null)}
