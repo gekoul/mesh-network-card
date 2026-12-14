@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Fix a weak mesh (planned 1.3)
+- **Why is this link weak?** For a fair or poor uplink, the device panel lists the likely causes, each with a tip: parent offline; strong signal but poor quality (interference, Zigbee, RSSI −70 dBm or better); crossing floors; 4 or more hops; the two ends disagree (LQI differs by more than 60, Thread by more than 1); parent at its end-device limit; inferred uplink; a stronger neighbour it has not moved to (not one of its own descendants).
+- **What if this router fails?** A button in a router's panel. Routers with no other path to the root over links at or above `min_lqi` are marked cut off (with their end devices), the others as finding another route; the router's own end devices move if another parent is known, otherwise they must find one. Marked in the tree and circle; Escape clears.
+- **Single points of failure:** routers whose failure would cut other routers off, listed in the overview with what they would cut (tap to see it), and counted in the summary. Computed once per load.
+- **Where to add a router:** up to three areas, ranked by weak uplinks, devices behind a single point of failure and full parents, with the reasons. Tapping one filters the tree to that area. A suggestion from the links the card sees.
+
+### Dashboards and actions (planned 1.4)
+- **Areas view:** a third view next to Tree and Circle. Floors as bands, areas as tiles tinted by the best uplink in the area, with device, router, weak and offline counts. A tile opens the tree filtered to that area; the filter shows as a pill that clears it. `default_view: map`.
+- **Compact health tile:** `layout: compact` shows a status dot and one line per network (routers, offline, weak, at risk). Tapping it opens the full card in a popup, or `tap_path` (a dashboard path such as `/lovelace/mesh`). Escape closes the popup.
+- **Device actions,** for administrators: Identify (ZHA's identify button) and Reconfigure on Zigbee; Ping and Re-interview on Matter. Reconfigure and Re-interview ask for confirmation. Nothing that removes, re-pairs or rebuilds routes. Everyone sees a **Firmware update available** badge when the device's update entity is on.
+- Tests: unit tests for the analysis, tiles, actions and options; e2e tests for each feature; accessibility checks for the areas view and the compact tile. The harness mocks Matter ping and interview, ZHA reconfigure, identify buttons and an update entity.
+
 ## 1.2.0 (2026-12-14)
 Everyday use: what is offline right now, for how long, where a device is, and which routers are full.
 - **Live availability.** A device turns grey as soon as Home Assistant marks all of its entities unavailable, and back when they return; the offline count follows. No reload and no extra calls: the card compares availability on each state update. The integration's own answer at load time stands for devices whose entities already disagreed with it.

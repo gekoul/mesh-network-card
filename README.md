@@ -4,12 +4,15 @@ A Home Assistant dashboard card that shows your **Zigbee** (ZHA) and **Thread** 
 
 <img src="images/dark-both-circle.png" alt="Both mode in Home Assistant's dark theme: Zigbee routers on the outer ring, Thread routers as hexagons on the inner ring, network overview on the right" width="720">
 
-- **Tree** and **circle** views, by floor and area.
+- **Tree**, **circle** and **areas** views, by floor and area.
 - Each router's real uplink: from the coordinator's route table on Zigbee and from each node's own route table on Thread. Inferred links are marked.
 - Link quality on one colour scale, with the raw LQI and RSSI always shown.
 - Backup links, end devices per parent, devices without a parent.
 - Offline devices turn grey as soon as Home Assistant marks them unavailable, with how long they have been gone.
 - Search by name, model, area or floor. Routers that have reached their end-device limit are marked.
+- Why a link is weak, what a router's failure would cut off, the single points of failure, and where another router would help.
+- Device actions for administrators: Identify and Reconfigure (Zigbee), Ping and Re-interview (Matter), and a firmware-update badge.
+- A compact health tile for any dashboard that opens the full card.
 - Weak-link and floor filters, and route tracing: select a node to see its path to the coordinator or border router.
 - A warning when Thread routers report different partitions.
 - **Both** mode: Zigbee on the outer ring, Thread on the inner, on the same floor sectors.
@@ -74,7 +77,9 @@ height: fill
 | --- | --- | --- |
 | `networks` | found automatically | `zigbee`, `thread` or both. Leave it out to let the card find them (recommended). When you set it, networks with no devices show a message instead of being hidden. |
 | `default_network` | `both` if two | Network shown first: `zigbee`, `thread` or `both`. |
-| `default_view` | `tree` | `tree` or `circle`. |
+| `default_view` | `tree` | `tree`, `circle` or `map` (the areas view). |
+| `layout` | `full` | `full`, or `compact`: a small health tile that opens the full card when tapped. |
+| `tap_path` | none | With `layout: compact`, open this dashboard path (such as `/lovelace/mesh`) instead of a popup. |
 | `height` | `fill` | `fill` (the rest of the screen, for panel views), `auto`, or a CSS length such as `600px`. |
 | `refresh_interval` | `300` | Seconds between reloads while the card is visible (minimum 60). |
 | `remember_state` | `true` | Remember the network, view and filters per dashboard in this browser. |
