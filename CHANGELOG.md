@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.2.0 (2026-12-14)
+Everyday use: what is offline right now, for how long, where a device is, and which routers are full.
+- **Live availability.** A device turns grey as soon as Home Assistant marks all of its entities unavailable, and back when they return; the offline count follows. No reload and no extra calls: the card compares availability on each state update. The integration's own answer at load time stands for devices whose entities already disagreed with it.
+- **Offline for.** Offline devices say how long they have been gone: a tooltip in the tree, a line in the device panel. With nothing selected, the side panel lists the offline devices, longest gone first. Zigbee counts from ZHA's last seen; Thread from when the device's entities became unavailable (this resets when Home Assistant restarts).
+- **Search.** A search box before the floor filter (in the Filters sheet on a phone) finds the text as typed in names, models, areas and floors, ignoring case and accents. Matches stay bright, the rest dims; Enter selects the first match, opens its branch and shows its route; Escape clears. `hide: [search]` removes it.
+- **Router load.** Each router's panel shows its end devices against a limit, as a bar. Routers at the limit get a mark such as 3/3 in the tree, a note in the panel, and a count in the summary. Limits: `zigbee.max_children` (16) and `thread.max_children` (10), also in the visual editor. Coordinators and border routers have no limit here.
+- Tests: unit tests for availability, durations, search and load; e2e tests for each feature; the harness has Home Assistant's entity registry and states and can switch a device off and on.
+
 ## 1.1.1 (2026-12-13)
 Help bring Z-Wave and Zigbee2MQTT to the card.
 - When the card finds Z-Wave JS or Zigbee2MQTT, an administrator can press **Download … sample**: an anonymised JSON file of what Home Assistant reports about that mesh (Z-Wave: nodes, last working routes with repeaters, RSSI, link speed and counters; Zigbee2MQTT: the raw network map with routes). Names, areas, floors, IEEE addresses and the Z-Wave home id are dropped or replaced by codes. The file stays in the browser; a link opens a **Network sample** issue to attach it.
