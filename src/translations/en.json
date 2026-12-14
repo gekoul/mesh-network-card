@@ -137,5 +137,16 @@
   "smp_done": "Saved {file}.",
   "smp_issue": "Attach it to a new GitHub issue",
   "smp_failed": "Could not collect the sample ({msg}).",
-  "smp_admin": "An administrator can download an anonymised sample here to help bring {net} to this card."
+  "smp_admin": "An administrator can download an anonymised sample here to help bring {net} to this card.",
+  "search": "Search devices",
+  "offline_for": "Offline for",
+  "offline_for_n": "Offline for {time}",
+  "offline_devices_n": "Offline ({n})",
+  "load": "End devices",
+  "busy_tip": "{n} end devices; this router takes about {max}",
+  "w_busy": "This router has reached its end-device limit ({max}): new devices will join another router.",
+  "s_busy": "{n} at end-device limit",
+  "s_busy_tip": "Routers at their end-device limit ({max}; max_children)",
+  "ed_max_children": "End devices per router",
+  "h_search": "Search"
 }

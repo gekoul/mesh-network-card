@@ -1,8 +1,20 @@
 // Info panel (spec §6.4): network facts when nothing is selected, node details when one is.
 import { html, nothing } from 'lit';
 import type { Key } from '../localize';
-import { linkKey } from '../model';
-import { minLqi, pathToRoot, qOf, QINK, rawText, type NetView, type ViewCtx } from './common';
+import { duration, since } from '../live';
+import { linkKey, type MeshNode } from '../model';
+import { childCount, childLimit, isBusy, minLqi, pathToRoot, qOf, QINK, rawText, type NetView, type ViewCtx } from './common';
+
+/** How long an offline node has been gone, or '' when unknown. */
+export function offFor(n: MeshNode, c: Pick<ViewCtx, 'lang'>): string {
+  const ms = since(n.offlineSince ?? n.hw?.lastSeen);
+  return ms == null ? '' : duration(ms, c.lang);
+}
+/** Tooltip for an offline node: "Offline for 3 days", or just "offline". */
+export function offTip(n: MeshNode, c: Pick<ViewCtx, 'lang' | 't'>): string {
+  const d = offFor(n, c);
+  return d ? c.t('offline_for_n', { time: d }) : c.t('offline');
+}
 
 /** In-app navigation, as HA's own links do: no full page reload. Modified clicks open a new tab as usual. */
 function navigate(e: MouseEvent) {
@@ -43,8 +55,20 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
             ? html`<div class="k">${c.t('partitions')}</div>${parts.map((p) => html`<div class="kv"><span>${p.id}${p.hasRoot ? ` · ${c.t('has_br')}` : ''}</span><b>${c.t('leader_n', { n: p.leaderRouterId ?? '?' })} · ${p.nodes.length}</b></div>`)}`
             : nothing}`
       : nothing}
+    ${offlineList(v, c)}
     ${v.g.warnings.map((w) => html`<div class="warn">${w}</div>`)}
   </section>`;
+}
+
+/** Offline devices, longest gone first (1.2). */
+function offlineList(v: NetView, c: ViewCtx) {
+  const off = [...v.g.nodes.values()].filter((n) => !n.available);
+  if (!off.length) return nothing;
+  const age = (n: MeshNode) => since(n.offlineSince ?? n.hw?.lastSeen) ?? -1;
+  off.sort((a, b) => age(b) - age(a) || a.label.localeCompare(b.label));
+  return html`<div class="k">${c.t('offline_devices_n', { n: off.length })}</div>
+    ${off.map((n) => html`<div class="kv link" role="button" tabindex="0" @click=${() => c.onPin(n.id)}
+      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.onPin(n.id); } }}><span class="offtxt">${n.label}</span><b>${offFor(n, c) || '–'}</b></div>`)}`;
 }
 
 function node(v: NetView, id: string, c: ViewCtx) {
@@ -67,6 +91,7 @@ function node(v: NetView, id: string, c: ViewCtx) {
   const model = [n.model, n.manufacturer].filter(Boolean).join(' · ');
   const warns: string[] = [];
   if (!n.available) warns.push(t('w_offline'));
+  if (isBusy(v, id, c.cfg)) warns.push(t('w_busy', { max: childLimit(v, c.cfg) }));
   if (n.role !== 'root' && !n.hasNeighbourTable && v.net === 'thread') warns.push(t('w_no_table'));
   if (v.topo.inferred.has(id)) warns.push(t('w_inferred'));
   if (n.role !== 'root' && !p) warns.push(n.role === 'end' ? t('w_orphan') : t('w_hidden'));
@@ -92,6 +117,8 @@ function node(v: NetView, id: string, c: ViewCtx) {
       ? html`<div class="k">${t('link_reports')}</div>${link.views.map((w) => html`<div class="kv"><span>${lab(w.from)} → ${lab(w.to)}</span><b>${t('lqi')} ${w.lqi}${
           w.rssi != null ? ` · ${w.rssi} dBm` : ''}${w.frameErrorRate != null ? ` · ${t('fer')} ${w.frameErrorRate}%` : ''}</b></div>`)}`
       : nothing}
+    ${!n.available && offFor(n, c) ? html`<div class="kv"><span>${t('offline_for')}</span><b class="offtxt">${offFor(n, c)}</b></div>` : nothing}
+    ${n.role !== 'end' ? load(v, id, c) : nothing}
     ${n.hw && (n.hw.lqi != null || n.hw.rssi != null)
       ? html`<div class="kv"><span>${t('last_message')}</span><b>${n.hw.lqi != null ? `${t('lqi')} ${n.hw.lqi}` : ''}${n.hw.rssi != null ? ` · ${n.hw.rssi} dBm` : ''}</b></div>`
       : nothing}
@@ -104,4 +131,15 @@ function node(v: NetView, id: string, c: ViewCtx) {
     ${routersBehind ? html`<div class="kv"><span>${t('routers_behind')}</span><b>${routersBehind}</b></div>` : nothing}
     ${warns.map((w) => html`<div class="warn">${w}</div>`)}
     ${n.deviceId ? html`<a class="open" href=${`/config/devices/device/${encodeURIComponent(n.deviceId)}`} @click=${navigate}>${t('open_device')}</a>` : nothing}`;
+}
+
+/** End devices under a router against its limit, as a bar (1.2). The root shows only the count. */
+function load(v: NetView, id: string, c: ViewCtx) {
+  const n = childCount(v, id);
+  if (v.g.nodes.get(id)!.role === 'root') return nothing;
+  const max = childLimit(v, c.cfg);
+  const pct = Math.min(100, Math.round((100 * n) / max));
+  const col = n >= max ? 'var(--error-color, #E24B4A)' : pct >= 75 ? 'var(--warning-color, #EF9F27)' : 'var(--success-color, #1D9E75)';
+  return html`<div class="kv"><span>${c.t('load')}</span><b>${n} / ${max}</b></div>
+    <div class="loadbar" role="meter" aria-label=${c.t('load')} aria-valuemin="0" aria-valuemax=${max} aria-valuenow=${n}><i style="width:${pct}%;background:${col}"></i></div>`;
 }

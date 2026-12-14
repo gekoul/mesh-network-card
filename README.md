@@ -7,7 +7,9 @@ A Home Assistant dashboard card that shows your **Zigbee** (ZHA) and **Thread** 
 - **Tree** and **circle** views, by floor and area.
 - Each router's real uplink: from the coordinator's route table on Zigbee and from each node's own route table on Thread. Inferred links are marked.
 - Link quality on one colour scale, with the raw LQI and RSSI always shown.
-- Backup links, end devices per parent, offline devices, devices without a parent.
+- Backup links, end devices per parent, devices without a parent.
+- Offline devices turn grey as soon as Home Assistant marks them unavailable, with how long they have been gone.
+- Search by name, model, area or floor. Routers that have reached their end-device limit are marked.
 - Weak-link and floor filters, and route tracing: select a node to see its path to the coordinator or border router.
 - A warning when Thread routers report different partitions.
 - **Both** mode: Zigbee on the outer ring, Thread on the inner, on the same floor sectors.
@@ -81,13 +83,15 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about planned networks and integrations without devices, and the sample button). |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about planned networks and integrations without devices, and the sample button), `search`. |
 | `language` | user's | `en` or `el`. |
 | `zigbee.good_lqi` | `150` | LQI from which a link is good. |
 | `zigbee.weak_lqi` | `80` | LQI below which a link is weak. |
 | `zigbee.min_lqi` | `40` | Backup links below this LQI are not drawn. |
 | `zigbee.rescan_delay` | `120` | Seconds to wait after **Rescan** before reloading. |
+| `zigbee.max_children` | `16` | End devices a router takes before it is marked as at its limit. Check your routers' data sheets: many take fewer. |
 | `thread.min_lqi` | `1` | Backup links below this link quality (0–3) are not drawn. |
+| `thread.max_children` | `10` | End devices a Thread router takes before it is marked as at its limit (OpenThread's default). |
 | `thread.border_router_name` | `Border router` | Name shown for the border router. |
 | `thread.border_router_area` | none | Area id that places the border router on a floor. |
 | `thread.border_router_extaddr` | detected | The border router's extended address, if it is not detected. |

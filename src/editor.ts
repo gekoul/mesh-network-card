@@ -80,6 +80,7 @@ export function editorSchema(t: Localize, detected: string[]) {
             { name: 'weak_lqi', selector: num(0, 255) },
             { name: 'min_lqi', selector: num(0, 255) },
             { name: 'rescan_delay', selector: num(30, 600, 's') },
+            { name: 'max_children', selector: num(1, 64) },
           ],
         },
       ],
@@ -90,6 +91,7 @@ export function editorSchema(t: Localize, detected: string[]) {
       title: t('thread'),
       schema: [
         { name: 'min_lqi', selector: num(0, 3) },
+        { name: 'max_children', selector: num(1, 64) },
         { name: 'border_router_name', selector: { text: {} } },
         { name: 'border_router_area', selector: { area: {} } },
       ],

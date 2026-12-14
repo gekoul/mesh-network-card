@@ -3,7 +3,7 @@ import type { CardConfig, HideKey, Network, ViewMode } from './types';
 export const NETWORKS: Network[] = ['zigbee', 'thread'];
 export const VIEWS: ViewMode[] = ['tree', 'circle'];
 export const HIDE_KEYS: HideKey[] = [
-  'network_switch', 'view_switch', 'floor_filter', 'weak_filter', 'backups', 'collapse', 'rescan', 'legend', 'summary', 'info', 'notes',
+  'network_switch', 'view_switch', 'floor_filter', 'weak_filter', 'backups', 'collapse', 'rescan', 'legend', 'summary', 'info', 'notes', 'search',
 ];
 
 export const DEFAULTS: Omit<CardConfig, 'type'> = {
@@ -19,8 +19,8 @@ export const DEFAULTS: Omit<CardConfig, 'type'> = {
   labels: {},
   floor_colors: {},
   hide: [],
-  zigbee: { good_lqi: 150, weak_lqi: 80, min_lqi: 40, rescan_delay: 120, indent: 36 },
-  thread: { min_lqi: 1, border_router_name: 'Border router', border_router_area: null, border_router_extaddr: null, concurrency: 6 },
+  zigbee: { good_lqi: 150, weak_lqi: 80, min_lqi: 40, rescan_delay: 120, indent: 36, max_children: 16 },
+  thread: { min_lqi: 1, border_router_name: 'Border router', border_router_area: null, border_router_extaddr: null, concurrency: 6, max_children: 10 },
 };
 
 const TOP_KEYS = new Set(['type', 'language', ...Object.keys(DEFAULTS)]);

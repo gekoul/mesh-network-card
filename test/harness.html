@@ -110,6 +110,23 @@ window.hass = {
     return { data: { node: { node_id: n.node_id, available: n.available, attributes: n.attributes } } };
   },
 };
+// Entity registry and states from the fixtures, as HA has them (1.2 live availability). ?nolive=1 leaves them out.
+if (!q.get('nolive')) {
+  const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const ents = {}, states = { ...window.hass.states };
+  const put = (eid, dev, up, h) => { ents[eid] = { entity_id: eid, device_id: dev }; states[eid] = { entity_id: eid, state: up ? 'on' : 'unavailable', attributes: {}, last_changed: ago(up ? 1 : h) }; };
+  zha.forEach((d, i) => (d.entities || []).forEach((e) => put(e.entity_id, d.device_reg_id, d.available, 24 * (1 + (i % 5)))));
+  thread.devices.forEach((d, i) => { const n = nodeOf(d); if (n) put('sensor.thread_' + d.id.slice(0, 8), d.id, n.available, 6 + i); });
+  window.hass.entities = ents;
+  window.hass.states = states;
+}
+// A device's entities turn unavailable (up=false) or come back, as a state_changed event would do in HA.
+window.setAvailable = (deviceId, up) => {
+  const states = { ...window.hass.states };
+  for (const e of Object.values(window.hass.entities || {})) if (e.device_id === deviceId) states[e.entity_id] = { ...states[e.entity_id], state: up ? 'on' : 'unavailable', last_changed: new Date().toISOString() };
+  window.hass = { ...window.hass, states };
+  window.el.hass = window.hass;
+};
 await customElements.whenDefined('mesh-network-card');
 const el = document.createElement('mesh-network-card');
 window.el = el;

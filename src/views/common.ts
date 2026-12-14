@@ -37,10 +37,14 @@ export interface ViewState {
   weakOnly: boolean;
   showBackups: boolean;
   collapsed: Set<string>;
+  /** Search text, folded with fold() (1.2); empty for none. */
+  query: string;
 }
 
 export interface ViewCtx extends ViewState {
   t: Localize;
+  /** Language for numbers and durations. */
+  lang: string;
   cfg: CardConfig;
   phone: boolean;
   floorColor: (floorId: string | undefined) => string;
@@ -65,9 +69,33 @@ export function matches(v: NetView, id: string, s: ViewState, cfg: CardConfig): 
   const n = v.g.nodes.get(id)!;
   if (s.floor && n.floor?.id !== s.floor) return false;
   if (s.weakOnly && !isWeak(v, id, cfg)) return false;
+  if (s.query && !found(n, s.query)) return false;
   return true;
 }
-export const filtering = (s: ViewState) => !!s.floor || s.weakOnly;
+export const filtering = (s: ViewState) => !!s.floor || s.weakOnly || !!s.query;
+
+/** Lower case without accents, so "σαλονι" finds "Σαλόνι". */
+export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const hay = new WeakMap<MeshNode, string>();
+/** Search (1.2): the text as typed, anywhere in name, label, model, manufacturer, area or floor ("room 12" is not "Group 12 · Room 01"). */
+export function found(n: MeshNode, q: string): boolean {
+  if (!q) return true;
+  let h = hay.get(n);
+  if (h === undefined) {
+    h = fold([n.label, n.name, n.prefix, n.model, n.manufacturer, n.area?.name, n.floor?.name].filter(Boolean).join(' '));
+    hay.set(n, h);
+  }
+  return h.includes(q.replace(/\s+/g, ' '));
+}
+
+/** Router load (1.2): end devices under a router, and its limit. Roots have no limit here. */
+export const childLimit = (v: NetView, cfg: CardConfig) => (v.net === 'zigbee' ? cfg.zigbee.max_children : cfg.thread.max_children);
+export const childCount = (v: NetView, id: string) => (v.topo.ends.get(id) ?? []).length;
+export function isBusy(v: NetView, id: string, cfg: CardConfig): boolean {
+  const n = v.g.nodes.get(id);
+  return !!n && n.role === 'router' && childCount(v, id) >= childLimit(v, cfg);
+}
+export const busyCount = (v: NetView, cfg: CardConfig) => [...v.g.nodes.keys()].filter((id) => isBusy(v, id, cfg)).length;
 
 /** The node and its ancestors up to the root. */
 export function pathToRoot(v: NetView, id: string | null): string[] {
