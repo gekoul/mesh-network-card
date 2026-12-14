@@ -15,6 +15,17 @@ export const styles = css`
   .seg button, .pill { font-size: 12px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--divider-color); background: transparent; color: var(--secondary-text-color); display: inline-flex; align-items: center; gap: 5px; }
   .seg button.on, .pill.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
   .pill[disabled] { opacity: 0.6; cursor: default; }
+  /* 1.2: search, busy routers, load bar, search hits */
+  input.search { font: inherit; font-size: 12px; padding: 4px 11px; min-width: 150px; flex: 0 1 220px; border-radius: 999px; border: 1px solid var(--divider-color); background: transparent; color: var(--primary-text-color); outline: none; }
+  input.search:focus { border-color: var(--primary-color); }
+  input.search::placeholder { color: var(--secondary-text-color); }
+  .busy { margin-left: 6px; font-size: 10.5px; padding: 0 6px; border-radius: 999px; color: var(--primary-text-color); background: color-mix(in srgb, var(--mesh-fair) 22%, transparent); border: 1px solid color-mix(in srgb, var(--mesh-fair) 55%, transparent); white-space: nowrap; }
+  .loadbar { height: 5px; margin: 3px 0 4px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
+  .loadbar i { display: block; height: 100%; border-radius: 3px; }
+  .row.hit .lbl, .chip.hit { font-weight: 600; color: var(--primary-text-color); }
+  .row.hit { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--primary-color) 60%, transparent); }
+  .row.hit.sel { box-shadow: inset 3px 0 0 var(--primary-color); }
+  .chip.hit { border-color: color-mix(in srgb, var(--primary-color) 60%, transparent); }
   .icon { border: none; background: transparent; font-size: 16px; color: var(--secondary-text-color); padding: 2px 6px; border-radius: 50%; }
   .icon:hover { background: var(--secondary-background-color); }
   .upd { font-size: 12px; color: var(--secondary-text-color); }

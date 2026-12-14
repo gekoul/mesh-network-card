@@ -2,13 +2,15 @@ import { LitElement, html, nothing, type PropertyValues } from 'lit';
 import { normaliseConfig } from './config';
 import { EDITOR_TAG } from './editor';
 import { candidates, componentsKey, detect, type Detection } from './detect';
+import { LiveAvailability } from './live';
 import { fetchRegistries, loadNetwork, rescanZha, type NetState } from './load';
+import { computeTopology } from './topology';
 import { localizer, type Localize } from './localize';
 import { collectZ2m, collectZwave, downloadJson, ISSUE_URL, sampleFileName, type SampleKind } from './sample';
 import { styles } from './styles';
 import type { CardConfig, HideKey, HomeAssistant, Network, ViewMode } from './types';
 import { renderCircle } from './views/circle';
-import { floorColorFn, floorsOf, pathToRoot, type NetView, type ViewCtx } from './views/common';
+import { busyCount, floorColorFn, floorsOf, fold, found, pathToRoot, type NetView, type ViewCtx } from './views/common';
 import { renderInfo } from './views/info';
 import { renderTree, treeRows } from './views/tree';
 
@@ -40,6 +42,7 @@ export class MeshNetworkCard extends LitElement {
     _rescanLeft: { state: true },
     _det: { state: true },
     _sample: { state: true },
+    _q: { state: true },
   };
   static override styles = styles;
 
@@ -69,6 +72,10 @@ export class MeshNetworkCard extends LitElement {
   private _want?: Mode;
   /** The network sample being collected or just saved (1.1.1). */
   private _sample?: { kind: SampleKind; phase: 'busy' | 'done' | 'error'; done?: number; total?: number; text?: string };
+
+  /** Search text as typed (1.2). */
+  private _q = '';
+  private _live = new LiveAvailability();
 
   private _busy = false;
   private _again = false;
@@ -150,13 +157,15 @@ export class MeshNetworkCard extends LitElement {
     if (changed.size > 1 || !changed.has('hass')) return true;
     const old = changed.get('hass') as HomeAssistant | undefined;
     return !old || old.language !== this.hass?.language || old.locale?.language !== this.hass?.locale?.language
-      || componentsKey(this.hass) !== this._compKey;
+      || componentsKey(this.hass) !== this._compKey
+      || (!!this.hass && old.states !== this.hass.states && this._live.keyFor(this.hass.states) !== this._live.key);
   }
 
   protected override willUpdate() {
     // Light theme: quality-coloured text takes more of the text colour (see --mesh-ink in styles.ts).
     this.toggleAttribute('light', this.hass?.themes?.darkMode === false);
     if (!this.hass || !this._config) return;
+    this._applyLive();
     const key = componentsKey(this.hass);
     if (this._started && key === this._compKey) return;
     // First run, or an integration was added or removed: detect again.
@@ -170,6 +179,15 @@ export class MeshNetworkCard extends LitElement {
     this._fixMode();
     this._schedule();
     this._load();
+  }
+
+  /** Live availability (1.2): devices HA marked unavailable since the load turn grey now; the topology stats follow. */
+  private _applyLive() {
+    if (!this.hass || !this._config || this._live.keyFor(this.hass.states) === this._live.key) return;
+    if (!this._live.apply(this.hass.states)) return;
+    const next = { ...this._state };
+    for (const [n, s] of Object.entries(next)) if (s?.graph) next[n as Network] = { ...s, topo: computeTopology(s.graph, this._config) };
+    this._state = next;
   }
 
   /** Points _mode at what was asked for, within the networks shown; with nothing asked, both when there are two. */
@@ -240,6 +258,12 @@ export class MeshNetworkCard extends LitElement {
       if (shown.join() !== this._nets.join()) {
         this._nets = shown;
         this._fixMode();
+      }
+      // Live availability starts from this load; recount only if HA's states already changed a node.
+      if (this.hass && this._live.reset(nets.map((n) => this._state[n]?.graph).filter((g) => !!g), this.hass)) {
+        const next = { ...this._state };
+        for (const n of nets) { const s = next[n]; if (s?.graph) next[n] = { ...s, topo: computeTopology(s.graph, this._config) }; }
+        this._state = next;
       }
       const exists = (id: string | null) => !!id && nets.some((n) => out[n]?.graph?.nodes.has(id));
       if (!exists(this._pin)) this._pin = null;
@@ -338,8 +362,9 @@ export class MeshNetworkCard extends LitElement {
 
   private _ctx(t: Localize, views: NetView[]): ViewCtx {
     return {
-      t, cfg: this._config!, phone: this._phone,
+      t, cfg: this._config!, phone: this._phone, lang: this.hass?.locale?.language || this.hass?.language || 'en',
       hover: this._hover, pin: this._pin, floor: this._floor, weakOnly: this._weak, showBackups: this._backups, collapsed: this._collapsed,
+      query: fold(this._q),
       floorColor: floorColorFn(views.map((v) => v.g), this._config!),
       onHover: (id) => { if (!this._phone) this._hover = id; },
       onPin: (id) => { this._pin = id; this._hover = null; },
@@ -492,14 +517,16 @@ export class MeshNetworkCard extends LitElement {
         ? html`<button class="pill" ?disabled=${this._rescanLeft !== 0} @click=${() => this._rescan()}>${
             this._rescanLeft > 0 ? t('rescan_wait', { time: `${mm}:${ss}` }) : this._rescanLeft < 0 ? t('rescan_failed') : t('rescan')}</button>`
         : nothing}
-      ${this._phone ? html`<button class="pill ${this._floor || this._weak ? 'on' : ''}" @click=${() => (this._sheet = 'filters')}>${t('filters')}</button>` : nothing}
+      ${this._phone ? html`<button class="pill ${this._floor || this._weak || this._q ? 'on' : ''}" @click=${() => (this._sheet = 'filters')}>${t('filters')}</button>` : nothing}
     </div>`;
   }
 
   private _filterButtons(t: Localize, views: NetView[]) {
     const floors = floorsOf(views.map((v) => v.g));
     const fc = floorColorFn(views.map((v) => v.g), this._config!);
-    return html`${this._hidden('floor_filter')
+    return html`${this._hidden('search') ? nothing : html`<input class="search" type="search" .value=${this._q} placeholder=${t('search')} aria-label=${t('search')}
+        @input=${(e: Event) => (this._q = (e.target as HTMLInputElement).value)} @keydown=${(e: KeyboardEvent) => this._searchKey(e, views)}>`}
+      ${this._hidden('floor_filter')
         ? nothing
         : html`<div class="seg floors">
             <button class=${this._floor ? '' : 'on'} @click=${() => this._set({ floor: null })}>${t('all_floors')}</button>
@@ -517,7 +544,34 @@ export class MeshNetworkCard extends LitElement {
   private _filterSheet(t: Localize, views: NetView[]) {
     return html`<div class="info"><button class="x" aria-label=${t('close')} @click=${() => (this._sheet = 'none')}>✕</button>
       <h4>${t('filters')}</h4><div class="tb wrap">${this._filterButtons(t, views)}</div>
-      ${this._floor || this._weak ? html`<button class="pill" @click=${() => this._set({ floor: null, weak: false })}>${t('clear_filters')}</button>` : nothing}</div>`;
+      ${this._floor || this._weak || this._q ? html`<button class="pill" @click=${() => this._clear()}>${t('clear_filters')}</button>` : nothing}</div>`;
+  }
+
+  private _clear() {
+    this._q = '';
+    this._set({ floor: null, weak: false });
+  }
+
+  /** Enter selects the first match and opens its branch; Escape clears the search. */
+  private _searchKey(e: KeyboardEvent, views: NetView[]) {
+    if (e.key === 'Escape') { this._q = ''; return; }
+    if (e.key !== 'Enter') return;
+    const q = fold(this._q);
+    if (!q) return;
+    for (const v of views) {
+      const ids = [...v.topo.order.flatMap((id) => [id, ...(v.topo.ends.get(id) ?? [])]), ...v.topo.hidden, ...v.topo.orphans];
+      const hit = ids.find((id) => found(v.g.nodes.get(id)!, q));
+      if (!hit) continue;
+      const open = new Set(this._collapsed);
+      for (const a of pathToRoot(v, hit)) open.delete(a);
+      const p = v.topo.parent.get(hit);
+      if (p) open.delete(p);
+      this._collapsed = open;
+      this._pin = hit;
+      if (this._phone) this._sheet = 'none';
+      this.updateComplete.then(() => this.renderRoot.querySelector(`[data-id="${CSS.escape(hit)}"]`)?.scrollIntoView({ block: 'nearest' }));
+      return;
+    }
   }
 
   private _collapseAll(views: NetView[]) {
@@ -536,6 +590,7 @@ export class MeshNetworkCard extends LitElement {
         html`${t('s_deepest', { n: s.deepest })}`,
         html`<span class=${s.weakUplinks ? 'warnc' : ''} title=${t('s_weak_tip')}>${t('s_weak', { n: s.weakUplinks })}${s.weakUplinks && s.weakRouterUplinks !== s.weakUplinks ? ` (${t('s_weak_routers', { n: s.weakRouterUplinks })})` : ''}</span>`,
         s.offline ? html`<span class="err">${t('s_offline', { n: s.offline })}</span>` : null,
+        busyCount(v, this._config!) ? html`<span class="warnc" title=${t('s_busy_tip', { max: v.net === 'zigbee' ? this._config!.zigbee.max_children : this._config!.thread.max_children })}>${t('s_busy', { n: busyCount(v, this._config!) })}</span>` : null,
         html`${t('s_cross', { n: s.crossFloor, m: s.routers })}`,
         s.hidden ? html`<span class="err">${t('s_hidden', { n: s.hidden })}</span>` : null,
         s.orphans ? html`<span class="err">${t('s_orphans', { n: s.orphans })}</span>` : null,
@@ -578,14 +633,14 @@ export class MeshNetworkCard extends LitElement {
   private _body(views: NetView[], c: ViewCtx, t: Localize) {
     if (!views.length) return nothing;
     if (this._view === 'circle') {
-      const any = !(c.floor || c.weakOnly) || views.some((v) => treeRows(v, c).length > 0);
+      const any = !(c.floor || c.weakOnly || c.query) || views.some((v) => treeRows(v, c).length > 0);
       return html`${renderCircle(views, c, this._vw, this._vh)}${any ? nothing : this._noMatch(t)}`;
     }
     return html`<div class="treewrap"><svg class="arcs"></svg>${views.map((v) => renderTree(v, c, views.length > 1 ? t(v.net) : undefined))}</div>`;
   }
 
   private _noMatch(t: Localize) {
-    return html`<div class="empty floating">${t('no_match')} <button class="pill" @click=${() => this._set({ floor: null, weak: false })}>${t('clear_filters')}</button></div>`;
+    return html`<div class="empty floating">${t('no_match')} <button class="pill" @click=${() => this._clear()}>${t('clear_filters')}</button></div>`;
   }
 
   /** Tree backups: up to backups_on_hover arcs from the focused row, drawn after layout. */

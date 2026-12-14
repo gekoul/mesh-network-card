@@ -2,7 +2,7 @@ export type Network = 'zigbee' | 'thread';
 export type ViewMode = 'tree' | 'circle';
 export type HideKey =
   | 'network_switch' | 'view_switch' | 'floor_filter' | 'weak_filter' | 'backups'
-  | 'collapse' | 'rescan' | 'legend' | 'summary' | 'info' | 'notes';
+  | 'collapse' | 'rescan' | 'legend' | 'summary' | 'info' | 'notes' | 'search';
 
 export interface ZigbeeOptions {
   good_lqi: number;
@@ -10,6 +10,8 @@ export interface ZigbeeOptions {
   min_lqi: number;
   rescan_delay: number;
   indent: number;
+  /** End devices a router can take before it counts as busy (1.2). */
+  max_children: number;
 }
 
 export interface ThreadOptions {
@@ -18,6 +20,7 @@ export interface ThreadOptions {
   border_router_area: string | null;
   border_router_extaddr: string | string[] | null;
   concurrency: number;
+  max_children: number;
 }
 
 /** The card's configuration after defaults are applied (spec §7). */
@@ -47,7 +50,7 @@ export interface HomeAssistant {
   user?: { is_admin?: boolean };
   config?: { components?: string[] };
   themes?: { darkMode?: boolean };
-  states: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown> }>;
+  states: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown>; last_changed?: string }>;
   callWS<T = unknown>(msg: Record<string, unknown>): Promise<T>;
   callApi?<T = unknown>(method: string, path: string, body?: unknown): Promise<T>;
   /** Websocket subscriptions (network samples, 1.1.1). */

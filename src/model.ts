@@ -22,6 +22,8 @@ export interface MeshNode {
   area?: AreaRef;
   floor?: FloorRef;
   available: boolean;
+  /** When an offline node was last heard from or went offline (ISO); set by live availability. */
+  offlineSince?: string;
   kind: Kind;
   model?: string;
   manufacturer?: string;
