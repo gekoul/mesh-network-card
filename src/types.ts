@@ -1,5 +1,5 @@
 export type Network = 'zigbee' | 'thread';
-export type ViewMode = 'tree' | 'circle';
+export type ViewMode = 'tree' | 'circle' | 'map';
 export type HideKey =
   | 'network_switch' | 'view_switch' | 'floor_filter' | 'weak_filter' | 'backups'
   | 'collapse' | 'rescan' | 'legend' | 'summary' | 'info' | 'notes' | 'search';
@@ -38,6 +38,10 @@ export interface CardConfig {
   labels: Record<string, string>;
   floor_colors: Record<string, string>;
   hide: HideKey[];
+  /** full, or compact: a health tile that opens the full card (1.4). */
+  layout: 'full' | 'compact';
+  /** Compact: open this dashboard path instead of the popup. */
+  tap_path: string | null;
   language?: string;
   zigbee: ZigbeeOptions;
   thread: ThreadOptions;

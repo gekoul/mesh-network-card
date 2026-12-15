@@ -33,7 +33,7 @@ describe('normaliseConfig', () => {
     expect(() => normaliseConfig(null)).toThrow();
     expect(() => normaliseConfig({ networks: ['wifi'] })).toThrow(/Unknown network/);
     expect(() => normaliseConfig({ networks: [] })).toThrow(/empty/);
-    expect(() => normaliseConfig({ default_view: 'map' })).toThrow(/default_view/);
+    expect(() => normaliseConfig({ default_view: 'grid' })).toThrow(/default_view/);
     expect(() => normaliseConfig({ networks: ['zigbee'], default_network: 'thread' })).toThrow(/not in networks/);
     expect(() => normaliseConfig({ zigbee: 5 })).toThrow(/mapping/);
   });

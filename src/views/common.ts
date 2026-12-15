@@ -1,8 +1,10 @@
 // Shared view helpers: colours, icons, filters, focus paths, labels.
+import type { ActionKind, ActState } from '../actions';
+import type { Impact } from '../analysis';
 import type { Kind, MeshGraph, MeshNode, Quality } from '../model';
 import { quality } from '../quality';
 import type { Topology } from '../topology';
-import type { CardConfig, Network } from '../types';
+import type { CardConfig, HomeAssistant, Network } from '../types';
 import type { Key, Localize } from '../localize';
 
 export const ICONS: Record<Kind, string> = {
@@ -39,6 +41,10 @@ export interface ViewState {
   collapsed: Set<string>;
   /** Search text, folded with fold() (1.2); empty for none. */
   query: string;
+  /** Area filter, set from the heat map (1.4). */
+  area: string | null;
+  /** What-if (1.3): the router assumed failed and what that does. */
+  whatIf: { id: string; imp: Impact } | null;
 }
 
 export interface ViewCtx extends ViewState {
@@ -52,6 +58,28 @@ export interface ViewCtx extends ViewState {
   onPin: (id: string | null) => void;
   onToggle: (id: string) => void;
   onKey: (e: KeyboardEvent, id: string, order: string[]) => void;
+  onWhatIf: (id: string | null) => void;
+  onArea: (id: string | null) => void;
+  /** Device actions and the update badge (1.4). */
+  dev: {
+    admin: boolean;
+    ents: (deviceId: string | undefined) => string[];
+    states: HomeAssistant['states'];
+    act: ActState | null;
+    onAct: (kind: ActionKind, id: string, confirmed: boolean) => void;
+    onCancel: () => void;
+  };
+}
+
+/** What-if class for a node: the failed router, cut off, moves, or must rejoin. */
+export function wiClass(s: ViewState, id: string): string {
+  const w = s.whatIf;
+  if (!w) return '';
+  if (w.id === id) return 'wi-fail';
+  if (w.imp.cut.includes(id)) return 'wi-cut';
+  if (w.imp.rejoin.includes(id)) return 'wi-rejoin';
+  if (w.imp.moves.includes(id)) return 'wi-move';
+  return '';
 }
 
 export const qOf = (v: NetView, raw: number | undefined, cfg: CardConfig): Quality => quality(v.net, raw, cfg);
@@ -70,9 +98,10 @@ export function matches(v: NetView, id: string, s: ViewState, cfg: CardConfig): 
   if (s.floor && n.floor?.id !== s.floor) return false;
   if (s.weakOnly && !isWeak(v, id, cfg)) return false;
   if (s.query && !found(n, s.query)) return false;
+  if (s.area && n.area?.id !== s.area) return false;
   return true;
 }
-export const filtering = (s: ViewState) => !!s.floor || s.weakOnly || !!s.query;
+export const filtering = (s: ViewState) => !!s.floor || s.weakOnly || !!s.query || !!s.area;
 
 /** Lower case without accents, so "σαλονι" finds "Σαλόνι". */
 export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();

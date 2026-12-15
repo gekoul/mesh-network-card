@@ -30,6 +30,6 @@ test('an invalid config is reported, not swallowed', async ({ page }) => {
 test('detects the networks from the loaded integrations', async ({ page }) => {
   await load(page, {}, '&components=zha');
   await settled(page);
-  await expect(inCard(page, '.seg[role=group]').first().locator('button')).toHaveText(['Tree', 'Circle']);
+  await expect(inCard(page, '.seg[role=group]').first().locator('button')).toHaveText(['Tree', 'Circle', 'Areas']);
   expect(await page.evaluate(() => (window as any).calls.includes('config_entries/get'))).toBe(false);
 });

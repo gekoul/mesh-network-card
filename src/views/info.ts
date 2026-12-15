@@ -1,6 +1,8 @@
 // Info panel (spec §6.4): network facts when nothing is selected, node details when one is.
 import { html, nothing } from 'lit';
 import type { Key } from '../localize';
+import { actionsFor, NEEDS_CONFIRM, updateEntity } from '../actions';
+import { adviseRouters, singlePoints, weakReasons } from '../analysis';
 import { duration, since } from '../live';
 import { linkKey, type MeshNode } from '../model';
 import { childCount, childLimit, isBusy, minLqi, pathToRoot, qOf, QINK, rawText, type NetView, type ViewCtx } from './common';
@@ -55,6 +57,8 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
             ? html`<div class="k">${c.t('partitions')}</div>${parts.map((p) => html`<div class="kv"><span>${p.id}${p.hasRoot ? ` · ${c.t('has_br')}` : ''}</span><b>${c.t('leader_n', { n: p.leaderRouterId ?? '?' })} · ${p.nodes.length}</b></div>`)}`
             : nothing}`
       : nothing}
+    ${spofList(v, c)}
+    ${adviceList(v, c)}
     ${offlineList(v, c)}
     ${v.g.warnings.map((w) => html`<div class="warn">${w}</div>`)}
   </section>`;
@@ -67,7 +71,7 @@ function offlineList(v: NetView, c: ViewCtx) {
   const age = (n: MeshNode) => since(n.offlineSince ?? n.hw?.lastSeen) ?? -1;
   off.sort((a, b) => age(b) - age(a) || a.label.localeCompare(b.label));
   return html`<div class="k">${c.t('offline_devices_n', { n: off.length })}</div>
-    ${off.map((n) => html`<div class="kv link" role="button" tabindex="0" @click=${() => c.onPin(n.id)}
+    ${off.map((n) => html`<div class="kv link offi" role="button" tabindex="0" @click=${() => c.onPin(n.id)}
       @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.onPin(n.id); } }}><span class="offtxt">${n.label}</span><b>${offFor(n, c) || '–'}</b></div>`)}`;
 }
 
@@ -106,6 +110,7 @@ function node(v: NetView, id: string, c: ViewCtx) {
           ? html`<div class="kv"><span>${t('route_source')}</span><b>${v.topo.inferred.has(id) ? t('inferred') : t('reported')}</b></div>`
           : nothing}`
       : nothing}
+    ${why(v, id, c)}
     ${path.length > 1
       ? html`<div class="k">${t('route')}</div><div class="route">${path.map((x, i) => {
           const nx = path[i + 1];
@@ -130,6 +135,8 @@ function node(v: NetView, id: string, c: ViewCtx) {
       : nothing}
     ${routersBehind ? html`<div class="kv"><span>${t('routers_behind')}</span><b>${routersBehind}</b></div>` : nothing}
     ${warns.map((w) => html`<div class="warn">${w}</div>`)}
+    ${whatIf(v, id, c)}
+    ${deviceBox(v, id, c)}
     ${n.deviceId ? html`<a class="open" href=${`/config/devices/device/${encodeURIComponent(n.deviceId)}`} @click=${navigate}>${t('open_device')}</a>` : nothing}`;
 }
 
@@ -142,4 +149,82 @@ function load(v: NetView, id: string, c: ViewCtx) {
   const col = n >= max ? 'var(--error-color, #E24B4A)' : pct >= 75 ? 'var(--warning-color, #EF9F27)' : 'var(--success-color, #1D9E75)';
   return html`<div class="kv"><span>${c.t('load')}</span><b>${n} / ${max}</b></div>
     <div class="loadbar" role="meter" aria-label=${c.t('load')} aria-valuemin="0" aria-valuemax=${max} aria-valuenow=${n}><i style="width:${pct}%;background:${col}"></i></div>`;
+}
+
+/** Why a fair or poor uplink is weak (1.3): likely causes, each with a tip. */
+function why(v: NetView, id: string, c: ViewCtx) {
+  const rs = weakReasons(v, id, c.cfg);
+  if (!rs.length) return nothing;
+  return html`<div class="k">${c.t('why_title')}</div>
+    <ul class="why">${rs.map((r) => html`<li><b>${c.t(r.key, r.params)}</b><span>${c.t(`${r.key}_tip` as Key, r.params)}</span></li>`)}</ul>`;
+}
+
+/** What if this router fails (1.3): a button, and when on, who is cut off, who moves, who must find a new parent. */
+function whatIf(v: NetView, id: string, c: ViewCtx) {
+  const n = v.g.nodes.get(id)!;
+  if (n.role !== 'router' || !n.available || !(v.topo.kids.get(id)?.length || v.topo.ends.get(id)?.length)) return nothing;
+  const on = c.whatIf?.id === id;
+  const btn = html`<button class="pill wi-btn ${on ? 'on' : ''}" aria-pressed=${on} @click=${(e: Event) => { e.stopPropagation(); c.onWhatIf(on ? null : id); }}>${on ? c.t('wi_clear') : c.t('wi_button')}</button>`;
+  if (!on) return html`<div class="tb">${btn}</div>`;
+  const { cut, moves, rejoin } = c.whatIf!.imp;
+  const lab = (x: string) => v.g.nodes.get(x)?.label ?? x;
+  const group = (k: Key, cls: string, ids: string[]) => ids.length
+    ? html`<div class="k ${cls}">${c.t(k, { n: ids.length })}</div><div class="list">${ids.map((x) => html`<a class=${cls} @click=${() => c.onPin(x)}>${lab(x)}</a>`)}</div>`
+    : nothing;
+  return html`<section class="wi" role="status"><div class="k">${c.t('wi_title', { name: n.label })}</div>
+    ${!cut.length && !rejoin.length ? html`<div class="sub">${c.t('wi_none')}</div>` : nothing}
+    ${group('wi_cut', 'wi-cut', cut)}${group('wi_rejoin', 'wi-rejoin', rejoin)}${group('wi_moves', 'wi-move', moves)}
+    <div class="tb">${btn}</div></section>`;
+}
+
+/** Routers whose failure would cut others off (1.3), most damage first. */
+function spofList(v: NetView, c: ViewCtx) {
+  const sp = [...singlePoints(v, c.cfg)].sort((a, b) => b[1].cut.length - a[1].cut.length);
+  if (!sp.length) return nothing;
+  const lab = (x: string) => v.g.nodes.get(x)?.label ?? x;
+  return html`<div class="k">${c.t('spof_title', { n: sp.length })}</div>
+    ${sp.slice(0, 8).map(([id, imp]) => html`<div class="kv link" role="button" tabindex="0" title=${c.t('spof_tip')}
+      @click=${() => { c.onPin(id); c.onWhatIf(id); }}
+      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.onPin(id); c.onWhatIf(id); } }}>
+      <span>${lab(id)}</span><b>${c.t('spof_n', { n: imp.cut.length })}</b></div>`)}`;
+}
+
+/** Where another router would help most (1.3): areas, with the reasons. */
+function adviceList(v: NetView, c: ViewCtx) {
+  const adv = adviseRouters(v, c.cfg);
+  if (!adv.length) return nothing;
+  const lab = (x: string) => v.g.nodes.get(x)?.label ?? x;
+  return html`<div class="k">${c.t('adv_title')}</div>
+    ${adv.map((a) => {
+      const bits = [
+        a.weak ? c.t('adv_weak', { n: a.weak }) : '',
+        a.dep ? c.t('adv_dep', { n: a.dep, name: a.via ? lab(a.via) : '?' }) : '',
+        a.busy ? c.t('adv_busy', { n: a.busy }) : '',
+      ].filter(Boolean).join(' · ');
+      return html`<div class="adv" role="button" tabindex="0" @click=${() => c.onArea(a.area.id)}
+        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.onArea(a.area.id); } }}>
+        <b>${a.area.name}</b>${a.floor ? html`<span class="sub"> · ${a.floor}</span>` : nothing}<div class="sub">${bits}</div></div>`;
+    })}
+    <div class="sub hint">${c.t('adv_tip')}</div>`;
+}
+
+/** Firmware-update badge for everyone; actions for administrators, with a confirmation where it changes the device (1.4). */
+function deviceBox(v: NetView, id: string, c: ViewCtx) {
+  const n = v.g.nodes.get(id)!;
+  const ents = c.dev.ents(n.deviceId);
+  const upd = updateEntity(ents, c.dev.states);
+  const kinds = c.dev.admin && n.available ? actionsFor(n, ents) : [];
+  if (!upd && !kinds.length) return nothing;
+  const a = c.dev.act?.id === id ? c.dev.act : null;
+  const busy = a?.phase === 'busy';
+  return html`${upd ? html`<div class="upd-badge">${c.t('upd_badge')}</div>` : nothing}
+    ${kinds.length ? html`<div class="k">${c.t('act_title')}</div>
+      <div class="tb wrap acts">${kinds.map((k) => html`<button class="pill" ?disabled=${busy}
+        @click=${(e: Event) => { e.stopPropagation(); c.dev.onAct(k, id, !NEEDS_CONFIRM.includes(k)); }}>${c.t(`act_${k}` as Key)}</button>`)}</div>` : nothing}
+    ${a?.phase === 'confirm' ? html`<div class="confirm" role="alertdialog" aria-label=${c.t(`act_${a.kind}` as Key)}>
+        <span>${c.t(`act_confirm_${a.kind}` as Key, { name: n.label })}</span>
+        <div class="tb"><button class="pill on" @click=${(e: Event) => { e.stopPropagation(); c.dev.onAct(a.kind, id, true); }}>${c.t('act_yes')}</button>
+        <button class="pill" @click=${(e: Event) => { e.stopPropagation(); c.dev.onCancel(); }}>${c.t('act_no')}</button></div></div>` : nothing}
+    ${a && a.phase !== 'confirm' ? html`<div class="smp-state" role="status">${
+      a.phase === 'busy' ? c.t('act_busy') : a.phase === 'done' && a.result ? c.t(a.result.key, a.result.params) : c.t('act_failed', { msg: a.text ?? '' })}</div>` : nothing}`;
 }
