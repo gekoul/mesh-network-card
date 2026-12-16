@@ -29,7 +29,8 @@ export interface MeshNode {
   manufacturer?: string;
   hw?: { lqi?: number; rssi?: number; lastSeen?: string };
   hasNeighbourTable: boolean;
-  thread?: { rloc16?: number; routerId?: number; partitionId?: number; leaderRouterId?: number; extAddress?: string };
+  /** stalePartitionId: the cached partition id a node reported before the card placed it in its neighbours' partition (1.4.1). */
+  thread?: { rloc16?: number; routerId?: number; partitionId?: number; stalePartitionId?: number; leaderRouterId?: number; extAddress?: string };
   /** Set for Zigbee nodes read from Zigbee2MQTT (1.4). */
   source?: 'zigbee2mqtt';
   /** Matter device type names, from the Descriptor cluster (1.4). */
@@ -87,7 +88,7 @@ export interface MeshGraph {
   /** End-device parent candidates, best first. */
   childOf: Map<string, { parent: string; raw: number }[]>;
   unknownNeighbours: number;
-  network?: { channel?: number; name?: string; panId?: string; partitions?: Partition[]; source?: 'zha' | 'zigbee2mqtt' };
+  network?: { channel?: number; name?: string; panId?: string; partitions?: Partition[]; stalePartitionReports?: number; source?: 'zha' | 'zigbee2mqtt' };
   /** Matter devices on Wi-Fi or Ethernet (Thread graph only). */
   others?: OtherNode[];
   fetchedAt: Date;

@@ -67,7 +67,8 @@ test('circle: routers on the ring, Thread as hexagons, backups toggle', async ({
   const before = await inCard(page, 'svg.circle path.backup').count();
   await inCard(page, 'button.pill').filter({ hasText: 'Backups' }).click();
   expect(await inCard(page, 'svg.circle path.backup').count()).toBeGreaterThan(before);
-  expect(await cardText(page)).toContain('may be split into 3 partitions');
+  // 1.4.1: the fixture's three cached partition ids contradict the neighbour links: no split warning.
+  expect(await cardText(page)).not.toContain('may be split');
 });
 
 test('both: dual ring with Zigbee outside and Thread inside, one summary line each', async ({ page }) => {

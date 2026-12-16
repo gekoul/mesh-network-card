@@ -55,13 +55,13 @@ describe('Thread adapter with route tables', () => {
     for (const n of routers) expect(n.thread!.routerId).toBe(n.thread!.rloc16! >> 10);
   });
 
-  it('reports the partitions and which one has the border router', () => {
+  it('finds the border router partition; the other cached ids are stale (1.4.1, see partition.test.ts)', () => {
     const parts = graph.network!.partitions!;
-    expect(parts).toHaveLength(3);
-    expect(parts.filter((p) => p.hasRoot)).toHaveLength(1);
-    expect(parts.find((p) => p.hasRoot)!.leaderRouterId).toBe(2);
+    expect(parts).toHaveLength(1);
+    expect(parts[0].hasRoot).toBe(true);
+    expect(parts[0].leaderRouterId).toBe(2);
     expect(graph.network!.channel).toBe(22);
-    expect(graph.warnings.some((w) => /partition/i.test(w))).toBe(true);
+    expect(graph.warnings.some((w) => /partition/i.test(w))).toBe(false);
   });
 });
 

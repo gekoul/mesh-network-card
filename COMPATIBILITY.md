@@ -16,8 +16,10 @@ Notes:
 
 - Thread devices that do not report their route table fall back to the strongest neighbour link; the card marks those links as
   inferred.
-- The Thread attributes are the Matter Server's cached values, so some can be stale. A partition warning is shown as *possible*,
-  not certain.
+- The Thread attributes are the Matter Server's cached values, so some can be stale. A node whose cached partition id differs
+  from its neighbours' is counted in their partition (Thread only keeps links inside one partition) and shown as an old report
+  in the overview; offline nodes are left out. A partition warning is shown only for online nodes with no link into the border
+  router's partition, and as *possible*, not certain.
 - Z-Wave: a route is what the controller last saw work, not a routing table. Nodes that have not talked since Z-Wave JS started
   have no route yet; the card says how many. Long Range nodes talk to the controller directly and are drawn that way.
 - Zigbee2MQTT: the network map makes the bridge query every router, which takes minutes and loads the mesh. The card never asks

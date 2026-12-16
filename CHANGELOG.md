@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.1 (2026-12-16)
+
+### Fix
+- **No more false Thread split warning.** The partition ids the card reads are the Matter server's cached values, often from a
+  node's last interview. On Aida's Home the card warned of 3 to 5 partitions while the border router (`ot-ctl partitionid`,
+  `leaderdata`) led a single one. Thread nodes only keep neighbour links inside their own partition, so a node linked to the
+  border router or to a node of its partition is now counted in that partition, whatever its cached id says. Offline nodes are
+  left out. The warning remains for online nodes with no link into the border router's partition.
+- The Thread overview counts the corrected nodes as **Old partition reports**.
+- Tests: the fixture (whose cache shows 3 partitions) now gives one; a cut-off island of online nodes still gives the warning.
+
 ## 1.4.0 (2026-12-16)
 
 Z-Wave and Zigbee2MQTT are drawn, Matter devices are named, and two new hints: the last 7 days of each uplink and a Wi-Fi
