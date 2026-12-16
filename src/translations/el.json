@@ -263,5 +263,10 @@
   "ed_min_rssi": "Απόκρυψη συνδέσεων κάτω από (dBm)",
   "ed_wifi_channels": "Κανάλια Wi-Fi σε χρήση (2,4 GHz)",
   "stale_parts": "Παλιές αναφορές partition",
-  "stale_parts_tip": "Κόμβοι με αποθηκευμένο partition id διαφορετικό από των γειτόνων τους. Το Thread κρατά συνδέσεις μόνο μέσα σε ένα partition, οπότε μετρώνται στο partition των γειτόνων τους."
+  "stale_parts_tip": "Κόμβοι με αποθηκευμένο partition id διαφορετικό από των γειτόνων τους. Το Thread κρατά συνδέσεις μόνο μέσα σε ένα partition, οπότε μετρώνται στο partition των γειτόνων τους.",
+  "all": "Όλα",
+  "st_routers": "δρομολογητές",
+  "st_ends": "τελικές",
+  "st_weak": "αδύναμες",
+  "st_offline": "εκτός"
 }

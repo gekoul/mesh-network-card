@@ -15,6 +15,20 @@ export const styles = css`
   .seg button, .pill { font-size: 12px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--divider-color); background: transparent; color: var(--secondary-text-color); display: inline-flex; align-items: center; gap: 5px; }
   .seg button.on, .pill.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
   .pill[disabled] { opacity: 0.6; cursor: default; }
+  /* 1.5: the network switch (filled, with node shapes) and the view switch (outlined, with icons), each labelled */
+  .grp { display: inline-flex; align-items: center; gap: 7px; }
+  .cap { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--secondary-text-color); }
+  .vsep { width: 1px; align-self: stretch; margin: 3px 4px; background: color-mix(in srgb, var(--primary-text-color) 22%, transparent); }
+  .seg.net { flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--primary-text-color) 7%, transparent); }
+  .seg.net button { border: none; border-radius: 9px; padding: 4px 12px; font-size: 13px; color: var(--primary-text-color); }
+  .seg.net button.on { background: var(--card-background-color, #fff); font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+  .nshape { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .8; flex: none; }
+  .seg.vw { flex-wrap: nowrap; gap: 0; border: 1px solid color-mix(in srgb, var(--primary-text-color) 22%, transparent); border-radius: 8px; overflow: hidden; }
+  .seg.vw button { border: none; border-radius: 0; padding: 4px 10px; --mdc-icon-size: 15px; }
+  .seg.vw button + button { border-left: 1px solid color-mix(in srgb, var(--primary-text-color) 22%, transparent); }
+  .seg.vw button.on { background: color-mix(in srgb, var(--primary-color) 18%, transparent); color: var(--primary-text-color); }
+  ha-card.phone .cap, ha-card.phone .vsep { display: none; }
+  ha-card.phone .seg.vw button { padding: 4px 8px; }
   /* 1.2: search, busy routers, load bar, search hits */
   input.search { font: inherit; font-size: 12px; padding: 4px 11px; min-width: 150px; flex: 0 1 220px; border-radius: 999px; border: 1px solid var(--divider-color); background: transparent; color: var(--primary-text-color); outline: none; }
   input.search:focus { border-color: var(--primary-color); }
@@ -123,7 +137,7 @@ export const styles = css`
   .main { flex: 1; min-height: 0; display: flex; }
   .view { flex: 1; min-width: 0; position: relative; overflow: hidden; }
   .view.tree { overflow-y: auto; }
-  .side { width: 316px; flex: none; border-left: 1px solid var(--divider-color); overflow-y: auto; background: var(--card-background-color); }
+  .side { width: 316px; flex: none; overflow-y: auto; padding: 10px 10px 10px 2px; box-sizing: border-box; }
   .overlay { position: absolute; left: 12px; bottom: 12px; width: min(360px, calc(100% - 24px)); max-height: 55%; overflow-y: auto; z-index: 3;
     background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); box-shadow: 0 4px 18px rgba(0,0,0,.18); }
   .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 62%; overflow-y: auto; z-index: 4;
@@ -138,9 +152,23 @@ export const styles = css`
   .info { padding: 12px 14px; position: relative; font-size: 12.5px; line-height: 1.55; color: var(--secondary-text-color); }
   .info h4 { margin: 0 24px 2px 0; font-size: 14px; font-weight: 600; color: var(--primary-text-color); }
   .info .sub { margin-bottom: 2px; }
-  .info .k { margin-top: 10px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); }
-  .info .kv { display: flex; justify-content: space-between; gap: 10px; }
-  .info .kv b { color: var(--primary-text-color); font-weight: 500; text-align: right; }
+  .info .k { margin: 12px 0 3px; font-size: 12px; font-weight: 600; color: var(--primary-text-color); display: flex; align-items: center; gap: 6px; }
+  .info .k::before { content: ''; flex: none; width: 3px; height: 12px; border-radius: 2px; background: var(--primary-color); }
+  .info .kv { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid color-mix(in srgb, var(--divider-color) 70%, transparent); }
+  .info .kv:last-child, .info .kv:has(+ :not(.kv)) { border-bottom: none; }
+  .info .kv b { color: var(--primary-text-color); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  /* 1.5: the side panel as tiles, each network opening with its four counts */
+  .side .info.overview { padding: 0; }
+  .side .info.overview > section, .side .info.node { border: 1px solid var(--divider-color); border-radius: 14px; padding: 10px 12px 8px;
+    background: var(--card-background-color, transparent); }
+  .side .info.overview > section + section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider-color); }
+  .info .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 2px; }
+  .info .stats div { border-radius: 10px; padding: 6px 2px 5px; text-align: center; background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); min-width: 0; }
+  .info .stats b { display: block; font-size: 17px; line-height: 1.2; font-weight: 600; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+  .info .stats span { display: block; font-size: 10.5px; color: var(--primary-text-color); opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Weak and offline are marked by a coloured bar under the tile, so the numbers keep the text colour's contrast. */
+  .info .stats .warnv { box-shadow: inset 0 -3px 0 var(--mesh-fair); }
+  .info .stats .badv { box-shadow: inset 0 -3px 0 var(--mesh-poor); }
   .info .kv.link, .info .list a { cursor: pointer; }
   .info .kv.link:hover span, .info .list a:hover { color: var(--primary-color); }
   .info .list { display: flex; flex-wrap: wrap; gap: 2px 10px; }

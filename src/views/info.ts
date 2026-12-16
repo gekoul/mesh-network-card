@@ -42,8 +42,13 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
   const matrix = Object.entries(v.topo.stats.floorMatrix).sort((a, b) => b[1] - a[1]);
   const net = v.g.network;
   const parts = net?.partitions ?? [];
+  const st = v.topo.stats;
+  const tile = (n: number, key: Key, cls = '') => html`<div class=${n ? cls : ''}><b>${n}</b><span>${c.t(key)}</span></div>`;
   return html`<section>
     ${titled ? html`<h4>${c.t(v.net)}</h4>` : nothing}
+    <div class="stats">
+      ${tile(st.routers, 'st_routers')}${tile(st.ends, 'st_ends')}${tile(st.weakUplinks, 'st_weak', 'warnv')}${tile(st.offline, 'st_offline', 'badv')}
+    </div>
     <div class="k">${c.t('uplinks_by_floor')}</div>
     ${matrix.map(([k, n]) => {
       const [a, b] = k.split('→');
