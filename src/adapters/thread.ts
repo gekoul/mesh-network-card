@@ -313,9 +313,34 @@ export function normaliseThread(raw: ThreadRaw, reg: Registries, cfg: Pick<CardC
     const linked = (p: Partition) => p.nodes.filter((id) => (nbr.get(id) ?? []).some((o) => nodes.get(o)!.role === 'root')).length;
     rootPart = [...parts.values()].sort((a, b) => linked(b) - linked(a))[0];
   }
+  // 1.4.1: the partition ids are the Matter server's cached values, often from the node's last interview. Thread nodes only
+  // keep neighbour links inside their own partition, so a node linked (either way) to the border router or to a node of its
+  // partition is in that partition too, whatever its cached id says. Applied until nothing moves; what is left (online nodes
+  // with no link into the border router's partition) is a possible real split. Checked on Aida's Home, 2026-12-16: the card counted 3–5 partitions, the border router's ot-ctl showed one.
+  let stale = 0;
   if (rootPart) {
     rootPart.hasRoot = true;
     for (const x of brExts) nodes.get(`thread:br:${x}`)!.thread!.partitionId = rootPart.id;
+    const inRoot = new Set<string>([...rootPart.nodes, ...brExts.map((x) => `thread:br:${x}`)]);
+    for (let moved = true; moved; ) {
+      moved = false;
+      for (const p of parts.values()) {
+        if (p === rootPart) continue;
+        for (const id of [...p.nodes]) {
+          if (!(nbr.get(id) ?? []).some((o) => inRoot.has(o))) continue;
+          p.nodes.splice(p.nodes.indexOf(id), 1);
+          rootPart.nodes.push(id);
+          inRoot.add(id);
+          nodes.get(id)!.thread!.stalePartitionId = nodes.get(id)!.thread!.partitionId;
+          nodes.get(id)!.thread!.partitionId = rootPart.id;
+          stale++;
+          moved = true;
+        }
+      }
+    }
+    // An offline node's cached id says nothing about a split now; it is already shown as offline.
+    for (const p of parts.values()) if (p !== rootPart) p.nodes = p.nodes.filter((id) => nodes.get(id)!.available);
+    for (const [k, p] of parts) if (!p.nodes.length) parts.delete(k);
   }
   if (parts.size > 1)
     warnings.push(`Thread network may be split into ${parts.size} partitions (from the Matter server's last reports, which can be stale)`);
@@ -410,6 +435,7 @@ export function normaliseThread(raw: ThreadRaw, reg: Registries, cfg: Pick<CardC
       channel: first ? Number(first['0/53/0']) : undefined,
       name: (first?.['0/53/2'] as string | undefined) ?? undefined,
       partitions: [...parts.values()],
+      stalePartitionReports: stale,
     },
     others: others.sort((x, y) => x.label.localeCompare(y.label)),
     fetchedAt: new Date(),

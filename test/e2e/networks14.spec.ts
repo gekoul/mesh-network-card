@@ -116,3 +116,11 @@ test('link history: a 7-day sparkline under the uplink once there are two days',
   await row(page, 'zwave:2').click();
   expect(await inCard(page, '.info.node .kv.hist').count()).toBe(0);
 });
+
+test('Thread: stale partition reports are counted in the overview, with no split warning (1.4.1)', async ({ page }) => {
+  await load(page, { default_network: 'thread' });
+  await settled(page);
+  expect(await cardText(page)).not.toContain('may be split');
+  await expect(inCard(page, '.info.overview')).toContainText('Old partition reports');
+  await expect(inCard(page, '.info.overview .kv[title]').filter({ hasText: 'Old partition reports' }).locator('b')).toHaveText('8');
+});

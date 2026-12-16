@@ -20,7 +20,7 @@ mesh networks in one place.
   (Z-Wave, per node or for the whole network), and a firmware-update badge.
 - A compact health tile for any dashboard that opens the full card.
 - Weak-link and floor filters, and route tracing: select a node to see its path to the coordinator or border router.
-- A warning when Thread routers report different partitions.
+- A warning when the Thread network may be split: online nodes with no link into the border router's partition.
 - **Both** mode: Zigbee on the outer ring, Thread on the inner, on the same floor sectors. Z-Wave nodes are squares.
 - Follows your theme, light and dark. Phone layout with bottom sheets. Keyboard navigation. English and Greek.
 - Finds your networks by itself from the integrations you have loaded, and says what it needs when it finds none.

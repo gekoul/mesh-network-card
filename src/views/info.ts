@@ -61,6 +61,9 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
           <div class="kv"><span>${c.t('border_routers')}</span><b>${v.g.rootIds.length}</b></div>
           ${parts.length > 1
             ? html`<div class="k">${c.t('partitions')}</div>${parts.map((p) => html`<div class="kv"><span>${p.id}${p.hasRoot ? ` · ${c.t('has_br')}` : ''}</span><b>${c.t('leader_n', { n: p.leaderRouterId ?? '?' })} · ${p.nodes.length}</b></div>`)}`
+            : nothing}
+          ${net?.stalePartitionReports
+            ? html`<div class="kv" title=${c.t('stale_parts_tip')}><span>${c.t('stale_parts')}</span><b>${net.stalePartitionReports}</b></div>`
             : nothing}`
       : nothing}
     ${spofList(v, c)}

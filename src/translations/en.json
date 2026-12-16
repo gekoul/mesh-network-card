@@ -261,5 +261,7 @@
   "ed_good_rssi": "Good from (dBm)",
   "ed_weak_rssi": "Fair from (dBm)",
   "ed_min_rssi": "Hide links below (dBm)",
-  "ed_wifi_channels": "Wi-Fi channels in use (2.4 GHz)"
+  "ed_wifi_channels": "Wi-Fi channels in use (2.4 GHz)",
+  "stale_parts": "Old partition reports",
+  "stale_parts_tip": "Nodes whose cached partition id differs from their neighbours'. Thread keeps links inside one partition, so they are counted in their neighbours' partition."
 }
