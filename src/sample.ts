@@ -30,7 +30,7 @@ export class Pseudonyms {
   }
 }
 
-interface Device { id: string; identifiers?: unknown[]; config_entries?: string[]; area_id?: string | null; manufacturer?: string | null; model?: string | null; sw_version?: string | null }
+export interface Device { id: string; identifiers?: unknown[]; config_entries?: string[]; area_id?: string | null; manufacturer?: string | null; model?: string | null; sw_version?: string | null }
 export interface SampleContext { devices: Device[]; areas: HomeAssistant['areas']; floors: HomeAssistant['floors'] }
 
 /** Placement without names: area and floor pseudonyms, and the floor level (used to order floors). */
@@ -137,7 +137,7 @@ export function anonymiseZ2m(map: unknown, info: unknown, now = Date.now(), ps =
 type Unsub = () => unknown;
 
 /** The first event of a subscription that passes `ok`, then unsubscribes. Rejects after `ms`. */
-function firstEvent<T>(hass: HomeAssistant, msg: Obj, ms: number, ok: (e: T) => boolean = () => true): Promise<T> {
+export function firstEvent<T>(hass: HomeAssistant, msg: Obj, ms: number, ok: (e: T) => boolean = () => true): Promise<T> {
   const conn = hass.connection;
   if (!conn) return Promise.reject(new Error('no websocket connection'));
   return new Promise<T>((resolve, reject) => {
@@ -204,11 +204,11 @@ export async function collectZwave(hass: HomeAssistant, version: string, progres
   return { ...header(hass, 'zwave', version), networks: anonymiseZwave(raws, ctx) };
 }
 
-interface MqttMsg { topic?: string; payload?: string }
-const parse = (s: unknown) => { try { return typeof s === 'string' ? JSON.parse(s) : s; } catch { return null; } };
+export interface MqttMsg { topic?: string; payload?: string }
+export const parse = (s: unknown) => { try { return typeof s === 'string' ? JSON.parse(s) : s; } catch { return null; } };
 
 /** Base topics of the Zigbee2MQTT bridges, from their retained bridge/info message (first level only). */
-async function z2mBases(hass: HomeAssistant, ms: number): Promise<Record<string, unknown>> {
+export async function z2mBases(hass: HomeAssistant, ms: number): Promise<Record<string, unknown>> {
   const found: Record<string, unknown> = {};
   const conn = hass.connection;
   if (!conn) throw new Error('no websocket connection');

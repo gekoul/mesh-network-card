@@ -1,10 +1,10 @@
-// Device actions (1.4): administrators only. Identify and Reconfigure on Zigbee (ZHA), Ping and Re-interview on Matter.
-// Nothing that removes, re-pairs or rebuilds routes. Reconfigure and Re-interview ask for confirmation first.
+// Device actions (1.3): administrators only. Identify and Reconfigure on Zigbee (ZHA), Ping and Re-interview on Matter,
+// Ping and Rebuild routes on Z-Wave (1.4). Nothing that removes or re-pairs. Changes to the device ask for confirmation first.
 import type { MeshNode } from './model';
 import type { HomeAssistant } from './types';
 
-export type ActionKind = 'identify' | 'reconfigure' | 'ping' | 'interview';
-export const NEEDS_CONFIRM: ActionKind[] = ['reconfigure', 'interview'];
+export type ActionKind = 'identify' | 'reconfigure' | 'ping' | 'interview' | 'zwping' | 'rebuild';
+export const NEEDS_CONFIRM: ActionKind[] = ['reconfigure', 'interview', 'rebuild'];
 
 /** ZHA's identify button for a device: button.<name>_identify. */
 export const identifyEntity = (ents: string[]) => ents.find((e) => e.startsWith('button.') && e.endsWith('_identify'));
@@ -16,14 +16,19 @@ export const updateEntity = (ents: string[], states: HomeAssistant['states']) =>
 /** The actions offered for a node. Roots get none: the coordinator and border router are managed elsewhere. */
 export function actionsFor(n: MeshNode, ents: string[]): ActionKind[] {
   if (n.role === 'root' || !n.deviceId) return [];
-  if (n.protocol === 'zigbee') return [...(identifyEntity(ents) ? (['identify'] as ActionKind[]) : []), 'reconfigure'];
+  if (n.protocol === 'zigbee') {
+    const id: ActionKind[] = identifyEntity(ents) ? ['identify'] : [];
+    // Reconfigure is ZHA's command; Zigbee2MQTT devices are not offered it.
+    return n.source === 'zigbee2mqtt' ? id : [...id, 'reconfigure'];
+  }
+  if (n.protocol === 'zwave') return ['zwping', 'rebuild'];
   return ['ping', 'interview'];
 }
 
 /** The action under way in the info panel. */
 export interface ActState { id: string; kind: ActionKind; phase: 'confirm' | 'busy' | 'done' | 'error'; result?: ActionResult; text?: string }
 
-export interface ActionResult { key: 'act_ok_identify' | 'act_ok_reconfigure' | 'act_ok_ping' | 'act_no_reply' | 'act_ok_interview'; params?: Record<string, number> }
+export interface ActionResult { key: 'act_ok_identify' | 'act_ok_reconfigure' | 'act_ok_ping' | 'act_no_reply' | 'act_ok_interview' | 'act_ok_zwping' | 'act_ok_rebuild' | 'act_rebuild_failed'; params?: Record<string, number> }
 
 /** Runs one action. Throws with Home Assistant's message on failure. */
 export async function runAction(hass: HomeAssistant, kind: ActionKind, n: MeshNode, ents: string[]): Promise<ActionResult> {
@@ -51,5 +56,16 @@ export async function runAction(hass: HomeAssistant, kind: ActionKind, n: MeshNo
     case 'interview':
       await hass.callWS({ type: 'matter/interview_node', device_id: n.deviceId });
       return { key: 'act_ok_interview' };
+    case 'zwping': {
+      // Z-Wave JS's ping button entity when there is one, otherwise the node's own ping command.
+      const btn = ents.find((e) => e.startsWith('button.') && e.endsWith('_ping'));
+      if (btn) await hass.callWS({ type: 'call_service', domain: 'button', service: 'press', target: { entity_id: btn } });
+      else await hass.callWS({ type: 'call_service', domain: 'zwave_js', service: 'ping', target: { device_id: n.deviceId } });
+      return { key: 'act_ok_zwping' };
+    }
+    case 'rebuild': {
+      const ok = await hass.callWS<boolean>({ type: 'zwave_js/rebuild_node_routes', device_id: n.deviceId });
+      return { key: ok === false ? 'act_rebuild_failed' : 'act_ok_rebuild' };
+    }
   }
 }

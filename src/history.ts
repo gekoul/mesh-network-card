@@ -1,0 +1,73 @@
+// Link-quality history (1.4): a daily average per link, kept in the browser for the last 7 days, for the sparkline in the
+// info panel. No recorder and nothing sent anywhere. Store: { [protocol]: { [linkKey]: [day, average, samples][] } },
+// day = whole days since 1970-01-01 (UTC).
+import type { MeshGraph, Protocol } from './model';
+import { linkKey } from './model';
+
+export const HISTORY_KEY = 'mesh-network-card:history:v1';
+export const DAYS = 7;
+const MAX_BYTES = 1_500_000;
+
+type Point = [number, number, number];
+type Store = Partial<Record<Protocol, Record<string, Point[]>>>;
+type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
+
+export const dayOf = (ms: number) => Math.floor(ms / 86_400_000);
+
+function read(storage?: Storage): Store {
+  try {
+    const s = JSON.parse(storage?.getItem(HISTORY_KEY) ?? '{}');
+    return s && typeof s === 'object' && !Array.isArray(s) ? s : {};
+  } catch {
+    return {};
+  }
+}
+
+let cache: { storage?: Storage; store: Store } | null = null;
+function load(storage?: Storage): Store {
+  if (cache && cache.storage === storage) return cache.store;
+  cache = { storage, store: read(storage) };
+  return cache.store;
+}
+
+/** Adds this load's link values to today's averages and drops days older than DAYS. */
+export function recordHistory(g: MeshGraph, now = Date.now(), storage: Storage | undefined = globalThis.localStorage): void {
+  if (!storage) return;
+  const store = load(storage);
+  const today = dayOf(now);
+  const old = today - DAYS + 1;
+  const m = (store[g.protocol] ??= {});
+  for (const l of g.links) {
+    if (l.raw < 0) continue;
+    const k = linkKey(l.a, l.b);
+    const pts = (m[k] ?? []).filter((p) => p[0] >= old);
+    const last = pts[pts.length - 1];
+    if (last && last[0] === today) { last[1] = Math.round(((last[1] * last[2] + l.raw) / (last[2] + 1)) * 10) / 10; last[2]++; }
+    else pts.push([today, l.raw, 1]);
+    m[k] = pts;
+  }
+  for (const [k, pts] of Object.entries(m)) {
+    const kept = pts.filter((p) => p[0] >= old);
+    if (kept.length) m[k] = kept; else delete m[k];
+  }
+  try {
+    let json = JSON.stringify(store);
+    // Too big (a very large mesh): keep the newest half of every link until it fits.
+    while (json.length > MAX_BYTES) {
+      for (const p of Object.values(store)) for (const [k, pts] of Object.entries(p ?? {})) p![k] = pts.slice(Math.ceil(pts.length / 2));
+      json = JSON.stringify(store);
+      if (Object.values(store).every((p) => Object.values(p ?? {}).every((x) => x.length <= 1))) break;
+    }
+    storage.setItem(HISTORY_KEY, json);
+  } catch { /* storage full or unavailable */ }
+}
+
+/** The link's daily averages for the last DAYS days, oldest first; null for a day with no reading. */
+export function linkHistory(protocol: Protocol, a: string, b: string, now = Date.now(), storage: Storage | undefined = globalThis.localStorage): (number | null)[] {
+  const pts = load(storage)[protocol]?.[linkKey(a, b)] ?? [];
+  const today = dayOf(now);
+  return Array.from({ length: DAYS }, (_, i) => pts.find((p) => p[0] === today - DAYS + 1 + i)?.[1] ?? null);
+}
+
+/** For tests: forget the in-memory copy. */
+export const resetHistoryCache = () => { cache = null; };

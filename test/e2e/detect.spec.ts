@@ -16,10 +16,11 @@ test('no supported integration: an explanation, not an error', async ({ page }) 
   expect(await calls(page)).not.toContain('zha/devices');
 });
 
-test('Z-Wave only: the empty state says support is planned', async ({ page }) => {
+test('Z-Wave only: the card draws it (1.4)', async ({ page }) => {
   await load(page, {}, '&components=zwave_js');
   await settled(page);
-  await expect(inCard(page, '.emptystate li')).toHaveText(['Z-Wave found: support is planned for a later version.']);
+  expect(await inCard(page, '.emptystate').count()).toBe(0);
+  await expect(inCard(page, '.row').first()).toBeVisible();
 });
 
 test('non-admin with nothing to draw sees the empty state, not an admin error', async ({ page }) => {
@@ -29,18 +30,17 @@ test('non-admin with nothing to draw sees the empty state, not an admin error', 
   expect(await cardText(page)).not.toContain('administrator');
 });
 
-test('planned networks and Thread without Matter are noted under the summary', async ({ page }) => {
+test('Thread without Matter is noted under the summary; Z-Wave gets a tab (1.4)', async ({ page }) => {
   await load(page, {}, '&components=zha,zwave_js,mqtt,otbr&states=binary_sensor.zigbee2mqtt_bridge_connection_state');
   await settled(page);
   const notes = inCard(page, '.notes');
-  await expect(notes).toContainText('Z-Wave found');
-  await expect(notes).toContainText('Zigbee2MQTT found');
   await expect(notes).toContainText('Matter integration is not');
-  expect(await netSwitch(page).count()).toBe(0);
+  await expect(notes).not.toContainText('planned');
+  await expect(netSwitch(page)).toHaveText(['Zigbee', 'Z-Wave', 'Both']);
 });
 
 test('hide: notes removes the notes line', async ({ page }) => {
-  await load(page, { hide: ['notes'] }, '&components=zha,zwave_js');
+  await load(page, { hide: ['notes'] }, '&components=zha,otbr');
   await settled(page);
   expect(await inCard(page, '.notes').count()).toBe(0);
 });
@@ -91,5 +91,5 @@ test('the editor says what it found', async ({ page }) => {
     await ed.updateComplete;
     return ed.shadowRoot.querySelector('p.found')?.textContent;
   });
-  expect(text).toBe('Found: Zigbee, Thread, Z-Wave (planned)');
+  expect(text).toBe('Found: Zigbee, Thread, Z-Wave');
 });

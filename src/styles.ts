@@ -22,6 +22,11 @@ export const styles = css`
   .busy { margin-left: 6px; font-size: 10.5px; padding: 0 6px; border-radius: 999px; color: var(--primary-text-color); background: color-mix(in srgb, var(--mesh-fair) 22%, transparent); border: 1px solid color-mix(in srgb, var(--mesh-fair) 55%, transparent); white-space: nowrap; }
   .loadbar { height: 5px; margin: 3px 0 4px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
   .loadbar i { display: block; height: 100%; border-radius: 3px; }
+  .kv.hist { align-items: center; }
+  .kv.hist .spark { flex: none; margin-left: auto; margin-right: 8px; overflow: visible; }
+  .kv.hist .spark path { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .info a.kv.other { color: inherit; text-decoration: none; }
+  .sub.mtype { font-style: italic; }
   .row.hit .lbl, .chip.hit { font-weight: 600; color: var(--primary-text-color); }
   .row.hit { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--primary-color) 60%, transparent); }
   .row.hit.sel { box-shadow: inset 3px 0 0 var(--primary-color); }
@@ -92,6 +97,9 @@ export const styles = css`
   .sample { font-size: 12px; color: var(--secondary-text-color); line-height: 1.5; display: grid; gap: 6px; }
   .emptystate .sample { margin: 0 0 12px; font-size: 13px; }
   .smp-state a { color: var(--primary-color); }
+  details.sample-wrap { font-size: 12px; color: var(--secondary-text-color); }
+  details.sample-wrap > summary { cursor: pointer; width: fit-content; }
+  details.sample-wrap > .sample { margin-top: 6px; }
   a.pill { text-decoration: none; }
   .emptystate { padding: 20px 22px; color: var(--primary-text-color); }
   .emptystate h3 { margin: 0 0 6px; font-size: 16px; font-weight: 500; }
@@ -110,6 +118,7 @@ export const styles = css`
   .d.off { border: 1.5px dashed var(--mesh-poor); width: 7px; height: 7px; }
   .d.shape-z { border: 1.5px solid var(--secondary-text-color); width: 7px; height: 7px; }
   .d.shape-t { border: 1.5px solid var(--secondary-text-color); border-radius: 2px; transform: rotate(45deg); width: 6px; height: 6px; }
+  .d.shape-w { border: 1.5px solid var(--secondary-text-color); border-radius: 2px; width: 7px; height: 7px; }
 
   .main { flex: 1; min-height: 0; display: flex; }
   .view { flex: 1; min-width: 0; position: relative; overflow: hidden; }

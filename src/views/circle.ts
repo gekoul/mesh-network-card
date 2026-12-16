@@ -104,7 +104,9 @@ export function renderCircle(views: NetView[], c: ViewCtx, W: number, H: number)
       const qq = root ? 'good' : qOf(v, v.topo.plqi.get(id), c.cfg);
       const r = root ? 11 : c.phone ? 6 : 7;
       const stroke = n.available ? QCOL[qq] : QCOL.poor;
-      const shape = v.net === 'thread' ? svg`<path class="shape" d=${hexPath(P.x, P.y, r + 1)}></path>` : svg`<circle class="shape" cx=${P.x} cy=${P.y} r=${r}></circle>`;
+      const shape = v.net === 'thread' ? svg`<path class="shape" d=${hexPath(P.x, P.y, r + 1)}></path>`
+        : v.net === 'zwave' ? svg`<rect class="shape" x=${P.x - r + 1} y=${P.y - r + 1} width=${2 * r - 2} height=${2 * r - 2} rx="2"></rect>`
+        : svg`<circle class="shape" cx=${P.x} cy=${P.y} r=${r}></circle>`;
       R.nodes.push([id, svg`<g class="node ${root ? 'root' : ''} ${wiClass(c, id)} ${n.available ? '' : 'off'} ${dim(v, id) ? 'dim' : ''} ${c.pin === id ? 'sel' : ''} ${focus === id ? 'focus' : ''}"
         style="--stroke:${stroke}" tabindex="0" role="button" data-id=${id} aria-label=${ariaLabel(v, n, c.t, c.cfg)}
         @mouseenter=${() => c.onHover(id)} @mouseleave=${() => c.onHover(null)}

@@ -2,7 +2,7 @@
 import type { ActionKind, ActState } from '../actions';
 import type { Impact } from '../analysis';
 import type { Kind, MeshGraph, MeshNode, Quality } from '../model';
-import { quality } from '../quality';
+import { quality, scaleOf } from '../quality';
 import type { Topology } from '../topology';
 import type { CardConfig, HomeAssistant, Network } from '../types';
 import type { Key, Localize } from '../localize';
@@ -83,7 +83,7 @@ export function wiClass(s: ViewState, id: string): string {
 }
 
 export const qOf = (v: NetView, raw: number | undefined, cfg: CardConfig): Quality => quality(v.net, raw, cfg);
-export const minLqi = (v: NetView, cfg: CardConfig) => (v.net === 'zigbee' ? cfg.zigbee.min_lqi : cfg.thread.min_lqi);
+export const minLqi = (v: NetView, cfg: CardConfig) => scaleOf(v.net, cfg).min;
 
 /** Weak: a poor uplink, offline, or an end device behind it that is poor or offline (as the legacy cards). */
 export function isWeak(v: NetView, id: string, cfg: CardConfig): boolean {
@@ -118,7 +118,7 @@ export function found(n: MeshNode, q: string): boolean {
 }
 
 /** Router load (1.2): end devices under a router, and its limit. Roots have no limit here. */
-export const childLimit = (v: NetView, cfg: CardConfig) => (v.net === 'zigbee' ? cfg.zigbee.max_children : cfg.thread.max_children);
+export const childLimit = (v: NetView, cfg: CardConfig) => cfg[v.net].max_children;
 export const childCount = (v: NetView, id: string) => (v.topo.ends.get(id) ?? []).length;
 export function isBusy(v: NetView, id: string, cfg: CardConfig): boolean {
   const n = v.g.nodes.get(id);
@@ -145,7 +145,9 @@ export function truncateMid(s: string, n: number): string {
   const head = Math.max(1, Math.ceil((n - 1) * 0.35));
   return s.slice(0, head) + '…' + s.slice(s.length - (n - 1 - head));
 }
-export const rawText = (raw: number | undefined) => (raw == null || raw < 0 ? '–' : String(raw));
+/** A raw link value as written for its network: LQI for Zigbee and Thread, dBm for Z-Wave. */
+export const rawText = (raw: number | undefined, v?: Pick<NetView, 'net'>, cfg?: CardConfig, unit = true) =>
+  raw == null || raw < 0 ? '–' : v?.net === 'zwave' ? `${scaleOf('zwave', cfg ?? ({} as CardConfig)).text(raw)}${unit ? ' dBm' : ''}` : String(raw);
 
 /** Role, uplink, hops and state, without the name: spoken after the visible name of a tree row. */
 export function ariaDesc(v: NetView, n: MeshNode, t: Localize, cfg: CardConfig): string {
@@ -156,7 +158,7 @@ export function ariaLabel(v: NetView, n: MeshNode, t: Localize, cfg: CardConfig)
   const raw = v.topo.plqi.get(n.id);
   const hops = v.topo.hops.get(n.id);
   const parts = [n.label, t(`role_${n.role}` as Key)];
-  if (raw != null && raw >= 0) parts.push(`${t('uplink')} ${raw} ${t(`q_${qOf(v, raw, cfg)}` as Key)}`);
+  if (raw != null && raw >= 0) parts.push(`${t('uplink')} ${rawText(raw, v, cfg)} ${t(`q_${qOf(v, raw, cfg)}` as Key)}`);
   if (hops != null) parts.push(t('hops_n', { n: hops }));
   if (!n.available) parts.push(t('offline'));
   return parts.join(', ');

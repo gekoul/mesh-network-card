@@ -39,6 +39,15 @@ jobs:
         run: git diff --exit-code -- dist/
       - if: steps.v.outputs.skip == 'false'
         run: npx playwright install --with-deps chromium && npm run test:e2e
+      # The release notes are the version's section of CHANGELOG.md ("## 1.4.0 (date)" up to the next "## ").
+      # A version without a section fails here rather than publishing a release with empty notes.
+      - name: Release notes from CHANGELOG.md
+        if: steps.v.outputs.skip == 'false'
+        run: |
+          v="${{ steps.v.outputs.tag }}"; v="${v#v}"
+          awk -v v="$v" 'index($0, "## " v " ") == 1 || $0 == "## " v {f=1; next} /^## /{if (f) exit} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then echo "::error::CHANGELOG.md has no section for $v"; exit 1; fi
+          cat "$RUNNER_TEMP/notes.md"
       - uses: softprops/action-gh-release@v3
         if: steps.v.outputs.skip == 'false'
         with:
@@ -46,5 +55,5 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: ${{ steps.v.outputs.tag }}
           files: dist/mesh-network-card.js
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/notes.md
           prerelease: ${{ contains(steps.v.outputs.tag, '-') || startsWith(steps.v.outputs.tag, 'v0.') }}

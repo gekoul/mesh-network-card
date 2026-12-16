@@ -1,4 +1,4 @@
-export type AdapterErrorCode = 'not_loaded' | 'admin_required' | 'otbr_missing' | 'timeout' | 'failed';
+export type AdapterErrorCode = 'not_loaded' | 'admin_required' | 'otbr_missing' | 'timeout' | 'failed' | 'needs_scan';
 
 /** A typed adapter failure, so the card can show a specific message per network. */
 export class AdapterError extends Error {
