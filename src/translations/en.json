@@ -263,5 +263,10 @@
   "ed_min_rssi": "Hide links below (dBm)",
   "ed_wifi_channels": "Wi-Fi channels in use (2.4 GHz)",
   "stale_parts": "Old partition reports",
-  "stale_parts_tip": "Nodes whose cached partition id differs from their neighbours'. Thread keeps links inside one partition, so they are counted in their neighbours' partition."
+  "stale_parts_tip": "Nodes whose cached partition id differs from their neighbours'. Thread keeps links inside one partition, so they are counted in their neighbours' partition.",
+  "all": "All",
+  "st_routers": "routers",
+  "st_ends": "end devices",
+  "st_weak": "weak",
+  "st_offline": "offline"
 }

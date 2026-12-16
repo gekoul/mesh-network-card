@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0 (2026-12-16)
+
+### Clearer top bar and side panel
+- **Network and view are told apart.** The network switch is a filled block labelled **Network**, each network marked with its
+  node shape (circle Zigbee, hexagon Thread, square Z-Wave); the view switch is an outlined bar labelled **View**, with icons for
+  Tree, Circle and Areas. A divider sits between them. On phones the labels and divider are left out.
+- With three networks, **Both** is called **All**.
+- **Side panel as tiles:** each network opens with four counts (routers, end devices, weak, offline; weak and offline marked with
+  an amber or red bar). Section headings are in text colour with an accent mark, rows are separated by hairlines, numbers line up.
+  The device panel uses the same tile.
+- Checked in Home Assistant's light and dark themes and in Frosted Glass and Frosted Glass Light; axe finds no contrast issues.
+
 ## 1.4.1 (2026-12-16)
 
 ### Fix

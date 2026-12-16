@@ -1,0 +1,37 @@
+import { expect, test } from '@playwright/test';
+import { inCard, load, settled } from './helpers';
+
+// 1.5: the network switch and the view switch are labelled groups that look different; the overview opens with counts.
+
+test('network and view switches are separate, labelled groups', async ({ page }) => {
+  await load(page, {}, '&components=zha,matter,zwave_js');
+  await settled(page);
+  await expect(inCard(page, '.grp .cap')).toHaveText(['Network', 'View']);
+  await expect(inCard(page, '.seg.net button')).toHaveText(['Zigbee', 'Thread', 'Z-Wave', 'All']);
+  await expect(inCard(page, '.seg.vw button')).toHaveText(['Tree', 'Circle', 'Areas']);
+  expect(await inCard(page, '.seg.net button svg.nshape').count()).toBe(4);
+  expect(await inCard(page, '.vsep').count()).toBe(1);
+  const style = (sel: string) => inCard(page, sel).evaluate((e) => getComputedStyle(e).borderRadius);
+  expect(await style('.seg.net')).not.toBe(await style('.seg.vw'));
+});
+
+test('two networks keep "Both"; hidden switches drop their label and the divider', async ({ page }) => {
+  await load(page, {}, '&components=zha,matter');
+  await settled(page);
+  await expect(inCard(page, '.seg.net button').last()).toHaveText('Both');
+  await load(page, { hide: ['view_switch'] }, '&components=zha,matter');
+  await settled(page);
+  await expect(inCard(page, '.grp .cap')).toHaveText(['Network']);
+  expect(await inCard(page, '.vsep').count()).toBe(0);
+});
+
+test('the overview opens each network with routers, end devices, weak and offline', async ({ page }) => {
+  await load(page, {}, '&components=zha,matter,zwave_js');
+  await settled(page);
+  const z = inCard(page, '.side .info.overview > section').nth(2);
+  await expect(z.locator('h4')).toHaveText('Z-Wave');
+  await expect(z.locator('.stats b')).toHaveText(['4', '4', '3', '1']);
+  await expect(z.locator('.stats span')).toHaveText(['routers', 'end devices', 'weak', 'offline']);
+  await expect(z.locator('.stats .warnv')).toHaveCount(1);
+  await expect(z.locator('.stats .badv')).toHaveCount(1);
+});

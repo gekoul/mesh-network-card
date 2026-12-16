@@ -1,4 +1,4 @@
-import { LitElement, html, nothing, type PropertyValues } from 'lit';
+import { LitElement, html, nothing, svg, type PropertyValues } from 'lit';
 import { normaliseConfig } from './config';
 import { EDITOR_TAG } from './editor';
 import { candidates, componentsKey, detect, type Detection } from './detect';
@@ -24,6 +24,16 @@ import { renderTree, treeRows } from './views/tree';
 
 declare const __VERSION__: string;
 export const VERSION = typeof __VERSION__ !== 'undefined' ? __VERSION__ : '0.0.0';
+
+/** Network switch marks, the node shapes of the circle view (1.5). */
+const shape = (body: ReturnType<typeof svg>) => html`<svg class="nshape" viewBox="0 0 12 12" aria-hidden="true">${body}</svg>`;
+const NET_ICON: Record<string, ReturnType<typeof html>> = {
+  zigbee: shape(svg`<circle cx="6" cy="6" r="4.3"/>`),
+  thread: shape(svg`<path d="M6 1.4 10 3.7v4.6L6 10.6 2 8.3V3.7z"/>`),
+  zwave: shape(svg`<rect x="2" y="2" width="8" height="8" rx="1"/>`),
+  both: shape(svg`<circle cx="6" cy="6" r="4.3"/><circle cx="6" cy="6" r="1.6"/>`),
+};
+const VIEW_ICON: Record<string, string> = { tree: 'mdi:file-tree-outline', circle: 'mdi:chart-donut', map: 'mdi:view-grid-outline' };
 export const TAG = 'mesh-network-card';
 
 type Mode = Network | 'both';
@@ -684,17 +694,21 @@ export class MeshNetworkCard extends LitElement {
     const zig = this._shown.includes('zigbee') && this.hass?.user?.is_admin !== false;
     const mm = Math.floor(this._rescanLeft / 60), ss = String(this._rescanLeft % 60).padStart(2, '0');
     const modes: Mode[] = [...nets, 'both'];
+    // 1.5: the network choice and the view choice look different and are labelled, so they are not read as one row of options.
+    const netSw = nets.length > 1 && !this._hidden('network_switch');
+    const viewSw = !this._hidden('view_switch');
     return html`<div class="tb">
-      ${nets.length > 1 && !this._hidden('network_switch')
-        ? html`<div class="seg" role="group" aria-label=${t('network')}>
+      ${netSw
+        ? html`<div class="grp"><span class="cap" aria-hidden="true">${t('network')}</span><div class="seg net" role="group" aria-label=${t('network')}>
             ${modes.map((n) => html`<button class=${this._mode === n ? 'on' : ''} aria-pressed=${this._mode === n}
-              @click=${() => { this._set({ mode: n }); this._pin = this._hover = null; }}>${t(n)}</button>`)}</div>`
+              @click=${() => { this._set({ mode: n }); this._pin = this._hover = null; }}>${NET_ICON[n]}${n === 'both' && nets.length > 2 ? t('all') : t(n)}</button>`)}</div></div>`
         : nothing}
-      ${this._hidden('view_switch')
-        ? nothing
-        : html`<div class="seg" role="group" aria-label=${t('view')}>
+      ${netSw && viewSw ? html`<span class="vsep" aria-hidden="true"></span>` : nothing}
+      ${viewSw
+        ? html`<div class="grp"><span class="cap" aria-hidden="true">${t('view')}</span><div class="seg vw" role="group" aria-label=${t('view')}>
             ${(['tree', 'circle', 'map'] as ViewMode[]).map((v) => html`<button class=${this._view === v ? 'on' : ''} aria-pressed=${this._view === v}
-              @click=${() => this._set({ view: v })}>${t(v)}</button>`)}</div>`}
+              @click=${() => this._set({ view: v })}><ha-icon .icon=${VIEW_ICON[v]}></ha-icon>${t(v)}</button>`)}</div></div>`
+        : nothing}
       <span class="sp"></span>
       ${last ? html`<span class="upd ${stale ? 'stale' : ''}">${t('updated', { time: this._timeFmt().format(last) })}</span>` : nothing}
       <button class="icon" title=${t('refresh')} aria-label=${t('refresh')} @click=${() => this._load()}>⟳</button>
