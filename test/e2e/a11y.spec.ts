@@ -12,6 +12,9 @@ const cases: [string, Record<string, unknown>, string][] = [
   ['both areas, tinted light', { default_network: 'both', default_view: 'map' }, '&theme=tint'],
   ['zigbee areas, dark', { default_network: 'zigbee', default_view: 'map' }, '&theme=dark'],
   ['compact, light', { layout: 'compact' }, '&theme=light'],
+  ['zwave tree, tinted light', {}, '&components=zwave_js&theme=tint'],
+  ['zwave circle, dark', { default_view: 'circle' }, '&components=zwave_js&theme=dark'],
+  ['zigbee, Wi-Fi overlap note, light', {}, '&components=zha&wifi=3&theme=light'],
 ];
 
 for (const [name, cfg, extra] of cases)

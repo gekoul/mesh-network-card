@@ -1,6 +1,6 @@
 import type { CardConfig, HideKey, Network, ViewMode } from './types';
 
-export const NETWORKS: Network[] = ['zigbee', 'thread'];
+export const NETWORKS: Network[] = ['zigbee', 'thread', 'zwave'];
 export const VIEWS: ViewMode[] = ['tree', 'circle', 'map'];
 export const HIDE_KEYS: HideKey[] = [
   'network_switch', 'view_switch', 'floor_filter', 'weak_filter', 'backups', 'collapse', 'rescan', 'legend', 'summary', 'info', 'notes', 'search',
@@ -21,8 +21,10 @@ export const DEFAULTS: Omit<CardConfig, 'type'> = {
   hide: [],
   layout: 'full',
   tap_path: null,
-  zigbee: { good_lqi: 150, weak_lqi: 80, min_lqi: 40, rescan_delay: 120, indent: 36, max_children: 16 },
+  wifi_channels: [],
+  zigbee: { good_lqi: 150, weak_lqi: 80, min_lqi: 40, rescan_delay: 120, indent: 36, max_children: 16, source: 'auto', z2m_topic: null },
   thread: { min_lqi: 1, border_router_name: 'Border router', border_router_area: null, border_router_extaddr: null, concurrency: 6, max_children: 10 },
+  zwave: { good_rssi: -75, weak_rssi: -88, min_rssi: -95, max_children: 16, concurrency: 4 },
 };
 
 const TOP_KEYS = new Set(['type', 'language', ...Object.keys(DEFAULTS)]);
@@ -52,7 +54,7 @@ export function normaliseConfig(raw: unknown): Normalised {
   const c = raw as Record<string, any>;
   const warnings: string[] = [];
   for (const k of Object.keys(c)) if (!TOP_KEYS.has(k)) warnings.push(`unknown option "${k}"`);
-  for (const sub of ['zigbee', 'thread'] as const) {
+  for (const sub of ['zigbee', 'thread', 'zwave'] as const) {
     if (c[sub] !== undefined && (typeof c[sub] !== 'object' || Array.isArray(c[sub]) || c[sub] === null)) throw new Error(`"${sub}" must be a mapping`);
     for (const k of Object.keys(c[sub] ?? {})) if (!(k in DEFAULTS[sub])) warnings.push(`unknown option "${sub}.${k}"`);
   }
@@ -61,7 +63,7 @@ export function normaliseConfig(raw: unknown): Normalised {
   if (c.networks !== undefined) {
     const list = Array.isArray(c.networks) ? c.networks : [c.networks];
     const bad = list.filter((n: unknown) => !NETWORKS.includes(n as Network));
-    if (bad.length) throw new Error(`Unknown network ${bad.map((b: unknown) => `"${b}"`).join(', ')}; use ${NETWORKS.join(' or ')}`);
+    if (bad.length) throw new Error(`Unknown network ${bad.map((b: unknown) => `"${b}"`).join(', ')}; use ${NETWORKS.join(', ')}`);
     if (!list.length) throw new Error('"networks" is empty');
     networks = [...new Set(list as Network[])];
   }
@@ -85,6 +87,11 @@ export function normaliseConfig(raw: unknown): Normalised {
   const tap = c.tap_path == null || c.tap_path === '' ? null : String(c.tap_path);
   if (tap !== null && !tap.startsWith('/')) throw new Error('tap_path must start with /');
 
+  const src = c.zigbee?.source ?? 'auto';
+  if (!['auto', 'zha', 'zigbee2mqtt'].includes(src)) throw new Error('zigbee.source must be auto, zha or zigbee2mqtt');
+  const wifi = (Array.isArray(c.wifi_channels) ? c.wifi_channels : c.wifi_channels != null ? [c.wifi_channels] : []).map(Number);
+  for (const w of wifi) if (!Number.isInteger(w) || w < 1 || w > 14) warnings.push(`wifi_channels: ${w} is not a 2.4 GHz channel; ignored`);
+
   const config: CardConfig = {
     ...DEFAULTS,
     ...c,
@@ -101,6 +108,8 @@ export function normaliseConfig(raw: unknown): Normalised {
     tap_path: tap,
     zigbee: { ...DEFAULTS.zigbee, ...(c.zigbee ?? {}) },
     thread: { ...DEFAULTS.thread, ...(c.thread ?? {}) },
+    zwave: { ...DEFAULTS.zwave, ...(c.zwave ?? {}) },
+    wifi_channels: [...new Set(wifi.filter((w) => Number.isInteger(w) && w >= 1 && w <= 14))],
   };
   return { config, warnings };
 }

@@ -1,4 +1,4 @@
-export type Network = 'zigbee' | 'thread';
+export type Network = 'zigbee' | 'thread' | 'zwave';
 export type ViewMode = 'tree' | 'circle' | 'map';
 export type HideKey =
   | 'network_switch' | 'view_switch' | 'floor_filter' | 'weak_filter' | 'backups'
@@ -12,6 +12,19 @@ export interface ZigbeeOptions {
   indent: number;
   /** End devices a router can take before it counts as busy (1.2). */
   max_children: number;
+  /** Where the Zigbee network comes from (1.4): ZHA, Zigbee2MQTT, or auto (ZHA when loaded, else Zigbee2MQTT). */
+  source: 'auto' | 'zha' | 'zigbee2mqtt';
+  /** Zigbee2MQTT base topic; null = the first bridge found. */
+  z2m_topic: string | null;
+}
+
+/** Z-Wave (1.4): signal thresholds in dBm, as Z-Wave JS reports RSSI. */
+export interface ZwaveOptions {
+  good_rssi: number;
+  weak_rssi: number;
+  min_rssi: number;
+  max_children: number;
+  concurrency: number;
 }
 
 export interface ThreadOptions {
@@ -43,8 +56,11 @@ export interface CardConfig {
   /** Compact: open this dashboard path instead of the popup. */
   tap_path: string | null;
   language?: string;
+  /** 2.4 GHz Wi-Fi channels in use, for the overlap hint (1.4); sensors named *wifi_channel are added. */
+  wifi_channels: number[];
   zigbee: ZigbeeOptions;
   thread: ThreadOptions;
+  zwave: ZwaveOptions;
 }
 
 /** The parts of Home Assistant's `hass` object the card reads. */

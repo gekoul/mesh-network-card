@@ -15,20 +15,26 @@ describe('detect', () => {
 
   it('finds nothing to draw when no supported integration is loaded', () => {
     const d = detect(hass(['light', 'sun']));
-    expect(d).toEqual({ ready: [], later: [], threadWithoutMatter: false, known: true });
+    expect(d).toEqual({ ready: [], later: [], z2m: false, threadWithoutMatter: false, known: true });
   });
 
-  it('notes Z-Wave JS as planned, not as a network to draw', () => {
+  it('draws Z-Wave from Z-Wave JS (1.4)', () => {
     const d = detect(hass(['zwave_js']));
-    expect(d.ready).toEqual([]);
-    expect(d.later).toEqual(['zwave']);
+    expect(d.ready).toEqual(['zwave']);
+    expect(d.later).toEqual([]);
+    expect(detect(hass(['zha', 'matter', 'zwave_js'])).ready).toEqual(['zigbee', 'thread', 'zwave']);
   });
 
-  it('notes Zigbee2MQTT only when MQTT is loaded and a bridge entity exists', () => {
-    expect(detect(hass(['mqtt'], ['binary_sensor.zigbee2mqtt_bridge_connection_state'])).later).toEqual(['zigbee2mqtt']);
-    expect(detect(hass(['mqtt'], ['binary_sensor.z2m_home_bridge_connection_state'])).later).toEqual(['zigbee2mqtt']);
-    expect(detect(hass(['mqtt'], ['sensor.mqtt_temperature'])).later).toEqual([]);
-    expect(detect(hass([], ['binary_sensor.zigbee2mqtt_bridge_connection_state'])).later).toEqual([]);
+  it('draws Zigbee from Zigbee2MQTT when MQTT is loaded, a bridge entity exists and ZHA is not (1.4)', () => {
+    const z = detect(hass(['mqtt'], ['binary_sensor.zigbee2mqtt_bridge_connection_state']));
+    expect(z.ready).toEqual(['zigbee']);
+    expect(z.z2m).toBe(true);
+    expect(detect(hass(['mqtt'], ['binary_sensor.z2m_home_bridge_connection_state'])).z2m).toBe(true);
+    expect(detect(hass(['mqtt'], ['sensor.mqtt_temperature'])).ready).toEqual([]);
+    expect(detect(hass([], ['binary_sensor.zigbee2mqtt_bridge_connection_state'])).ready).toEqual([]);
+    const both = detect(hass(['zha', 'mqtt'], ['binary_sensor.zigbee2mqtt_bridge_connection_state']));
+    expect(both.ready).toEqual(['zigbee']);
+    expect(both.z2m).toBe(false);
   });
 
   it('flags a Thread border router without the Matter integration', () => {
@@ -38,7 +44,7 @@ describe('detect', () => {
   });
 
   it('tries every network when Home Assistant does not list its integrations', () => {
-    expect(detect(hass())).toEqual({ ready: ['zigbee', 'thread'], later: [], threadWithoutMatter: false, known: false });
+    expect(detect(hass())).toEqual({ ready: ['zigbee', 'thread'], later: [], z2m: false, threadWithoutMatter: false, known: false });
     expect(detect(undefined).known).toBe(false);
   });
 });

@@ -5,7 +5,12 @@ import { candidates, componentsKey, detect, type Detection } from './detect';
 import { runAction, type ActionKind, type ActState } from './actions';
 import { impact, singlePoints } from './analysis';
 import { LiveAvailability } from './live';
-import { fetchRegistries, loadNetwork, rescanZha, type NetState } from './load';
+import { fetchRegistries, loadNetwork, rescanZha, zigbeeSource, type NetState } from './load';
+import { scanZ2m } from './adapters/z2m';
+import { rebuildZwaveRoutes } from './adapters/zwave';
+import { channelHint, wifiChannels } from './channels';
+import { recordHistory } from './history';
+import { scaleOf } from './quality';
 import { computeTopology } from './topology';
 import { localizer, type Key, type Localize } from './localize';
 import { collectZ2m, collectZwave, downloadJson, ISSUE_URL, sampleFileName, type SampleKind } from './sample';
@@ -50,6 +55,7 @@ export class MeshNetworkCard extends LitElement {
     _area: { state: true },
     _act: { state: true },
     _popup: { state: true },
+    _zw: { state: true },
   };
   static override styles = styles;
 
@@ -71,7 +77,7 @@ export class MeshNetworkCard extends LitElement {
   private _sheet: 'none' | 'filters' = 'none';
   private _rescanLeft = 0;
   /** What detection found (spec §7, 1.1). */
-  private _det: Detection = { ready: [], later: [], threadWithoutMatter: false, known: false };
+  private _det: Detection = { ready: [], later: [], z2m: false, threadWithoutMatter: false, known: false };
   /** Networks tried: the configured ones, or those detected. _nets is these minus auto-detected networks with no devices. */
   private _cand: Network[] = [];
   private _compKey = '';
@@ -90,6 +96,9 @@ export class MeshNetworkCard extends LitElement {
   private _act: ActState | null = null;
   /** Compact layout: the full card is open in a popup (1.4). */
   private _popup = false;
+  /** Z-Wave "rebuild routes" (1.4): asked to confirm, started, or failed. */
+  private _zw: 'confirm' | 'started' | 'failed' | null = null;
+  private _zwTimer?: number;
   private _live = new LiveAvailability();
 
   private _busy = false;
@@ -124,7 +133,7 @@ export class MeshNetworkCard extends LitElement {
     if (s.floor === null || typeof s.floor === 'string') this._floor = s.floor;
     if (typeof s.weak === 'boolean') this._weak = s.weak;
     if (typeof s.backups === 'boolean') this._backups = s.backups;
-    this._savedMode = s.mode === 'zigbee' || s.mode === 'thread' || s.mode === 'both' ? s.mode : undefined;
+    this._savedMode = s.mode === 'zigbee' || s.mode === 'thread' || s.mode === 'zwave' || s.mode === 'both' ? s.mode : undefined;
     this._started = false;
   }
 
@@ -260,6 +269,7 @@ export class MeshNetworkCard extends LitElement {
       // Each network is shown as soon as it arrives: a slow Matter server must not hold back Zigbee.
       await Promise.all(nets.map(async (n) => {
         const r = await loadNetwork(this.hass!, n, this._config!, reg);
+        if (r.graph) recordHistory(r.graph);
         const prev = this._state[n];
         this._state = { ...this._state, [n]: r.status === 'error' && prev?.graph ? { ...prev, status: 'error', error: r.error } : r };
       }));
@@ -297,8 +307,11 @@ export class MeshNetworkCard extends LitElement {
     return !!s && !s.graph && s.status === 'error' && s.error?.message === 'empty';
   }
 
+  private get _z2m() { return zigbeeSource(this.hass, this._config!) === 'zigbee2mqtt'; }
+
   private async _rescan() {
     if (!this.hass || !this._config || this._rescanLeft !== 0) return;
+    if (this._z2m) return this._scanZ2m();
     try {
       await rescanZha(this.hass);
     } catch {
@@ -316,6 +329,44 @@ export class MeshNetworkCard extends LitElement {
         this._load();
       }
     }, 1000);
+  }
+
+  /** Zigbee2MQTT (1.4): asks the bridge for a network map; the button counts down until it answers (at most 5 minutes). */
+  private async _scanZ2m() {
+    const limit = 300;
+    const end = Date.now() + limit * 1000;
+    this._rescanLeft = limit;
+    clearInterval(this._rescanTimer);
+    this._rescanTimer = window.setInterval(() => { this._rescanLeft = Math.max(1, Math.ceil((end - Date.now()) / 1000)); }, 1000);
+    try {
+      await scanZ2m(this.hass!, this._config!, limit * 1000);
+      clearInterval(this._rescanTimer);
+      this._rescanLeft = 0;
+      this._load();
+    } catch {
+      clearInterval(this._rescanTimer);
+      this._rescanLeft = -1;
+      setTimeout(() => (this._rescanLeft = 0), 4000);
+    }
+  }
+
+  /** Z-Wave (1.4): rebuild routes for the whole network, after a confirmation. */
+  private async _rebuild() {
+    clearTimeout(this._zwTimer);
+    if (this._zw !== 'confirm') {
+      this._zw = 'confirm';
+      this._zwTimer = window.setTimeout(() => (this._zw = null), 6000);
+      return;
+    }
+    const entry = this._state.zwave?.entryId;
+    try {
+      if (!entry) throw new Error('no entry');
+      await rebuildZwaveRoutes(this.hass!, entry);
+      this._zw = 'started';
+    } catch {
+      this._zw = 'failed';
+    }
+    this._zwTimer = window.setTimeout(() => (this._zw = null), 8000);
   }
 
   // ---- state ----------------------------------------------------------------------------------------------------
@@ -549,8 +600,21 @@ export class MeshNetworkCard extends LitElement {
   }
 
   private _notesLine(t: Localize) {
-    const notes = this._notes(t);
+    const notes = [...this._notes(t), ...this._channelNotes(t)];
     return notes.length ? html`<div class="notes">${notes.map((n, i) => html`${i ? ' · ' : ''}${n}`)}</div>` : nothing;
+  }
+
+  /** Wi-Fi overlap (1.4): a mesh channel that shares spectrum with a Wi-Fi channel in use, and channels clear of it. */
+  private _channelNotes(t: Localize): string[] {
+    const wifi = wifiChannels(this._config!, this.hass?.states);
+    const out: string[] = [];
+    for (const v of this._views) {
+      const h = channelHint(v.g.network?.channel, wifi);
+      if (!h) continue;
+      const w = h.overlap.map((x) => (x.from ? `${x.ch} (${x.from})` : String(x.ch))).join(', ');
+      out.push(t('ch_overlap', { net: t(v.net), ch: h.channel, wifi: w }) + (h.clear.length ? ` ${t('ch_clear', { list: h.clear.join(', ') })}` : ''));
+    }
+    return out;
   }
 
   /** No network to draw: say what the card needs and what was found, instead of an error. */
@@ -572,9 +636,16 @@ export class MeshNetworkCard extends LitElement {
 
   /** For networks the card does not draw yet: an administrator can download an anonymised sample for a GitHub issue. */
   private _sampleBlock(t: Localize) {
-    if (!this._auto) return nothing;
-    const kinds = this._det.later as SampleKind[];
+    // Z-Wave and Zigbee2MQTT support is new (1.4) and built without real networks: offer a sample to report a wrong map.
+    const kinds: SampleKind[] = [
+      ...(this._nets.includes('zwave') ? (['zwave'] as const) : []),
+      ...(this._nets.includes('zigbee') && this._z2m ? (['zigbee2mqtt'] as const) : []),
+    ];
     if (!kinds.length) return nothing;
+    return html`<details class="sample-wrap"><summary>${t('smp_report')}</summary>${this._sampleInner(t, kinds)}</details>`;
+  }
+
+  private _sampleInner(t: Localize, kinds: SampleKind[]) {
     const nets = kinds.map((k) => t(k)).join(', ');
     if (this.hass?.user?.is_admin === false) return html`<div class="sample">${t('smp_admin', { net: nets })}</div>`;
     const s = this._sample;
@@ -628,8 +699,13 @@ export class MeshNetworkCard extends LitElement {
       ${last ? html`<span class="upd ${stale ? 'stale' : ''}">${t('updated', { time: this._timeFmt().format(last) })}</span>` : nothing}
       <button class="icon" title=${t('refresh')} aria-label=${t('refresh')} @click=${() => this._load()}>⟳</button>
       ${zig && !this._hidden('rescan')
-        ? html`<button class="pill" ?disabled=${this._rescanLeft !== 0} @click=${() => this._rescan()}>${
-            this._rescanLeft > 0 ? t('rescan_wait', { time: `${mm}:${ss}` }) : this._rescanLeft < 0 ? t('rescan_failed') : t('rescan')}</button>`
+        ? html`<button class="pill" ?disabled=${this._rescanLeft !== 0} title=${this._z2m ? t('scan_tip') : nothing} @click=${() => this._rescan()}>${
+            this._rescanLeft > 0 ? t(this._z2m ? 'scan_wait' : 'rescan_wait', { time: `${mm}:${ss}` }) : this._rescanLeft < 0 ? t('rescan_failed')
+            : t(this._z2m ? 'scan' : 'rescan')}</button>`
+        : nothing}
+      ${this._shown.includes('zwave') && this.hass?.user?.is_admin !== false && this._state.zwave?.entryId && !this._hidden('rescan')
+        ? html`<button class="pill ${this._zw === 'confirm' ? 'on' : ''}" title=${t('zw_rebuild_tip')} ?disabled=${this._zw === 'started'} @click=${() => this._rebuild()}>${
+            this._zw === 'confirm' ? t('zw_rebuild_confirm') : this._zw === 'started' ? t('zw_rebuild_started') : this._zw === 'failed' ? t('rescan_failed') : t('zw_rebuild')}</button>`
         : nothing}
       ${this._phone ? html`<button class="pill ${this._floor || this._weak || this._q || this._area ? 'on' : ''}" @click=${() => (this._sheet = 'filters')}>${t('filters')}</button>` : nothing}
     </div>`;
@@ -707,12 +783,13 @@ export class MeshNetworkCard extends LitElement {
       const s = v.topo.stats;
       const bits = [
         html`<b>${t('s_routers', { n: s.routers })} · ${t('s_ends', { n: s.ends })}</b>`,
-        html`${t(v.net === 'zigbee' ? 's_direct_zigbee' : 's_direct_thread', { n: s.direct })}`,
+        html`${t(`s_direct_${v.net}` as Key, { n: s.direct })}`,
         html`${t('s_deepest', { n: s.deepest })}`,
         html`<span class=${s.weakUplinks ? 'warnc' : ''} title=${t('s_weak_tip')}>${t('s_weak', { n: s.weakUplinks })}${s.weakUplinks && s.weakRouterUplinks !== s.weakUplinks ? ` (${t('s_weak_routers', { n: s.weakRouterUplinks })})` : ''}</span>`,
         s.offline ? html`<span class="err">${t('s_offline', { n: s.offline })}</span>` : null,
         singlePoints(v, this._config!).size ? html`<span class="warnc" title=${t('s_spof_tip')}>${t('s_spof', { n: singlePoints(v, this._config!).size })}</span>` : null,
-        busyCount(v, this._config!) ? html`<span class="warnc" title=${t('s_busy_tip', { max: v.net === 'zigbee' ? this._config!.zigbee.max_children : this._config!.thread.max_children })}>${t('s_busy', { n: busyCount(v, this._config!) })}</span>` : null,
+        v.g.others?.length ? html`${t('s_others', { n: v.g.others.length })}` : null,
+        busyCount(v, this._config!) ? html`<span class="warnc" title=${t('s_busy_tip', { max: this._config![v.net].max_children })}>${t('s_busy', { n: busyCount(v, this._config!) })}</span>` : null,
         html`${t('s_cross', { n: s.crossFloor, m: s.routers })}`,
         s.hidden ? html`<span class="err">${t('s_hidden', { n: s.hidden })}</span>` : null,
         s.orphans ? html`<span class="err">${t('s_orphans', { n: s.orphans })}</span>` : null,
@@ -724,14 +801,18 @@ export class MeshNetworkCard extends LitElement {
 
   private _legend(t: Localize, views: NetView[], c: ViewCtx) {
     const floors = floorsOf(views.map((v) => v.g));
-    const z = this._config!.zigbee;
     return html`<div class="legend">
-      ${views.map((v) => html`<span class="lg">${views.length > 1 ? html`<b>${t(v.net)}</b>` : nothing}
-        <span><i class="d good"></i>${t('q_good')} ${v.net === 'zigbee' ? `${z.good_lqi}+` : '3'}</span>
-        <span><i class="d fair"></i>${t('q_fair')} ${v.net === 'zigbee' ? `${z.weak_lqi}–${z.good_lqi - 1}` : '2'}</span>
-        <span><i class="d poor"></i>${t('q_poor')} ${v.net === 'zigbee' ? `<${z.weak_lqi}` : '0–1'}</span></span>`)}
+      ${views.map((v) => {
+        const s = scaleOf(v.net, this._config!);
+        const f = (r: number) => s.text(r);
+        const unit = v.net === 'zwave' ? ' dBm' : '';
+        return html`<span class="lg">${views.length > 1 ? html`<b>${t(v.net)}</b>` : nothing}
+        <span><i class="d good"></i>${t('q_good')} ${v.net === 'thread' ? '3' : v.net === 'zwave' ? `≥ ${f(s.good)}${unit}` : `${f(s.good)}+`}</span>
+        <span><i class="d fair"></i>${t('q_fair')} ${v.net === 'thread' ? '2' : `${f(s.weak)} … ${f(s.good - 1)}${unit}`}</span>
+        <span><i class="d poor"></i>${t('q_poor')} ${v.net === 'thread' ? '0–1' : `< ${f(s.weak)}${unit}`}</span></span>`;
+      })}
       <span><i class="d off"></i>${t('offline')}</span>
-      ${views.length > 1 ? html`<span><i class="d shape-z"></i>${t('zigbee')}</span><span><i class="d shape-t"></i>${t('thread')}</span>` : nothing}
+      ${views.length > 1 ? views.map((v) => html`<span><i class="d shape-${v.net === 'zigbee' ? 'z' : v.net === 'thread' ? 't' : 'w'}"></i>${t(v.net)}</span>`) : nothing}
       ${this._phone ? nothing : floors.map((f) => html`<span><i class="d" style="background:${c.floorColor(f.id)}"></i>${f.name}</span>`)}
     </div>`;
   }
@@ -743,6 +824,9 @@ export class MeshNetworkCard extends LitElement {
       const net = t(n);
       if (s.status === 'loading') return html`<div class="banner muted">${t('loading', { net })}</div>`;
       if (s.status !== 'error' || !s.error) return nothing;
+      if (s.error.code === 'needs_scan')
+        return html`<div class="banner scan" role="status">${t('e_needs_scan')}${this.hass?.user?.is_admin !== false && !this._hidden('rescan')
+          ? html` <button class="pill" ?disabled=${this._rescanLeft !== 0} @click=${() => this._rescan()}>${t('scan')}</button>` : nothing}</div>`;
       const msg = s.error.code === 'admin_required' ? t('e_admin', { net })
         : s.error.message === 'empty' ? t('e_empty', { net })
         : s.error.code === 'not_loaded' ? t('e_not_loaded', { net })
@@ -780,7 +864,8 @@ export class MeshNetworkCard extends LitElement {
     const a = rowOf(focus);
     if (!a) return;
     const cfg = this._config!;
-    const min = v.net === 'zigbee' ? cfg.zigbee.min_lqi : cfg.thread.min_lqi;
+    const sc = scaleOf(v.net, cfg);
+    const min = sc.min;
     // Arcs run just left of the hops column, so they never cross its text.
     const hopsEl = a.querySelector('.hops') as HTMLElement | null;
     const x = hopsEl ? hopsEl.getBoundingClientRect().left - wrap.getBoundingClientRect().left - 6 : wrap.clientWidth - 150;
@@ -796,7 +881,7 @@ export class MeshNetworkCard extends LitElement {
       const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       p.setAttribute('d', `M${x},${ya} C${x - bulge},${ya} ${x - bulge},${yb} ${x},${yb}`);
       p.setAttribute('class', 'tarc');
-      const good = v.net === 'zigbee' ? cfg.zigbee.good_lqi : 3, weak = v.net === 'zigbee' ? cfg.zigbee.weak_lqi : 2;
+      const good = sc.good, weak = sc.weak;
       p.style.stroke = `var(--${b.raw >= good ? 'success' : b.raw >= weak ? 'warning' : 'error'}-color)`;
       svgEl.appendChild(p);
     }
@@ -811,7 +896,7 @@ if (!w.customCards.some((c) => c.type === TAG)) {
   w.customCards.push({
     type: TAG,
     name: 'Mesh Network Card',
-    description: 'Zigbee and Thread mesh: tree and circle views, routes, link quality and backups',
+    description: 'Zigbee (ZHA or Zigbee2MQTT), Thread and Z-Wave mesh: tree, circle and area views, routes, link quality and backups',
     preview: false,
     documentationURL: 'https://github.com/gekoul/mesh-network-card',
   });

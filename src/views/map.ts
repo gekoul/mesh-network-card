@@ -13,6 +13,8 @@ export interface AreaTile {
   weak: number;
   best: number | undefined;
   q: Quality;
+  /** The network, to write the best value in its unit. */
+  v?: NetView;
 }
 
 /** Tiles per floor id ('' for no floor), floors top first; areas by name, no area last. */
@@ -25,7 +27,7 @@ export function areaTiles(v: NetView, c: Pick<ViewCtx, 'cfg' | 't'>): { floorId:
     if (!areas) { areas = new Map(); byFloor.set(fid, areas); }
     let t = areas.get(aid);
     if (!t) {
-      t = { id: n.area?.id ?? null, name: n.area?.name ?? c.t('no_area'), devices: 0, routers: 0, offline: 0, weak: 0, best: undefined, q: 'unknown' };
+      t = { id: n.area?.id ?? null, name: n.area?.name ?? c.t('no_area'), devices: 0, routers: 0, offline: 0, weak: 0, best: undefined, q: 'unknown', v };
       areas.set(aid, t);
     }
     t.devices++;
@@ -60,7 +62,7 @@ export function renderMap(views: NetView[], c: ViewCtx) {
 
 function tile(t: AreaTile, c: ViewCtx) {
   const line2 = [
-    t.best !== undefined ? c.t('map_best', { n: rawText(t.best) }) : t.q === 'good' ? c.t('map_root') : c.t('q_unknown'),
+    t.best !== undefined ? c.t('map_best', { n: rawText(t.best, t.v, c.cfg) }) : t.q === 'good' ? c.t('map_root') : c.t('q_unknown'),
     t.weak ? c.t('map_weak', { n: t.weak }) : '',
     t.offline ? c.t('s_offline', { n: t.offline }) : '',
   ].filter(Boolean).join(' · ');

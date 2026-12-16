@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.4.0 (2026-12-16)
+
+Z-Wave and Zigbee2MQTT are drawn, Matter devices are named, and two new hints: the last 7 days of each uplink and a Wi-Fi
+channel overlap check. Z-Wave and Zigbee2MQTT were built and tested against test networks, not yet live ones: if a map looks
+wrong, the anonymised sample is still one click away.
+
+### New networks
+- **Z-Wave (Z-Wave JS):** each node's last working route, from the controller out through its repeaters, with the route before it
+  as a backup link. Link quality is the RSSI in dBm on a scale of its own (good −75, weak −88, configurable under `zwave`); the
+  device panel shows the node id, link speed (9.6, 40 or 100 kbit/s), Long Range, the route before the last one, and where the last
+  route failed. Long Range nodes sit directly under the controller. Dead nodes are offline; nodes with no route statistics yet are
+  counted. Nodes are squares in the circle view.
+- **Rebuild routes** for administrators: for the whole network from the toolbar (tap twice to confirm) and per node from the
+  device panel (with confirmation). **Ping** per node.
+- **Zigbee2MQTT:** drawn like ZHA from the bridge's raw network map. The map is asked for only when you press **Scan network**
+  (it makes the bridge query every router and takes minutes), never on load, and the last one is kept in the browser for the
+  next visit. `zigbee.source` (`auto`, `zha`, `zigbee2mqtt`) and `zigbee.z2m_topic` choose and find it. Reconfigure is not
+  offered for Zigbee2MQTT devices.
+- The "planned" note and the empty state for Z-Wave and Zigbee2MQTT are gone. The sample download stays, folded under
+  **Map looks wrong? Send an anonymised sample**.
+
+### Matter
+- Thread nodes show their Matter device types (from the Descriptor cluster), which also pick the node's kind.
+- Matter devices on Wi-Fi or Ethernet are no longer mixed into the Thread mesh: the Thread overview lists them apart, with their
+  transport and types, each linking to its device page.
+
+### Hints
+- **Link history:** the card keeps a daily average of every link's quality in the browser (7 days, at most 1.5 MB). The device
+  panel shows the uplink's last 7 days as a sparkline with the change from the first day to the last.
+- **Wi-Fi overlap:** when the Zigbee channel overlaps a 2.4 GHz Wi-Fi channel, a note under the summary names it and the Zigbee
+  channels clear of your Wi-Fi. Wi-Fi channels come from `wifi_channels` and from `sensor.*wifi_channel` sensors (ESPHome).
+  The Zigbee overview shows the source and channel.
+
+### Upkeep
+- Releases take their notes from this file instead of GitHub's generated list.
+- Tests: a synthetic Z-Wave network, a Zigbee2MQTT map built from the ZHA fixture (it gives the same tree), unit tests for
+  channels, history, Matter types and the new options, e2e tests for each feature, accessibility checks for Z-Wave and the
+  overlap note.
+
 ## 1.3.0 (2026-12-16)
 
 Ideas planned for 1.3 and 1.4, released together and checked on a live Home Assistant before release.

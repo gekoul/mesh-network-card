@@ -1,5 +1,6 @@
 // Tree view (spec §6.2): indented router rows from the root, end devices as chips under their parent.
 import { html, nothing, type TemplateResult } from 'lit';
+import { scaleOf } from '../quality';
 import { ariaDesc, childCount, childLimit, filtering, found, ICONS, isBusy, isWeak, matches, pathToRoot, qOf, QCOL, QINK, rawText, wiClass, type NetView, type ViewCtx } from './common';
 import { offTip } from './info';
 
@@ -56,7 +57,7 @@ function chip(v: NetView, e: string, c: ViewCtx) {
   return html`<span class="chip ${n.available ? '' : 'off'} ${c.pin === e ? 'sel' : ''} ${c.query && found(n, c.query) ? 'hit' : ''} ${wiClass(c, e)}" tabindex="0" role="treeitem" aria-selected=${c.pin === e ? "true" : "false"} title=${n.available ? n.name : `${n.name} · ${offTip(n, c)}`}
     @click=${(ev: Event) => { ev.stopPropagation(); c.onPin(c.pin === e ? null : e); }}
     @keydown=${(ev: KeyboardEvent) => { if (ev.key === 'Enter') c.onPin(e); }}>
-    <ha-icon .icon=${ICONS[n.kind]}></ha-icon>${n.label}<span class="sr">${ariaDesc(v, n, c.t, c.cfg)}</span><b style="color:${n.available ? QINK(qq) : 'var(--secondary-text-color)'}">${n.available ? rawText(raw) : c.t('off')}</b></span>`;
+    <ha-icon .icon=${ICONS[n.kind]}></ha-icon>${n.label}<span class="sr">${ariaDesc(v, n, c.t, c.cfg)}</span><b style="color:${n.available ? QINK(qq) : 'var(--secondary-text-color)'}">${n.available ? rawText(raw, v, c.cfg) : c.t('off')}</b></span>`;
 }
 
 export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateResult {
@@ -64,7 +65,7 @@ export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateRe
   const focus = c.hover ?? c.pin;
   const onPath = new Set(focus && v.g.nodes.has(focus) ? pathToRoot(v, focus) : []);
   const order = rows.map((r) => r.id);
-  const max = v.net === 'zigbee' ? 255 : 3;
+  const max = scaleOf(v.net, c.cfg).max;
   const ind = c.phone ? Math.min(18, c.cfg.zigbee.indent) : c.cfg.zigbee.indent;
   const filt = filtering(c);
 
@@ -93,8 +94,8 @@ export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateRe
         <span class="name"><span class="lbl ${n.available ? '' : 'offtxt'}">${n.label}</span>${isBusy(v, id, c.cfg) ? html`<span class="busy" title=${c.t('busy_tip', { n: childCount(v, id), max: childLimit(v, c.cfg) })}>${childCount(v, id)}/${childLimit(v, c.cfg)}</span>` : nothing}<span class="sr">${ariaDesc(v, n, c.t, c.cfg)}</span>${meta && !c.phone ? html`<span class="meta">${meta}</span>` : nothing}
           ${closed ? html`<span class="meta more">${c.t('collapsed_n', { r: sr, e: se })}</span>` : nothing}</span>
         <span class="num hops">${hops ? c.t('hops_short', { n: hops }) : ''}</span>
-        <span class="num lqi" title=${n.available ? nothing : offTip(n, c)} style="color:${n.role === 'root' ? 'inherit' : n.available ? QINK(qq) : 'var(--secondary-text-color)'}">${n.role === 'root' ? '' : n.available ? rawText(raw) : c.t('off')}</span>
-        <span class="bar">${n.role === 'root' || raw == null || raw < 0 ? nothing : html`<i style="width:${Math.round((100 * raw) / max)}%;background:${n.available ? QCOL[qq] : 'var(--disabled-text-color, #888)'}"></i>`}</span>
+        <span class="num lqi" title=${n.available ? nothing : offTip(n, c)} style="color:${n.role === 'root' ? 'inherit' : n.available ? QINK(qq) : 'var(--secondary-text-color)'}">${n.role === 'root' ? '' : n.available ? rawText(raw, v, c.cfg, false) : c.t('off')}</span>
+        <span class="bar">${n.role === 'root' || raw == null || raw < 0 ? nothing : html`<i style="width:${Math.min(100, Math.round((100 * raw) / max))}%;background:${n.available ? QCOL[qq] : 'var(--disabled-text-color, #888)'}"></i>`}</span>
       </div>
       ${ends.length && !closed ? html`<div class="chips" style="--depth:${depth};--ind:${ind}px">${ends.map((e) => chip(v, e, c))}</div>` : nothing}`;
   };

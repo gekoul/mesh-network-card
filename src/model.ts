@@ -1,6 +1,6 @@
 // The normalised mesh model every adapter produces (spec §4.2). Pure data: no Home Assistant objects.
 
-export type Protocol = 'zigbee' | 'thread';
+export type Protocol = 'zigbee' | 'thread' | 'zwave';
 export type Role = 'root' | 'router' | 'end';
 export type Quality = 'good' | 'fair' | 'poor' | 'unknown';
 export type Kind =
@@ -30,6 +30,36 @@ export interface MeshNode {
   hw?: { lqi?: number; rssi?: number; lastSeen?: string };
   hasNeighbourTable: boolean;
   thread?: { rloc16?: number; routerId?: number; partitionId?: number; leaderRouterId?: number; extAddress?: string };
+  /** Set for Zigbee nodes read from Zigbee2MQTT (1.4). */
+  source?: 'zigbee2mqtt';
+  /** Matter device type names, from the Descriptor cluster (1.4). */
+  matterTypes?: string[];
+  zwave?: {
+    nodeId: number;
+    longRange: boolean;
+    /** Last working route's speed, in kbit/s. */
+    dataRate?: number;
+    /** The hop where the last route failed, as two node ids. */
+    failedBetween?: [string, string];
+    /** Repeaters of the last working route and the one before it, as node ids, controller side first. */
+    lwr?: string[];
+    nlwr?: string[];
+  };
+}
+
+/** A Matter device that is not on Thread (Wi-Fi or Ethernet), listed beside the Thread mesh (1.4). */
+export interface OtherNode {
+  id: string;
+  name: string;
+  label: string;
+  deviceId: string;
+  transport: 'wifi' | 'ethernet' | 'unknown';
+  available: boolean;
+  area?: AreaRef;
+  floor?: FloorRef;
+  matterTypes?: string[];
+  model?: string;
+  manufacturer?: string;
 }
 
 export interface LinkView { from: string; to: string; lqi: number; rssi?: number; frameErrorRate?: number }
@@ -57,7 +87,9 @@ export interface MeshGraph {
   /** End-device parent candidates, best first. */
   childOf: Map<string, { parent: string; raw: number }[]>;
   unknownNeighbours: number;
-  network?: { channel?: number; name?: string; panId?: string; partitions?: Partition[] };
+  network?: { channel?: number; name?: string; panId?: string; partitions?: Partition[]; source?: 'zha' | 'zigbee2mqtt' };
+  /** Matter devices on Wi-Fi or Ethernet (Thread graph only). */
+  others?: OtherNode[];
   fetchedAt: Date;
   warnings: string[];
 }

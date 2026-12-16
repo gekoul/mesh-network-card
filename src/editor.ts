@@ -8,7 +8,7 @@ import type { HomeAssistant } from './types';
 export const EDITOR_TAG = 'mesh-network-card-editor';
 
 type Raw = Record<string, any>;
-const SUBS = ['zigbee', 'thread'] as const;
+const SUBS = ['zigbee', 'thread', 'zwave'] as const;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -17,7 +17,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  */
 export function editorValue(original: Raw, form: Raw): Raw {
   const out: Raw = { ...original };
-  for (const [k, v] of Object.entries(form)) {
+  for (let [k, v] of Object.entries(form)) {
     if ((SUBS as readonly string[]).includes(k)) {
       const sub: Raw = { ...(original[k] ?? {}) };
       for (const [sk, sv] of Object.entries((v ?? {}) as Raw)) {
@@ -29,6 +29,7 @@ export function editorValue(original: Raw, form: Raw): Raw {
       else delete out[k];
       continue;
     }
+    if (k === 'wifi_channels' && Array.isArray(v)) v = v.map(Number);
     const dflt = (DEFAULTS as Raw)[k];
     const empty = v === undefined || v === '' || (Array.isArray(v) && !v.length);
     if (k in original ? empty : empty || same(v, dflt)) delete out[k];
@@ -43,6 +44,8 @@ export function formData(config: Raw): Raw {
   for (const s of SUBS) d[s] = { ...DEFAULTS[s], ...(config[s] ?? {}) };
   if (d.networks === null) delete d.networks;
   if (d.default_network === null) delete d.default_network;
+  d.wifi_channels = (Array.isArray(d.wifi_channels) ? d.wifi_channels : []).map(String);
+  if (d.zigbee.z2m_topic === null) delete d.zigbee.z2m_topic;
   return d;
 }
 
@@ -67,6 +70,7 @@ export function editorSchema(t: Localize, detected: string[]) {
         { name: 'circle_max_labels', selector: num(0, 500) },
       ],
     },
+    { name: 'wifi_channels', selector: { select: { multiple: true, mode: 'dropdown', options: Array.from({ length: 13 }, (_, i) => String(i + 1)) } } },
     { name: 'show_backups', selector: { boolean: {} } },
     { name: 'remember_state', selector: { boolean: {} } },
     {
@@ -85,6 +89,8 @@ export function editorSchema(t: Localize, detected: string[]) {
             { name: 'max_children', selector: num(1, 64) },
           ],
         },
+        { name: 'source', selector: { select: { mode: 'dropdown', options: opts(t, ['auto', 'zha', 'zigbee2mqtt'], 'src_') } } },
+        { name: 'z2m_topic', selector: { text: {} } },
       ],
     },
     {
@@ -96,6 +102,23 @@ export function editorSchema(t: Localize, detected: string[]) {
         { name: 'max_children', selector: num(1, 64) },
         { name: 'border_router_name', selector: { text: {} } },
         { name: 'border_router_area', selector: { area: {} } },
+      ],
+    },
+    {
+      type: 'expandable',
+      name: 'zwave',
+      title: t('zwave'),
+      schema: [
+        {
+          type: 'grid',
+          name: '',
+          schema: [
+            { name: 'good_rssi', selector: num(-110, -20, 'dBm') },
+            { name: 'weak_rssi', selector: num(-110, -20, 'dBm') },
+            { name: 'min_rssi', selector: num(-110, -20, 'dBm') },
+            { name: 'max_children', selector: num(1, 232) },
+          ],
+        },
       ],
     },
     { name: 'hide', selector: { select: { multiple: true, options: opts(t, HIDE_KEYS, 'h_') } } },

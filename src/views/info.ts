@@ -1,11 +1,12 @@
 // Info panel (spec §6.4): network facts when nothing is selected, node details when one is.
-import { html, nothing } from 'lit';
+import { html, nothing, svg } from 'lit';
 import type { Key } from '../localize';
 import { actionsFor, NEEDS_CONFIRM, updateEntity } from '../actions';
 import { adviseRouters, singlePoints, weakReasons } from '../analysis';
 import { duration, since } from '../live';
 import { linkKey, type MeshNode } from '../model';
-import { childCount, childLimit, isBusy, minLqi, pathToRoot, qOf, QINK, rawText, type NetView, type ViewCtx } from './common';
+import { linkHistory } from '../history';
+import { childCount, childLimit, isBusy, minLqi, pathToRoot, qOf, QCOL, QINK, rawText, type NetView, type ViewCtx } from './common';
 
 /** How long an offline node has been gone, or '' when unknown. */
 export function offFor(n: MeshNode, c: Pick<ViewCtx, 'lang'>): string {
@@ -48,6 +49,11 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
       const [a, b] = k.split('→');
       return html`<div class="kv"><span>${fname(a)} ${a !== b ? '⇅' : '→'} ${fname(b)}</span><b>${n}</b></div>`;
     })}
+    ${v.net === 'zigbee' && (net?.channel != null || net?.source)
+      ? html`<div class="k">${c.t('network')}</div>
+          ${net?.source ? html`<div class="kv"><span>${c.t('source')}</span><b>${net.source === 'zigbee2mqtt' ? c.t('zigbee2mqtt') : 'ZHA'}</b></div>` : nothing}
+          ${net?.channel != null ? html`<div class="kv"><span>${c.t('channel')}</span><b>${net.channel}</b></div>` : nothing}`
+      : nothing}
     ${v.net === 'thread'
       ? html`<div class="k">${c.t('network')}</div>
           ${net?.name ? html`<div class="kv"><span>${c.t('net_name')}</span><b>${net.name}</b></div>` : nothing}
@@ -60,8 +66,52 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
     ${spofList(v, c)}
     ${adviceList(v, c)}
     ${offlineList(v, c)}
+    ${othersList(v, c)}
     ${v.g.warnings.map((w) => html`<div class="warn">${w}</div>`)}
   </section>`;
+}
+
+/** Matter devices on Wi-Fi or Ethernet (1.4): not part of the Thread mesh, listed so the Matter fabric is complete. */
+function othersList(v: NetView, c: ViewCtx) {
+  const o = v.g.others ?? [];
+  if (!o.length) return nothing;
+  return html`<div class="k">${c.t('others_n', { n: o.length })}</div>
+    ${o.map((x) => html`<a class="kv link other" href=${`/config/devices/device/${encodeURIComponent(x.deviceId)}`} @click=${navigate}
+      title=${[x.matterTypes?.join(', '), x.area?.name].filter(Boolean).join(' · ')}>
+      <span class=${x.available ? '' : 'offtxt'}>${x.label}</span><b>${c.t(`tr_${x.transport}` as Key)}${x.available ? '' : ` · ${c.t('offline')}`}</b></a>`)}`;
+}
+
+/** Last 7 days of a link's daily average (1.4), oldest left. Gaps are days with no reading. */
+function sparkline(v: NetView, a: string, b: string, c: ViewCtx) {
+  const pts = linkHistory(v.g.protocol, a, b);
+  const have = pts.map((p, i) => [i, p] as const).filter((x): x is readonly [number, number] => x[1] != null);
+  if (have.length < 2) return nothing;
+  const vals = have.map((x) => x[1]);
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(1, hi - lo);
+  const W = 84, H = 20, x = (i: number) => 2 + (i * (W - 4)) / (pts.length - 1), y = (r: number) => H - 3 - ((r - lo) * (H - 6)) / span;
+  // One line through the days with a reading; a missing day is bridged, not drawn as a gap.
+  const d = have.map(([i, r], k) => `${k ? 'L' : 'M'}${x(i).toFixed(1)},${y(r).toFixed(1)}`).join(' ');
+  const last = have[have.length - 1][1], first = have[0][1];
+  const trend = last - first;
+  const label = c.t('hist_tip', { from: rawText(first, v, c.cfg), to: rawText(last, v, c.cfg), days: pts.length });
+  return html`<div class="kv hist"><span>${c.t('hist_7d')}</span>
+    <svg class="spark" width=${W} height=${H} viewBox="0 0 ${W} ${H}" role="img" aria-label=${label}><title>${label}</title>
+      <path d=${d} style="stroke:${QCOL[qOf(v, last, c.cfg)]}"></path>
+      ${have.length ? svg`<circle cx=${x(have[have.length - 1][0])} cy=${y(last)} r="2" style="fill:${QCOL[qOf(v, last, c.cfg)]}"></circle>` : nothing}</svg>
+    <b class=${trend < 0 ? 'warnc' : ''}>${trend > 0 ? '▲' : trend < 0 ? '▼' : '='} ${v.net === 'zwave' ? Math.abs(Math.round(trend)) + ' dB' : Math.abs(Math.round(trend))}</b></div>`;
+}
+
+/** Z-Wave details (1.4): node id, speed, long range, the route before the last one, and where a route last failed. */
+function zwaveBox(v: NetView, n: MeshNode, c: ViewCtx) {
+  const z = n.zwave;
+  if (!z || n.role === 'root') return nothing;
+  const lab = (x: string) => v.g.nodes.get(x)?.label ?? x;
+  const ctrl = v.g.rootIds[0];
+  const path = (reps: string[]) => [...reps].reverse().map(lab).concat(ctrl ? [lab(ctrl)] : []).join(' → ');
+  return html`<div class="kv"><span>${c.t('zw_node')}</span><b>${z.nodeId}${z.longRange ? ` · ${c.t('zw_lr')}` : ''}</b></div>
+    ${z.dataRate ? html`<div class="kv"><span>${c.t('zw_speed')}</span><b>${z.dataRate} kbit/s</b></div>` : nothing}
+    ${z.nlwr ? html`<div class="kv"><span>${c.t('zw_nlwr')}</span><b>${z.nlwr.length ? path(z.nlwr) : c.t('zw_direct')}</b></div>` : nothing}
+    ${z.failedBetween ? html`<div class="warn">${c.t('zw_failed', { a: lab(z.failedBetween[0]), b: lab(z.failedBetween[1]) })}</div>` : nothing}`;
 }
 
 /** Offline devices, longest gone first (1.2). */
@@ -92,6 +142,7 @@ function node(v: NetView, id: string, c: ViewCtx) {
   const walk = (x: string) => (v.topo.kids.get(x) ?? []).forEach((y) => { routersBehind++; walk(y); });
   walk(id);
   const meta = [n.prefix && n.prefix !== n.label ? n.prefix : '', n.area?.name, n.floor?.name, n.roleDetail ?? t(`role_${n.role}` as Key)].filter(Boolean).join(' · ');
+  const types = n.matterTypes?.length ? n.matterTypes.join(', ') : '';
   const model = [n.model, n.manufacturer].filter(Boolean).join(' · ');
   const warns: string[] = [];
   if (!n.available) warns.push(t('w_offline'));
@@ -102,14 +153,17 @@ function node(v: NetView, id: string, c: ViewCtx) {
 
   return html`<h4 title=${n.name}>${n.label}</h4>
     <div class="sub">${meta}</div>
+    ${types ? html`<div class="sub mtype">${types}</div>` : nothing}
     ${model ? html`<div class="sub">${model}</div>` : nothing}
     ${n.role !== 'root'
       ? html`<div class="kv"><span>${t('hops')}</span><b>${hops ?? '–'}</b></div>
-        <div class="kv"><span>${t('uplink')}</span><b style="color:${QINK(qq)}">${rawText(raw)} · ${t(`q_${qq}` as Key)}</b></div>
+        <div class="kv"><span>${t('uplink')}</span><b style="color:${QINK(qq)}">${rawText(raw, v, c.cfg)} · ${t(`q_${qq}` as Key)}</b></div>
+        ${p ? sparkline(v, id, p, c) : nothing}
         ${n.role === 'router' && p
           ? html`<div class="kv"><span>${t('route_source')}</span><b>${v.topo.inferred.has(id) ? t('inferred') : t('reported')}</b></div>`
           : nothing}`
       : nothing}
+    ${zwaveBox(v, n, c)}
     ${why(v, id, c)}
     ${path.length > 1
       ? html`<div class="k">${t('route')}</div><div class="route">${path.map((x, i) => {
@@ -119,16 +173,16 @@ function node(v: NetView, id: string, c: ViewCtx) {
         })}</div>`
       : nothing}
     ${link
-      ? html`<div class="k">${t('link_reports')}</div>${link.views.map((w) => html`<div class="kv"><span>${lab(w.from)} → ${lab(w.to)}</span><b>${t('lqi')} ${w.lqi}${
-          w.rssi != null ? ` · ${w.rssi} dBm` : ''}${w.frameErrorRate != null ? ` · ${t('fer')} ${w.frameErrorRate}%` : ''}</b></div>`)}`
+      ? html`<div class="k">${t('link_reports')}</div>${link.views.map((w) => html`<div class="kv"><span>${lab(w.from)} → ${lab(w.to)}</span><b>${v.net === 'zwave' ? '' : `${t('lqi')} ${w.lqi}`}${
+          w.rssi != null ? `${v.net === 'zwave' ? '' : ' · '}${w.rssi} dBm` : ''}${w.frameErrorRate != null ? ` · ${t('fer')} ${w.frameErrorRate}%` : ''}</b></div>`)}`
       : nothing}
     ${!n.available && offFor(n, c) ? html`<div class="kv"><span>${t('offline_for')}</span><b class="offtxt">${offFor(n, c)}</b></div>` : nothing}
     ${n.role !== 'end' ? load(v, id, c) : nothing}
     ${n.hw && (n.hw.lqi != null || n.hw.rssi != null)
-      ? html`<div class="kv"><span>${t('last_message')}</span><b>${n.hw.lqi != null ? `${t('lqi')} ${n.hw.lqi}` : ''}${n.hw.rssi != null ? ` · ${n.hw.rssi} dBm` : ''}</b></div>`
+      ? html`<div class="kv"><span>${t('last_message')}</span><b>${[n.hw.lqi != null ? `${t('lqi')} ${n.hw.lqi}` : '', n.hw.rssi != null ? `${n.hw.rssi} dBm` : ''].filter(Boolean).join(' · ')}</b></div>`
       : nothing}
     ${backups.length
-      ? html`<div class="k">${t('backups')}</div>${backups.map((b) => html`<div class="kv link" @click=${() => c.onPin(b.id)}><span>${lab(b.id)}</span><b style="color:${QINK(qOf(v, b.raw, c.cfg))}">${b.raw}</b></div>`)}`
+      ? html`<div class="k">${t('backups')}</div>${backups.map((b) => html`<div class="kv link" @click=${() => c.onPin(b.id)}><span>${lab(b.id)}</span><b style="color:${QINK(qOf(v, b.raw, c.cfg))}">${rawText(b.raw, v, c.cfg)}</b></div>`)}`
       : nothing}
     ${ends.length
       ? html`<div class="k">${t('end_devices_n', { n: ends.length })}</div><div class="list">${ends.map((e) => html`<a @click=${() => c.onPin(e)} class=${v.g.nodes.get(e)!.available ? '' : 'offtxt'}>${lab(e)}</a>`)}</div>`

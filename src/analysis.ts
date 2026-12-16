@@ -1,5 +1,6 @@
 // Mesh analysis (1.3): why a link is weak, what a router's failure would do, where another router would help.
 // Pure functions over one network view; the costly ones are memoised per topology, so once per load.
+import { ZW_OFFSET } from './quality';
 import type { Key } from './localize';
 import { linkKey, type AreaRef } from './model';
 import type { Topology } from './topology';
@@ -11,8 +12,10 @@ export interface Reason { key: Key; params?: Record<string, string | number> }
 /** Thresholds (agreed 2026-12-14): many hops, a good signal, ends that disagree. */
 export const MANY_HOPS = 4;
 export const GOOD_RSSI = -70;
-const DISAGREE = { zigbee: 60, thread: 1 };
-const BETTER = { zigbee: 40, thread: 1 };
+const DISAGREE = { zigbee: 60, thread: 1, zwave: 10 };
+const BETTER = { zigbee: 40, thread: 1, zwave: 8 };
+/** A raw value as the reasons show it: dBm for Z-Wave (1.4). */
+const shown = (v: NetView, r: number) => (v.net === 'zwave' ? `${r - ZW_OFFSET} dBm` : r);
 
 /** Likely causes of a fair or poor uplink, most telling first; [] for a good link or the root. */
 export function weakReasons(v: NetView, id: string, cfg: CardConfig): Reason[] {
@@ -38,12 +41,12 @@ export function weakReasons(v: NetView, id: string, cfg: CardConfig): Reason[] {
   if (link && link.views.length >= 2) {
     const l = link.views.map((w) => w.lqi);
     const hi = Math.max(...l), lo = Math.min(...l);
-    if (hi - lo > DISAGREE[v.net]) out.push({ key: 'r_asym', params: { a: hi, b: lo } });
+    if (hi - lo > DISAGREE[v.net]) out.push({ key: 'r_asym', params: { a: shown(v, hi), b: shown(v, lo) } });
   }
   if (p && isBusy(v, p, cfg)) out.push({ key: 'r_busy', params: { name: lab(p) } });
   if (v.topo.inferred.has(id)) out.push({ key: 'r_inferred' });
   const better = betterParent(v, id, raw ?? -1);
-  if (better) out.push({ key: 'r_better', params: { name: lab(better.id), raw: better.raw } });
+  if (better) out.push({ key: 'r_better', params: { name: lab(better.id), raw: shown(v, better.raw) } });
   if (!out.length) out.push({ key: 'r_none' });
   return out;
 }

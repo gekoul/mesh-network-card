@@ -34,7 +34,7 @@ if (theme === 'fg' || theme === 'fgl') {
 }
 const cfg = JSON.parse(q.get('cfg') || '{}');
 const get = (f) => fetch('/test/fixtures/' + f).then((r) => r.json());
-const [zha, thread, reg] = await Promise.all([get('zha-house-a.json'), get('thread-house-a.json'), get('registry-house-a.json')]);
+const [zha, thread, reg, zw] = await Promise.all([get('zha-house-a.json'), get('thread-house-a.json'), get('registry-house-a.json'), get('zwave-synthetic.json')]);
 const nodeOf = (dev) => thread.nodes.find((n) => n.node_id === parseInt(dev.identifiers[0][1].split('-')[1], 16));
 const hex = (b64) => [...atob(b64)].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
 const fail = q.get('fail') || '';
@@ -43,23 +43,19 @@ const empty = (q.get('empty') || '').split(',');
 const slow = q.get('slow') || '';
 const gate = new Promise((r) => (window.release = r));
 window.calls = [];
-// Synthetic Z-Wave JS network and Zigbee2MQTT bridge for the network-sample button (1.1.1).
-const zw = {
-  devices: [
-    { id: 'zw-dev-1', identifiers: [['zwave_js', '4000000001-1']], config_entries: ['zw1'], area_id: null, manufacturer: 'Zooz', model: 'ZST39', name_by_user: 'Z-Wave stick' },
-    { id: 'zw-dev-5', identifiers: [['zwave_js', '4000000001-5']], config_entries: ['zw1'], area_id: null, manufacturer: 'Zooz', model: 'ZEN04', name_by_user: 'Secret plug' },
-    { id: 'zw-dev-7', identifiers: [['zwave_js', '4000000001-7']], config_entries: ['zw1'], area_id: null, manufacturer: 'Yale', model: 'YRD256' },
-  ],
-  status: { client: { ws_server_url: 'ws://zwave:3000', driver_version: '15.0.0', server_version: '3.0.0' }, controller: { home_id: 4000000001, sdk_version: '7.22.1', supports_long_range: true,
-    nodes: [{ node_id: 1, is_controller_node: true }, { node_id: 5, is_controller_node: false, is_routing: true }, { node_id: 7, is_controller_node: false, is_routing: false }] } },
-  stats: { 'zw-dev-5': { lwr: { protocol_data_rate: 3, rssi: -55, repeater_rssi: [], repeaters: [], route_failed_between: null } },
-    'zw-dev-7': { lwr: { protocol_data_rate: 2, rssi: -81, repeater_rssi: [-60], repeaters: ['zw-dev-5'], route_failed_between: null } } },
-};
-const z2mMap = { data: { type: 'raw', routes: true, value: { nodes: [{ ieeeAddr: '0x00124b0000000001', friendlyName: 'Coordinator', type: 'Coordinator', networkAddress: 0 },
-  { ieeeAddr: '0x0017880100000002', friendlyName: 'Secret lamp', type: 'Router', networkAddress: 4660, modelID: 'LCT015' }],
-  links: [{ source: { ieeeAddr: '0x0017880100000002', networkAddress: 4660 }, target: { ieeeAddr: '0x00124b0000000001', networkAddress: 0 }, linkquality: 170, depth: 1, routes: [] }] } }, status: 'ok' };
+// Z-Wave JS: a synthetic network (test/fixtures/zwave-synthetic.json). Zigbee2MQTT: the ZHA fixture written as Z2M's
+// raw network map would report it (each neighbour entry a link from the neighbour to the reporting device).
+const x = (ieee) => '0x' + ieee.replace(/:/g, '');
+const num = (v) => (typeof v === 'number' ? v : parseInt(String(v), 16));
+const REL = ['Parent', 'Child', 'Sibling', 'None', 'PreviousChild'];
+const z2mMap = { data: { type: 'raw', routes: true, value: {
+  nodes: zha.map((d) => ({ ieeeAddr: x(d.ieee), friendlyName: d.user_given_name || d.name, type: d.device_type, networkAddress: num(d.nwk), modelID: d.model, lastSeen: Date.now() - 60000 })),
+  links: zha.flatMap((d) => (d.neighbors || []).map((nb, i) => ({ source: { ieeeAddr: x(nb.ieee) }, target: { ieeeAddr: x(d.ieee), networkAddress: num(d.nwk) },
+    linkquality: Number(nb.lqi), lqi: Number(nb.lqi), depth: Number(nb.depth || 0), relationship: Math.max(0, REL.indexOf(nb.relationship)),
+    routes: i === 0 ? (d.routes || []).map((r) => ({ destinationAddress: num(r.dest_nwk), nextHop: num(r.next_hop), status: r.route_status === 'Active' ? 'ACTIVE' : 'INACTIVE' })) : [] }))),
+} }, status: 'ok' };
 const subs = new Set();
-const emit = (pred, m) => setTimeout(() => { for (const s of subs) if (pred(s.msg)) s.cb(m); }, 20);
+const emit = (pred, m, ms = 20) => setTimeout(() => { for (const s of subs) if (pred(s.msg)) s.cb(m); }, ms);
 window.hass = {
   language: q.get('lang') || 'en',
   locale: { language: q.get('lang') || 'en' },
@@ -72,6 +68,9 @@ window.hass = {
     switch (msg.type) {
       case 'zha/devices': { if (slow === 'zigbee') await gate; if (fail === 'zigbee') throw { code: 'unknown_command', message: 'Unknown command.' }; if (empty.includes('zigbee')) return []; const d = structuredClone(zha); window.tZha = performance.now(); return d; }
       case 'zha/topology/update': return null;
+      case 'zha/network/settings': return { settings: { network_info: { channel: Number(q.get('zchannel') || 15) } } };
+      case 'zwave_js/rebuild_node_routes': window.lastAction = msg; return true;
+      case 'zwave_js/begin_rebuilding_routes': window.lastAction = msg; return true;
       case 'matter/ping_node': window.lastAction = msg; return { 'fd00::1': true, 'fe80::1': false };
       case 'matter/interview_node': window.lastAction = msg; return null;
       case 'config/area_registry/list': return reg.areas;
@@ -82,7 +81,7 @@ window.hass = {
       case 'call_service':
         window.lastAction = msg;
         if (msg.domain === 'mqtt' && msg.service_data.topic === 'zigbee2mqtt/bridge/request/networkmap')
-          emit((m) => m.topic === 'zigbee2mqtt/bridge/response/networkmap', { topic: 'zigbee2mqtt/bridge/response/networkmap', payload: JSON.stringify(z2mMap) });
+          emit((m) => m.topic === 'zigbee2mqtt/bridge/response/networkmap', { topic: 'zigbee2mqtt/bridge/response/networkmap', payload: JSON.stringify(z2mMap) }, Number(q.get('z2mdelay') || 20));
         return null;
       case 'otbr/info': if (slow === 'thread') await gate; return { otbr: { extended_address: thread.otbr.extended_address, channel: thread.otbr.channel } };
       case 'matter/node_diagnostics': {
@@ -103,7 +102,7 @@ window.hass = {
       subs.add(s);
       if (msg.type === 'zwave_js/subscribe_node_statistics') setTimeout(() => cb({ event: 'statistics updated', source: 'node', commands_tx: 10, rssi: -60, ...zw.stats[msg.device_id] }), 10);
       if (msg.type === 'zwave_js/subscribe_controller_statistics') setTimeout(() => cb({ event: 'statistics updated', source: 'controller', messages_tx: 5 }), 10);
-      if (msg.type === 'mqtt/subscribe' && msg.topic === '+/bridge/info') setTimeout(() => cb({ topic: 'zigbee2mqtt/bridge/info', payload: JSON.stringify({ version: '2.6.0', coordinator: { type: 'EmberZNet', ieee_address: '0x00124b0000000001' } }) }), 10);
+      if (msg.type === 'mqtt/subscribe' && msg.topic === '+/bridge/info') setTimeout(() => cb({ topic: 'zigbee2mqtt/bridge/info', payload: JSON.stringify({ version: '2.6.0', coordinator: { type: 'EmberZNet', ieee_address: x(zha[0].ieee) }, network: { channel: 20, pan_id: 1234 } }) }), 10);
       return () => subs.delete(s);
     },
   },
@@ -128,6 +127,11 @@ if (!q.get('nolive')) {
   window.hass.entities = ents;
   window.hass.states = states;
 }
+// ?wifi=3: an ESPHome-style Wi-Fi channel sensor (1.4 overlap hint).
+if (q.get('wifi')) window.hass.states['sensor.espsomfy1_wi_fi_channel'] = { entity_id: 'sensor.espsomfy1_wi_fi_channel', state: q.get('wifi'), attributes: { friendly_name: 'ESPSomfy1 Wi-Fi channel' } };
+// ?z2mcache=1: a Zigbee2MQTT map already scanned (as the card stores it); otherwise the card starts with none.
+if (!q.get('z2mcache')) Object.keys(localStorage).filter((k) => k.startsWith('mesh-network-card:z2m:')).forEach((k) => localStorage.removeItem(k));
+if (!q.get('keephistory')) localStorage.removeItem('mesh-network-card:history:v1');
 // A device's entities turn unavailable (up=false) or come back, as a state_changed event would do in HA.
 window.setAvailable = (deviceId, up) => {
   const states = { ...window.hass.states };

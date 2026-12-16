@@ -51,7 +51,7 @@ const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => {
   else m.set(k, [v]);
 };
 
-export function computeTopology(g: MeshGraph, cfg: Pick<CardConfig, 'zigbee'>): Topology {
+export function computeTopology(g: MeshGraph, cfg: Pick<CardConfig, 'zigbee'> & Partial<Pick<CardConfig, 'zwave' | 'thread'>>): Topology {
   const N = g.nodes;
   const roots = new Set(g.rootIds);
   const isRouter = (id: string) => N.get(id)?.role === 'router';

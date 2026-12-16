@@ -1,27 +1,33 @@
 # Mesh Network Card
 
-A Home Assistant dashboard card that shows your **Zigbee** (ZHA) and **Thread** (Matter) mesh networks in one place.
+A Home Assistant dashboard card that shows your **Zigbee** (ZHA or Zigbee2MQTT), **Thread** (Matter) and **Z-Wave** (Z-Wave JS)
+mesh networks in one place.
 
 <img src="images/dark-both-circle.png" alt="Both mode in Home Assistant's dark theme: Zigbee routers on the outer ring, Thread routers as hexagons on the inner ring, network overview on the right" width="720">
 
 - **Tree**, **circle** and **areas** views, by floor and area.
-- Each router's real uplink: from the coordinator's route table on Zigbee and from each node's own route table on Thread. Inferred links are marked.
-- Link quality on one colour scale, with the raw LQI and RSSI always shown.
+- Each router's real uplink: from the coordinator's route table on Zigbee, from each node's own route table on Thread, and from
+  each node's last working route on Z-Wave (with the route before it as a backup). Inferred links are marked.
+- Link quality on one colour scale per network, with the raw LQI or RSSI always shown, and the last 7 days of each uplink as a
+  sparkline (kept in your browser).
+- A warning when your Zigbee or Thread channel overlaps a busy 2.4 GHz Wi-Fi channel, with the channels that are clear of it.
+- Matter device types on Thread nodes, and Matter devices on Wi-Fi or Ethernet listed apart from the mesh.
 - Backup links, end devices per parent, devices without a parent.
 - Offline devices turn grey as soon as Home Assistant marks them unavailable, with how long they have been gone.
 - Search by name, model, area or floor. Routers that have reached their end-device limit are marked.
 - Why a link is weak, what a router's failure would cut off, the single points of failure, and where another router would help.
-- Device actions for administrators: Identify and Reconfigure (Zigbee), Ping and Re-interview (Matter), and a firmware-update badge.
+- Device actions for administrators: Identify and Reconfigure (Zigbee), Ping and Re-interview (Matter), Ping and Rebuild routes
+  (Z-Wave, per node or for the whole network), and a firmware-update badge.
 - A compact health tile for any dashboard that opens the full card.
 - Weak-link and floor filters, and route tracing: select a node to see its path to the coordinator or border router.
 - A warning when Thread routers report different partitions.
-- **Both** mode: Zigbee on the outer ring, Thread on the inner, on the same floor sectors.
+- **Both** mode: Zigbee on the outer ring, Thread on the inner, on the same floor sectors. Z-Wave nodes are squares.
 - Follows your theme, light and dark. Phone layout with bottom sheets. Keyboard navigation. English and Greek.
 - Finds your networks by itself from the integrations you have loaded, and says what it needs when it finds none.
 - Visual editor.
 
-Z-Wave (Z-Wave JS) and Zigbee2MQTT are planned. The card already notices them, and you can help: see [Help add Z-Wave and Zigbee2MQTT](#help-add-z-wave-and-zigbee2mqtt).
-What comes next is decided by votes: see [Ideas and suggestions](#ideas-and-suggestions).
+Z-Wave and Zigbee2MQTT are new in 1.4 and were built against test networks, not yet live ones. If either looks wrong on yours,
+see [Report a wrong map](#report-a-wrong-map). What comes next is decided by votes: see [Ideas and suggestions](#ideas-and-suggestions).
 
 ## Screenshots
 
@@ -41,7 +47,10 @@ On a phone:
 
 - Home Assistant 2026.10 or later.
 - An **administrator** account: Home Assistant only gives the Zigbee topology and the Thread diagnostics to administrators. Other users see a message instead.
-- Zigbee: the ZHA integration. Thread: the Matter integration with the Matter Server app, plus the OpenThread Border Router app for the border router.
+- Zigbee: the ZHA integration, or Zigbee2MQTT with Home Assistant's MQTT integration. Thread: the Matter integration with the
+  Matter Server app, plus the OpenThread Border Router app for the border router. Z-Wave: the Z-Wave JS integration.
+- Zigbee2MQTT draws nothing until you press **Scan network** once: the network map makes the bridge query every router and
+  takes a few minutes, so the card never asks for it by itself. The last map is kept in the browser.
 
 The card needs no setup to find them: it looks at the integrations Home Assistant has loaded. With none it can draw, it shows what it needs instead of an error. A network whose integration is loaded but has no devices yet gets no tab, only a note. An integration added later is picked up without reloading the page.
 
@@ -75,8 +84,8 @@ height: fill
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `networks` | found automatically | `zigbee`, `thread` or both. Leave it out to let the card find them (recommended). When you set it, networks with no devices show a message instead of being hidden. |
-| `default_network` | `both` if two | Network shown first: `zigbee`, `thread` or `both`. |
+| `networks` | found automatically | Any of `zigbee`, `thread`, `zwave`. Leave it out to let the card find them (recommended). When you set it, networks with no devices show a message instead of being hidden. |
+| `default_network` | `both` if two or more | Network shown first: `zigbee`, `thread`, `zwave` or `both`. |
 | `default_view` | `tree` | `tree`, `circle` or `map` (the areas view). |
 | `layout` | `full` | `full`, or `compact`: a small health tile that opens the full card when tapped. |
 | `tap_path` | none | With `layout: compact`, open this dashboard path (such as `/lovelace/mesh`) instead of a popup. |
@@ -88,30 +97,37 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about planned networks and integrations without devices, and the sample button), `search`. |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample button), `search`. |
+| `wifi_channels` | `[]` | Your 2.4 GHz Wi-Fi channels (1–14), for the overlap hint. The card also reads sensors named `sensor.*wifi_channel` or `sensor.*wi_fi_channel`, as ESPHome devices have. |
 | `language` | user's | `en` or `el`. |
 | `zigbee.good_lqi` | `150` | LQI from which a link is good. |
 | `zigbee.weak_lqi` | `80` | LQI below which a link is weak. |
 | `zigbee.min_lqi` | `40` | Backup links below this LQI are not drawn. |
 | `zigbee.rescan_delay` | `120` | Seconds to wait after **Rescan** before reloading. |
 | `zigbee.max_children` | `16` | End devices a router takes before it is marked as at its limit. Check your routers' data sheets: many take fewer. |
+| `zigbee.source` | `auto` | `zha`, `zigbee2mqtt`, or `auto`: ZHA if it is loaded, otherwise Zigbee2MQTT. |
+| `zigbee.z2m_topic` | found | Zigbee2MQTT base topic, if it is not `zigbee2mqtt` and the card does not find it. |
 | `thread.min_lqi` | `1` | Backup links below this link quality (0–3) are not drawn. |
 | `thread.max_children` | `10` | End devices a Thread router takes before it is marked as at its limit (OpenThread's default). |
 | `thread.border_router_name` | `Border router` | Name shown for the border router. |
 | `thread.border_router_area` | none | Area id that places the border router on a floor. |
 | `thread.border_router_extaddr` | detected | The border router's extended address, if it is not detected. |
+| `zwave.good_rssi` | `-75` | RSSI (dBm) from which a link is good. |
+| `zwave.weak_rssi` | `-88` | RSSI (dBm) below which a link is weak. |
+| `zwave.min_rssi` | `-95` | Backup routes below this RSSI are not drawn. |
+| `zwave.max_children` | `16` | Nodes behind a repeater before it is marked as busy. |
+| `zwave.concurrency` | `4` | Nodes asked for their statistics at the same time while loading. |
 
 Unknown options are ignored with a console warning.
 
-## Help add Z-Wave and Zigbee2MQTT
+## Report a wrong map
 
-Support for these networks will be built and tested against real networks, and Aida's Home, where the card is developed, has
-neither. If you run Z-Wave JS or Zigbee2MQTT, you can help in a minute:
+Z-Wave and Zigbee2MQTT were built against test networks: Aida's Home, where the card is developed, has neither. If the map of
+yours looks wrong, you can help in a minute:
 
-1. Add the card with an administrator account and leave **Networks** empty, so it finds your networks itself.
-2. Under the summary (or in the card's message if you have no ZHA or Matter), press **Download Z-Wave sample** or
-   **Download Zigbee2MQTT sample**. For Zigbee2MQTT the card asks the bridge for a network map, which scans the mesh and can take
-   a few minutes.
+1. With an administrator account, open **Map looks wrong? Send an anonymised sample** under the summary.
+2. Press **Download Z-Wave sample** or **Download Zigbee2MQTT sample**. For Zigbee2MQTT the card asks the bridge for a network
+   map, which scans the mesh and can take a few minutes.
 3. Open a [Network sample](https://github.com/gekoul/mesh-network-card/issues/new?template=network-sample.yml) issue and attach
    the file.
 
@@ -124,13 +140,7 @@ anywhere: the file is saved in your browser and you decide whether to share it.
 Ideas for the card live in [GitHub Discussions → Ideas](https://github.com/gekoul/mesh-network-card/discussions/categories/ideas), where anyone can upvote them. The most-voted ones are built
 first. The roadmap is already there, one post per idea:
 
-- [Z-Wave support](https://github.com/gekoul/mesh-network-card/discussions/5) and
-  [Zigbee2MQTT support](https://github.com/gekoul/mesh-network-card/discussions/6)
-- [Network health summary and single points of failure](https://github.com/gekoul/mesh-network-card/discussions/7)
-- [Matter names on Thread nodes, and Matter devices on Wi-Fi or Ethernet](https://github.com/gekoul/mesh-network-card/discussions/8)
-- [Link-quality history](https://github.com/gekoul/mesh-network-card/discussions/9),
-  [Wi-Fi and Zigbee channel overlap check](https://github.com/gekoul/mesh-network-card/discussions/10),
-  [Place devices on a floor plan](https://github.com/gekoul/mesh-network-card/discussions/11),
+- [Place devices on a floor plan](https://github.com/gekoul/mesh-network-card/discussions/11),
   [Starter guide for a new mesh](https://github.com/gekoul/mesh-network-card/discussions/12)
 
 Upvote the ones you want, or [start a new idea](https://github.com/gekoul/mesh-network-card/discussions/new?category=ideas).

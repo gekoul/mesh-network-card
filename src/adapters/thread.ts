@@ -1,5 +1,5 @@
 // Thread adapter (spec §4.4), through the Matter integration. fetchThread does the I/O; normaliseThread is pure.
-import type { Kind, MeshGraph, MeshLink, MeshNode, MeshRoute, Partition } from '../model';
+import type { Kind, MeshGraph, MeshLink, MeshNode, MeshRoute, OtherNode, Partition } from '../model';
 import { linkKey } from '../model';
 import { labelFor, prefixOf } from '../naming';
 import { quality } from '../quality';
@@ -28,6 +28,8 @@ export interface ThreadNodeRaw {
   macAddress?: string;
   /** matter/node_diagnostics node_type, e.g. "sleepy_end_device". */
   nodeType?: string | null;
+  /** matter/node_diagnostics network_type: thread, wifi, ethernet or unknown (1.4). */
+  networkType?: string | null;
 }
 
 export interface ThreadRaw {
@@ -99,12 +101,12 @@ export async function fetchThread(hass: HomeAssistant, cfg: Pick<CardConfig, 'th
     const nodes: Record<string, ThreadNodeRaw | null> = {};
     await pool(mdevs, cfg.thread.concurrency, async (d) => {
       const [nd, dg] = await Promise.all([
-        hass.callWS<{ available?: boolean; mac_address?: string; node_type?: string }>({ type: 'matter/node_diagnostics', device_id: d.id }).catch(() => null),
+        hass.callWS<{ available?: boolean; mac_address?: string; node_type?: string; network_type?: string }>({ type: 'matter/node_diagnostics', device_id: d.id }).catch(() => null),
         hass.callApi ? hass.callApi<any>('GET', `diagnostics/config_entry/${entry.entry_id}/device/${d.id}`).catch(() => null) : Promise.resolve(null),
       ]);
       const node = dg?.data?.node ?? dg?.data?.data?.node;
       if (!nd && !node) { nodes[d.id] = null; return; }
-      nodes[d.id] = { available: nd?.available ?? node?.available ?? false, attributes: node?.attributes ?? {}, macAddress: nd?.mac_address, nodeType: nd?.node_type ?? null };
+      nodes[d.id] = { available: nd?.available ?? node?.available ?? false, attributes: node?.attributes ?? {}, macAddress: nd?.mac_address, nodeType: nd?.node_type ?? null, networkType: nd?.network_type ?? null };
     });
     let brs = otbr ? Object.values(otbr).map((b) => b.extended_address).filter((x): x is string => !!x) : [];
     if (!brs.length && cfg.thread.border_router_extaddr) brs = ([] as string[]).concat(cfg.thread.border_router_extaddr);
@@ -114,7 +116,54 @@ export async function fetchThread(hass: HomeAssistant, cfg: Pick<CardConfig, 'th
   }
 }
 
+/** Matter device types (Descriptor cluster 0x1D, DeviceTypeList) the card names; infrastructure types are left out. */
+export const MATTER_TYPES: Record<number, string> = {
+  0x000a: 'Door lock', 0x000e: 'Bridge', 0x000f: 'Generic switch', 0x0015: 'Contact sensor', 0x0022: 'Speaker', 0x0023: 'Casting video player',
+  0x0027: 'Mode select', 0x0028: 'Video player', 0x002b: 'Fan', 0x002c: 'Air quality sensor', 0x002d: 'Air purifier',
+  0x0041: 'Water freeze detector', 0x0042: 'Water valve', 0x0043: 'Water leak detector', 0x0044: 'Rain sensor',
+  0x0070: 'Refrigerator', 0x0072: 'Room air conditioner', 0x0073: 'Laundry washer', 0x0074: 'Robot vacuum', 0x0075: 'Dishwasher',
+  0x0076: 'Smoke/CO alarm', 0x007c: 'Laundry dryer', 0x0091: 'Thread border router',
+  0x0100: 'On/off light', 0x0101: 'Dimmable light', 0x0103: 'On/off light switch', 0x0104: 'Dimmer switch', 0x0105: 'Colour dimmer switch',
+  0x0106: 'Light sensor', 0x0107: 'Occupancy sensor', 0x010a: 'On/off plug', 0x010b: 'Dimmable plug', 0x010c: 'Colour temperature light',
+  0x010d: 'Extended colour light', 0x0202: 'Window covering', 0x0300: 'Heating/cooling unit', 0x0301: 'Thermostat',
+  0x0302: 'Temperature sensor', 0x0305: 'Pressure sensor', 0x0306: 'Flow sensor', 0x0307: 'Humidity sensor', 0x0510: 'Electrical sensor',
+  0x050c: 'EV charger',
+};
+const TYPE_KIND: Record<number, Kind> = {
+  0x0100: 'bulb', 0x0101: 'bulb', 0x010c: 'bulb', 0x010d: 'bulb', 0x010a: 'plug', 0x010b: 'plug', 0x0107: 'motion', 0x0015: 'door',
+  0x0043: 'leak', 0x0076: 'smoke', 0x0302: 'temp', 0x0307: 'temp', 0x000f: 'button', 0x0103: 'button', 0x0104: 'button', 0x0105: 'button',
+};
+
+/** Device type ids from every endpoint's DeviceTypeList ("<endpoint>/29/0": [{"0": type, "1": revision}]), endpoint order. */
+export function matterTypeIds(a: Record<string, unknown>): number[] {
+  const out: number[] = [];
+  const eps = Object.keys(a).filter((k) => /^\d+\/29\/0$/.test(k)).sort((x, y) => parseInt(x) - parseInt(y));
+  for (const k of eps) {
+    const list = a[k];
+    if (!Array.isArray(list)) continue;
+    for (const e of list) {
+      const id = Number((e as Record<string, unknown>)?.['0'] ?? (e as Record<string, unknown>)?.deviceType);
+      if (Number.isFinite(id) && !out.includes(id)) out.push(id);
+    }
+  }
+  return out;
+}
+export const matterTypes = (a: Record<string, unknown>) => matterTypeIds(a).map((id) => MATTER_TYPES[id]).filter((x): x is string => !!x);
+
+/** Wi-Fi or Ethernet Matter devices, from node_diagnostics or, failing that, which diagnostics cluster the node has. */
+export function transportOf(o: ThreadNodeRaw | null | undefined): 'thread' | 'wifi' | 'ethernet' | 'unknown' {
+  const t = String(o?.networkType ?? '').toLowerCase();
+  if (t === 'thread' || t === 'wifi' || t === 'ethernet') return t;
+  const keys = Object.keys(o?.attributes ?? {});
+  if (keys.some((k) => k.startsWith('0/53/'))) return 'thread';
+  if (keys.some((k) => k.startsWith('0/54/'))) return 'wifi';
+  if (keys.some((k) => k.startsWith('0/55/'))) return 'ethernet';
+  return 'unknown';
+}
+
 function threadKind(deviceId: string, raw: ThreadRaw): Kind {
+  const tk = matterTypeIds(raw.nodes[deviceId]?.attributes ?? {}).map((t) => TYPE_KIND[t]).find(Boolean);
+  if (tk) return tk;
   const ents = (raw.entities ?? []).filter((e) => e.device_id === deviceId).map((e) => e.entity_id);
   if (ents.some((e) => e.startsWith('light.'))) return 'bulb';
   if (ents.some((e) => e.startsWith('switch.'))) return 'plug';
@@ -146,12 +195,20 @@ export function normaliseThread(raw: ThreadRaw, reg: Registries, cfg: Pick<CardC
   });
   if (!brExts.length) warnings.push('No Thread border router found (OTBR not loaded; set thread.border_router_extaddr)');
 
-  // Matter devices.
+  // Matter devices. Those on Wi-Fi or Ethernet are listed apart (1.4).
   const nodeType = new Map<string, string | null>();
+  const others: OtherNode[] = [];
   for (const d of raw.devices) {
     const o = raw.nodes[d.id];
     const id = `thread:${d.id}`;
     const name = d.name_by_user || d.name || 'Matter device';
+    const tr = transportOf(o);
+    if (tr === 'wifi' || tr === 'ethernet') {
+      const { area, floor } = reg.area(d.area_id);
+      others.push({ id, name, label: labelFor(name, [d.id], cfg.labels), deviceId: d.id, transport: tr, available: !!o?.available, area, floor,
+        matterTypes: matterTypes(o?.attributes ?? {}), model: d.model ?? undefined, manufacturer: d.manufacturer ?? undefined });
+      continue;
+    }
     const a = (o?.attributes ?? {}) as Record<string, unknown>;
     attrs.set(id, a);
     nodeType.set(id, o?.nodeType ?? null);
@@ -163,6 +220,7 @@ export function normaliseThread(raw: ThreadRaw, reg: Registries, cfg: Pick<CardC
       area, floor, available: !!o?.available, kind: threadKind(d.id, raw),
       roleDetail: role != null ? ROLE[Number(role)] ?? String(role) : o?.nodeType ? String(o.nodeType).replace(/_/g, ' ') : 'unknown',
       model: d.model ?? undefined, manufacturer: d.manufacturer ?? undefined,
+      matterTypes: matterTypes(a),
       hasNeighbourTable: Array.isArray(a['0/53/7']),
       thread: {
         extAddress: o?.macAddress ? normExt(o.macAddress) : undefined,
@@ -353,6 +411,7 @@ export function normaliseThread(raw: ThreadRaw, reg: Registries, cfg: Pick<CardC
       name: (first?.['0/53/2'] as string | undefined) ?? undefined,
       partitions: [...parts.values()],
     },
+    others: others.sort((x, y) => x.label.localeCompare(y.label)),
     fetchedAt: new Date(),
     warnings,
   };
