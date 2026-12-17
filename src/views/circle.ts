@@ -19,7 +19,7 @@ export function renderCircle(views: NetView[], c: ViewCtx, W: number, H: number)
   const dim = (v: NetView, id: string) => (focus ? !related.has(id) : filtering(c) && !matches(v, id, c, c.cfg));
   const R0 = L.radii[0];
   const dual = views.length > 1;
-  const nameR = dual ? L.radii[1] * 0.62 : c.phone ? R0 * 0.58 : R0 - 30;
+  const nameR = dual ? L.radii[L.radii.length - 1] * (views.length > 2 ? 0.55 : 0.62) : c.phone ? R0 * 0.58 : R0 - 30;
   // One group per layer, nodes keyed by id: hover adds backup lines without re-creating the nodes under the cursor.
   const base: SVGTemplateResult[] = [];
   const rings: { backups: SVGTemplateResult[]; uplinks: SVGTemplateResult[]; dots: SVGTemplateResult[]; labels: SVGTemplateResult[]; nodes: [string, SVGTemplateResult][] }[] = [];

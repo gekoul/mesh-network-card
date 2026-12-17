@@ -3,7 +3,7 @@
 A Home Assistant dashboard card that shows your **Zigbee** (ZHA or Zigbee2MQTT), **Thread** (Matter) and **Z-Wave** (Z-Wave JS)
 mesh networks in one place.
 
-<img src="images/dark-both-circle.png" alt="Both mode in Home Assistant's dark theme: Zigbee routers on the outer ring, Thread routers as hexagons on the inner ring, network overview on the right" width="720">
+<img src="images/dark-all-circle.png" alt="All networks in Home Assistant's dark theme: Zigbee routers on the outer ring, Thread routers as hexagons on the middle ring, Z-Wave nodes as squares on the inner ring, the network overview with its counts on the right" width="720">
 
 - **Tree**, **circle** and **areas** views, by floor and area.
 - Each router's real uplink: from the coordinator's route table on Zigbee, from each node's own route table on Thread, and from
@@ -21,7 +21,10 @@ mesh networks in one place.
 - A compact health tile for any dashboard that opens the full card.
 - Weak-link and floor filters, and route tracing: select a node to see its path to the coordinator or border router.
 - A warning when the Thread network may be split: online nodes with no link into the border router's partition.
-- **Both** mode: Zigbee on the outer ring, Thread on the inner, on the same floor sectors. Z-Wave nodes are squares.
+- **All** networks at once: one ring per network on the same floor sectors, Zigbee outside (circles), Thread inside it
+  (hexagons), Z-Wave innermost (squares). With two networks the switch says **Both**.
+- A top bar that keeps the **Network** choice (Zigbee, Thread, Z-Wave, All) apart from the **View** choice (Tree, Circle, Areas),
+  and a side panel that opens each network with its routers, end devices, weak uplinks and offline devices.
 - Follows your theme, light and dark. Phone layout with bottom sheets. Keyboard navigation. English and Greek.
 - Finds your networks by itself from the integrations you have loaded, and says what it needs when it finds none.
 - Visual editor.
@@ -31,7 +34,7 @@ see [Report a wrong map](#report-a-wrong-map). What comes next is decided by vot
 
 ## Screenshots
 
-*Rendered from the sanitised test fixtures (generic names), in Home Assistant's default themes.*
+*Rendered from the sanitised test fixtures (generic names; Z-Wave is a synthetic network), in Home Assistant's default themes.*
 
 | Light theme · Zigbee tree, a router selected |
 | --- |
@@ -39,9 +42,9 @@ see [Report a wrong map](#report-a-wrong-map). What comes next is decided by vot
 
 On a phone:
 
-| Tree, a router selected | Thread circle | Both networks, tree |
+| Tree, a router selected | Thread circle | All networks, tree |
 | --- | --- | --- |
-| <img src="images/phone-tree-light.png" alt="Phone, light theme: Zigbee tree with a router selected and its details in a bottom sheet" width="230"> | <img src="images/phone-thread-circle-dark.png" alt="Phone, dark theme: Thread circle by floor" width="230"> | <img src="images/phone-both-tree-light.png" alt="Phone, light theme: Zigbee and Thread summaries and the tree" width="230"> |
+| <img src="images/phone-tree-light.png" alt="Phone, light theme: Zigbee tree with a router selected; why its link is weak, its path and link reports in a bottom sheet" width="230"> | <img src="images/phone-thread-circle-dark.png" alt="Phone, dark theme: Thread circle by floor" width="230"> | <img src="images/phone-all-tree-light.png" alt="Phone, light theme: the Zigbee, Thread and Z-Wave summaries and the tree" width="230"> |
 
 ## Requirements
 
@@ -74,18 +77,20 @@ It finds the networks you have and starts on the tree view. For a full-height pa
 
 ```yaml
 type: custom:mesh-network-card
-networks: [zigbee, thread]
-default_network: both
+networks: [zigbee, thread, zwave]
+default_network: all
 default_view: circle
 height: fill
 ```
+
+`networks` can be left out here too: the card then shows every network it finds.
 
 ### Options
 
 | Option | Default | Description |
 | --- | --- | --- |
 | `networks` | found automatically | Any of `zigbee`, `thread`, `zwave`. Leave it out to let the card find them (recommended). When you set it, networks with no devices show a message instead of being hidden. |
-| `default_network` | `both` if two or more | Network shown first: `zigbee`, `thread`, `zwave` or `both`. |
+| `default_network` | `all` if two or more | Network shown first: `zigbee`, `thread`, `zwave`, or `all` for every network at once. `both`, the name before 1.5.1, still works and means the same. |
 | `default_view` | `tree` | `tree`, `circle` or `map` (the areas view). |
 | `layout` | `full` | `full`, or `compact`: a small health tile that opens the full card when tapped. |
 | `tap_path` | none | With `layout: compact`, open this dashboard path (such as `/lovelace/mesh`) instead of a popup. |
