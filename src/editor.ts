@@ -30,6 +30,7 @@ export function editorValue(original: Raw, form: Raw): Raw {
       continue;
     }
     if (k === 'wifi_channels' && Array.isArray(v)) v = v.map(Number);
+    if (k === 'default_network' && v === 'all' && original[k] === 'both') v = 'both'; // unchanged: keep the user's word
     const dflt = (DEFAULTS as Raw)[k];
     const empty = v === undefined || v === '' || (Array.isArray(v) && !v.length);
     if (k in original ? empty : empty || same(v, dflt)) delete out[k];
@@ -44,6 +45,7 @@ export function formData(config: Raw): Raw {
   for (const s of SUBS) d[s] = { ...DEFAULTS[s], ...(config[s] ?? {}) };
   if (d.networks === null) delete d.networks;
   if (d.default_network === null) delete d.default_network;
+  if (d.default_network === 'both') d.default_network = 'all'; // 1.5.1: the editor writes "all"; "both" still works
   d.wifi_channels = (Array.isArray(d.wifi_channels) ? d.wifi_channels : []).map(String);
   if (d.zigbee.z2m_topic === null) delete d.zigbee.z2m_topic;
   return d;
@@ -60,7 +62,7 @@ export function editorSchema(t: Localize, detected: string[]) {
       type: 'grid',
       name: '',
       schema: [
-        { name: 'default_network', selector: { select: { mode: 'dropdown', options: opts(t, [...nets, ...(nets.length > 1 ? ['both'] : [])]) } } },
+        { name: 'default_network', selector: { select: { mode: 'dropdown', options: [...opts(t, nets), ...(nets.length > 1 ? [{ value: 'all', label: t(nets.length > 2 ? 'all' : 'both') }] : [])] } } },
         { name: 'default_view', selector: { select: { mode: 'dropdown', options: opts(t, ['tree', 'circle', 'map']) } } },
         { name: 'layout', selector: { select: { mode: 'dropdown', options: opts(t, ['full', 'compact'], 'lay_') } } },
         { name: 'tap_path', selector: { text: {} } },

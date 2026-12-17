@@ -35,3 +35,20 @@ test('the overview opens each network with routers, end devices, weak and offlin
   await expect(z.locator('.stats .warnv')).toHaveCount(1);
   await expect(z.locator('.stats .badv')).toHaveCount(1);
 });
+
+test('circle with all three networks: a ring each, Z-Wave innermost (1.5.1)', async ({ page }) => {
+  await load(page, { default_network: 'all', default_view: 'circle' }, '&components=zha,matter,zwave_js');
+  await settled(page);
+  expect(await inCard(page, 'svg.circle circle.guide').count()).toBe(3);
+  const r = await inCard(page, 'svg.circle').evaluate((svg) => {
+    const g = [...svg.querySelectorAll('circle.guide')].map((c) => Number(c.getAttribute('r')));
+    const cx = Number(svg.querySelector('circle.guide')!.getAttribute('cx')), cy = Number(svg.querySelector('circle.guide')!.getAttribute('cy'));
+    const sq = [...svg.querySelectorAll('.node rect.shape')].map((n) => {
+      const b = (n as SVGGraphicsElement).getBBox();
+      return Math.hypot(b.x + b.width / 2 - cx, b.y + b.height / 2 - cy);
+    });
+    return { g, sq };
+  });
+  expect(r.sq.length).toBeGreaterThan(2);
+  for (const d of r.sq) expect(Math.abs(d - Math.min(...r.g))).toBeLessThan(2);
+});

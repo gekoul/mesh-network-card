@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.1 (2026-12-17)
+
+### Fixes
+- **Circle with all three networks:** Z-Wave now has its own ring, inside Thread's. Before, with Zigbee, Thread and Z-Wave shown
+  together, the Z-Wave nodes had no ring and were drawn in the corner of the view.
+- **`default_network: all`** shows every network at once. `both`, the name from when there were two networks, still works and
+  means the same. The visual editor writes `all`, labelled **All** with three networks and **Both** with two, and leaves an
+  existing `both` as it is.
+
+### Docs
+- README: the example config uses three networks and `all`; the feature list describes the rings and the new top bar and side
+  panel; new screenshots (all networks in the circle, the phone tree with all networks) replace the 1.0 ones.
+
 ## 1.5.0 (2026-12-16)
 
 ### Clearer top bar and side panel

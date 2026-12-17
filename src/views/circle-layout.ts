@@ -40,7 +40,7 @@ export function ringMembers(v: NetView): { floorId: string; name: string; colorI
 
 export function layoutRings(views: NetView[], W: number, H: number, o: LayoutOpts): RingLayout {
   const dual = views.length > 1;
-  const maxDots = o.phone ? 3 : dual ? 4 : 5;
+  const maxDots = o.phone || views.length > 2 ? 3 : dual ? 4 : 5;
   const members = views.map(ringMembers);
   // Shared floor spans: each floor gets the width of its busiest ring.
   const floors = new Map<string, { name: string; colorIndex: number; w: number }>();
@@ -55,14 +55,16 @@ export function layoutRings(views: NetView[], W: number, H: number, o: LayoutOpt
   const slots = fl.reduce((s, [, f]) => s + f.w + gap, 0) || 1;
   const slot = (2 * Math.PI) / slots;
 
-  const labelChars = views.map((_, i) => (o.phone ? 0 : o.labelChars ?? (dual ? (i === 0 ? 16 : 12) : 22)));
+  const labelChars = views.map((_, i) => (o.phone ? 0 : o.labelChars ?? (dual ? [16, 12, 10][i] ?? 10 : 22)));
   const longest = views.map((v, i) =>
     Math.min(labelChars[i], Math.max(0, ...[...v.g.nodes.values()].filter((n) => n.role !== 'end').map((n) => n.label.length))),
   );
   const margin = 14 + maxDots * 7 + (o.phone ? 6 : longest[0] * 6.4 + 10);
   const cx = W / 2, cy = H / 2;
   const R = Math.max(o.phone ? 90 : 110, Math.min(W, H) / 2 - margin);
-  const radii = dual ? [R, R * 0.56] : [R];
+  // 1.5.1: one ring per network. Three networks (Zigbee, Thread, Z-Wave) get a third, innermost ring; before, the third had no
+  // radius and its nodes were drawn at the corner.
+  const radii = views.length > 2 ? [R, R * 0.62, R * 0.3] : dual ? [R, R * 0.56] : [R];
 
   const nodes = new Map<string, RingNode>();
   const order: string[][] = views.map(() => []);

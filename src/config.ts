@@ -68,8 +68,9 @@ export function normaliseConfig(raw: unknown): Normalised {
     networks = [...new Set(list as Network[])];
   }
 
-  const dn = c.default_network ?? null;
-  if (dn !== null && dn !== 'both' && !NETWORKS.includes(dn)) throw new Error(`default_network must be ${NETWORKS.join(', ')} or both`);
+  // 1.5.1: "all" is the name with three networks; "both" stays accepted and means the same.
+  const dn = c.default_network === 'all' ? 'both' : c.default_network ?? null;
+  if (dn !== null && dn !== 'both' && !NETWORKS.includes(dn)) throw new Error(`default_network must be ${NETWORKS.join(', ')} or all`);
   if (dn && dn !== 'both' && networks && !networks.includes(dn)) throw new Error(`default_network "${dn}" is not in networks`);
 
   const dv = c.default_view ?? DEFAULTS.default_view;
