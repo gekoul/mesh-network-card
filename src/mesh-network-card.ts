@@ -644,7 +644,7 @@ export class MeshNetworkCard extends LitElement {
     </ha-card>`;
   }
 
-  /** For networks the card does not draw yet: an administrator can download an anonymised sample for a GitHub issue. */
+  /** Z-Wave and Zigbee2MQTT: an administrator can download an anonymised sample for a GitHub issue when the map looks wrong. */
   private _sampleBlock(t: Localize) {
     // Z-Wave and Zigbee2MQTT support is new (1.4) and built without real networks: offer a sample to report a wrong map.
     const kinds: SampleKind[] = [

@@ -1,6 +1,6 @@
-// Anonymised network samples (1.1.1): for networks the card does not draw yet (Z-Wave, Zigbee2MQTT), an administrator
-// can download what Home Assistant reports about their mesh and attach it to a GitHub issue. The samples become the
-// test data the support is built against. Only whitelisted fields are kept; names, areas, addresses and the home id
+// Anonymised network samples (since 1.1.1): for Z-Wave and Zigbee2MQTT, drawn since 1.4 but built against test networks, an
+// administrator can download what Home Assistant reports about their mesh and attach it to a GitHub issue when the map looks
+// wrong. The samples become test data for fixing it. Only whitelisted fields are kept; names, areas, addresses and the home id
 // are dropped or replaced by stable pseudonyms (D1, A1, F1, Z1). Nothing is sent anywhere by the card.
 import type { HomeAssistant } from './types';
 
