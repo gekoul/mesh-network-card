@@ -18,11 +18,11 @@ body:
     id: network
     attributes:
       label: Network
-      options: [Zigbee (ZHA), Thread (Matter), Both]
+      options: [Zigbee (ZHA), Zigbee2MQTT, Thread (Matter), Z-Wave (Z-Wave JS), Several]
     validations: { required: true }
   - type: input
     id: stack
-    attributes: { label: Coordinator / border router, description: "e.g. ZBT-2, SkyConnect, Sonoff ZBDongle-E; OpenThread Border Router app 3.5" }
+    attributes: { label: Coordinator / border router, description: "e.g. ZBT-2, SkyConnect, Sonoff ZBDongle-E; OpenThread Border Router app 3.5; Zooz ZST39 LR" }
   - type: input
     id: size
     attributes: { label: Network size, description: "Routers and end devices, roughly" }
