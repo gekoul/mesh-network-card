@@ -1,14 +1,16 @@
 name: Network sample
-description: Share an anonymised sample of your Z-Wave or Zigbee2MQTT network so support can be built and tested against it
+description: Map of your Z-Wave or Zigbee2MQTT network looks wrong? Attach an anonymised sample so it can be reproduced and fixed
 title: "Network sample: "
 labels: [network-sample]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you. The card does not draw Z-Wave or Zigbee2MQTT networks yet. Real samples are what that support will be built and tested against.
+        Thank you. The card draws Z-Wave and Zigbee2MQTT networks, but they were built against test networks, so a real sample is the fastest way to reproduce a map that looks wrong.
 
-        **How to make one:** add the Mesh Network Card (1.1.1 or later) to a dashboard with an administrator account, leave **Networks** empty, and press **Download … sample** under the card's summary. A file named `mesh-sample-<network>-<date>.json` is saved.
+        **How to make one:** with an administrator account, open **Map looks wrong? Send an anonymised sample** under the card's summary (card 1.4.0 or later) and press **Download Z-Wave sample** or **Download Zigbee2MQTT sample**. For Zigbee2MQTT the card asks the bridge for a network map, which can take a few minutes. A file named `mesh-sample-<network>-<date>.json` is saved.
+
+        **This issue needs the file itself.** Typing the firmware or file name into the Sample file box is not enough: drag the `.json` file into that box so GitHub uploads it and shows a link.
 
         **What is in it:** device models and manufacturers, routes and repeaters, signal strength, link speed and counters. Names, areas, floors, IEEE addresses and the Z-Wave home id are removed or replaced by codes like `D1`, `A1`, `Z1`. Open the file before you attach it if you want to check.
   - type: dropdown
@@ -27,7 +29,8 @@ body:
     id: sample
     attributes:
       label: Sample file
-      description: Drag the downloaded `.json` file here.
+      description: "Drag the downloaded `mesh-sample-….json` file into this box (or paste it). Wait until a link to the file appears before you submit."
+      placeholder: "Drop mesh-sample-zigbee2mqtt-YYYY-MM-DD.json here"
     validations: { required: true }
   - type: textarea
     id: notes
