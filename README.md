@@ -19,6 +19,14 @@ mesh networks in one place.
 - Device actions for administrators: Identify and Reconfigure (Zigbee), Ping and Re-interview (Matter), Ping and Rebuild routes
   (Z-Wave, per node or for the whole network), and a firmware-update badge.
 - A compact health tile for any dashboard that opens the full card.
+- **Changed since yesterday:** uplinks that got worse and end devices that moved to another parent, marked in every view and
+  listed in the overview. Devices that keep changing parent are listed as **unstable**, with their parents over 7 days.
+- **Before and after:** save a baseline, change something (move a router, add one), then compare: what got better or worse and
+  which devices have a new parent. The baseline is kept in Home Assistant, so every browser and user sees the same one
+  (administrators save and clear it).
+- **Low batteries** from each device's battery entity, marked and listed, and counted as a reason why a link may be weak.
+- A note when Home Assistant knows only one Thread border router, and an [automation blueprint](#alert-when-a-device-goes-offline)
+  that tells you when a device has been offline for a while.
 - Weak-link and floor filters, and route tracing: select a node to see its path to the coordinator or border router.
 - A warning when the Thread network may be split: online nodes with no link into the border router's partition.
 - **All** networks at once: one ring per network on the same floor sectors, Zigbee outside (circles), Thread inside it
@@ -39,6 +47,10 @@ see [Report a wrong map](#report-a-wrong-map). What comes next is decided by vot
 | Light theme · Zigbee tree, a router selected |
 | --- |
 | <img src="images/light-zigbee-tree.png" alt="Light theme, Zigbee tree with end devices under each router, uplink quality on the right, a selected router's path, link reports and backups in the side panel" width="720"> |
+
+| Dark theme · what changed since yesterday, unstable devices, low batteries |
+| --- |
+| <img src="images/dark-changes.png" alt="Dark theme, Zigbee tree with an amber mark on devices that changed; the side panel lists the baseline button, two routers whose uplink got worse, two sensors with a new parent, one unstable sensor and two low batteries" width="720"> |
 
 On a phone:
 
@@ -126,6 +138,16 @@ height: fill
 | `zwave.concurrency` | `4` | Nodes asked for their statistics at the same time while loading. |
 
 Unknown options are ignored with a console warning.
+
+## Alert when a device goes offline
+
+The card shows offline devices while you look at it. To be told when you are not looking, import the **Mesh device offline**
+blueprint:
+
+[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fgekoul%2Fmesh-network-card%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fmesh-device-offline.yaml)
+
+Pick one entity per device you care about, how many minutes it must stay unavailable (15 by default), and what to do, for
+example a notification. In the actions, `{{ device_name }}` is the device's name and `{{ minutes }}` the wait.
 
 ## Report a wrong map
 

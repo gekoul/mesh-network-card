@@ -25,6 +25,10 @@ Notes:
 - Zigbee2MQTT: the network map makes the bridge query every router, which takes minutes and loads the mesh. The card never asks
   for it on its own; press **Scan network**. The map is kept in the browser until the next scan.
 - All networks need an administrator account in Home Assistant.
+- The before-and-after baseline (1.6) is kept in Home Assistant's system-wide frontend store, which needs Home Assistant 2025.12
+  or later. On older versions the baseline block is not shown; the rest of the card works as before. Changes since yesterday and
+  parent history are kept in the browser, like the 7-day link history.
+- Batteries (1.6) come from each device's battery entity: a percentage sensor, or a battery-low binary sensor.
 
 Tried it with other hardware? Please open a **Compatibility report** issue. Running Z-Wave JS or Zigbee2MQTT and the map looks
 wrong? A **Network sample** issue helps most (see the README).
