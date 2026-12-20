@@ -1,5 +1,7 @@
 # Mesh Network Card
 
+[![Install in Home Assistant](https://img.shields.io/badge/Install%20in-Home%20Assistant-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gekoul&repository=mesh-network-card&category=plugin)
+
 A Home Assistant dashboard card that shows your **Zigbee** (ZHA or Zigbee2MQTT), **Thread** (Matter) and **Z-Wave** (Z-Wave JS)
 mesh networks in one place.
 
@@ -73,9 +75,24 @@ See [COMPATIBILITY.md](COMPATIBILITY.md) for what each network can show.
 
 ## Installation
 
-**Marketplace (Home Assistant 2026.11 and later) or HACS:** add `https://github.com/gekoul/mesh-network-card` as a custom repository, category **Dashboard** (plugin), install **Mesh Network Card**, then reload the browser. The resource is registered for you.
+### Marketplace (Home Assistant 2026.11 and later)
 
-**Manual:** download `mesh-network-card.js` from the [latest release](https://github.com/gekoul/mesh-network-card/releases/latest), copy it to `/config/www/`, and add it under **Settings → Dashboards → Resources** as `/local/mesh-network-card.js` (JavaScript module).
+[![Install in Home Assistant](https://img.shields.io/badge/Install%20in-Home%20Assistant-41BDF5?style=for-the-badge&logo=homeassistant&logoColor=white)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=gekoul&repository=mesh-network-card&category=plugin)
+
+The button opens the card in your Home Assistant's Marketplace and offers to add this repository as a custom repository if it
+is not there yet. Press **Download**, then reload the browser. The resource is registered for you. The first time, My Home
+Assistant asks for your Home Assistant address.
+
+### HACS (before Home Assistant 2026.11)
+
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=gekoul&repository=mesh-network-card&category=plugin)
+
+Or by hand: add `https://github.com/gekoul/mesh-network-card` as a custom repository, category **Dashboard** (plugin), install
+**Mesh Network Card**, then reload the browser.
+
+### Manual
+
+Download `mesh-network-card.js` from the [latest release](https://github.com/gekoul/mesh-network-card/releases/latest), copy it to `/config/www/`, and add it under **Settings → Dashboards → Resources** as `/local/mesh-network-card.js` (JavaScript module).
 
 ## Configuration
 
