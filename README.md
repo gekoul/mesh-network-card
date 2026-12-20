@@ -102,7 +102,9 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample button), `search`. |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample button), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`. |
+| `battery_low` | `20` | Battery level (%) at or below which a device is marked and listed as low. |
+| `stability.min_changes` | `3` | Parent changes seen in 7 days from which an end device or Z-Wave node is listed as unstable. |
 | `wifi_channels` | `[]` | Your 2.4 GHz Wi-Fi channels (1–14), for the overlap hint. The card also reads sensors named `sensor.*wifi_channel` or `sensor.*wi_fi_channel`, as ESPHome devices have. |
 | `language` | user's | `en` or `el`. |
 | `zigbee.good_lqi` | `150` | LQI from which a link is good. |

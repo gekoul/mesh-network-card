@@ -70,6 +70,7 @@ export function editorSchema(t: Localize, detected: string[]) {
         { name: 'refresh_interval', selector: num(60, 3600, 's') },
         { name: 'backups_on_hover', selector: num(0, 10) },
         { name: 'circle_max_labels', selector: num(0, 500) },
+        { name: 'battery_low', selector: num(0, 100, '%') },
       ],
     },
     { name: 'wifi_channels', selector: { select: { multiple: true, mode: 'dropdown', options: Array.from({ length: 13 }, (_, i) => String(i + 1)) } } },

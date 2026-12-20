@@ -268,5 +268,11 @@
   "st_routers": "routers",
   "st_ends": "end devices",
   "st_weak": "weak",
-  "st_offline": "offline"
+  "st_offline": "offline",
+  "h_changes": "Changes since yesterday",
+  "h_unstable": "Unstable devices",
+  "h_batteries": "Low batteries",
+  "h_baseline": "Baseline",
+  "h_border_router_note": "Border router note",
+  "ed_battery_low": "Low battery at or below"
 }

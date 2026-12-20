@@ -268,5 +268,11 @@
   "st_routers": "δρομολογητές",
   "st_ends": "τελικές",
   "st_weak": "αδύναμες",
-  "st_offline": "εκτός"
+  "st_offline": "εκτός",
+  "h_changes": "Αλλαγές από χθες",
+  "h_unstable": "Ασταθείς συσκευές",
+  "h_batteries": "Χαμηλές μπαταρίες",
+  "h_baseline": "Σημείο αναφοράς",
+  "h_border_router_note": "Σημείωση border router",
+  "ed_battery_low": "Χαμηλή μπαταρία έως"
 }
