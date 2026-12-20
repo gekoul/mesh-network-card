@@ -10,6 +10,10 @@ import { scanZ2m } from './adapters/z2m';
 import { rebuildZwaveRoutes } from './adapters/zwave';
 import { channelHint, wifiChannels } from './channels';
 import { recordHistory } from './history';
+import { recordParents } from './parents';
+import { changesSince, unstableDevices } from './trends';
+import { batteryKey, batteryOf, type Battery } from './battery';
+import { clearBaseline, compareBaseline, readBaseline, saveBaseline, snapshot, type Baseline } from './baseline';
 import { scaleOf } from './quality';
 import { computeTopology } from './topology';
 import { localizer, type Key, type Localize } from './localize';
@@ -66,6 +70,12 @@ export class MeshNetworkCard extends LitElement {
     _act: { state: true },
     _popup: { state: true },
     _zw: { state: true },
+    _trend: { state: true },
+    _base: { state: true },
+    _cmp: { state: true },
+    _baseAsk: { state: true },
+    _baseBusy: { state: true },
+    _baseErr: { state: true },
   };
   static override styles = styles;
 
@@ -104,6 +114,14 @@ export class MeshNetworkCard extends LitElement {
   private _area: string | null = null;
   /** Device action under way (1.4). */
   private _act: ActState | null = null;
+  /** 1.6: changes since the last earlier day and unstable devices, computed once per load. */
+  private _trend: ViewCtx['trend'] = {};
+  /** 1.6: the baseline from Home Assistant; null = not available here (older HA, read failed, not an administrator). */
+  private _base: Baseline | null = null;
+  private _cmp = false;
+  private _baseAsk: ViewCtx['base']['ask'] = null;
+  private _baseBusy = false;
+  private _baseErr: string | null = null;
   /** Compact layout: the full card is open in a popup (1.4). */
   private _popup = false;
   /** Z-Wave "rebuild routes" (1.4): asked to confirm, started, or failed. */
@@ -193,7 +211,9 @@ export class MeshNetworkCard extends LitElement {
     const old = changed.get('hass') as HomeAssistant | undefined;
     return !old || old.language !== this.hass?.language || old.locale?.language !== this.hass?.locale?.language
       || componentsKey(this.hass) !== this._compKey
-      || (!!this.hass && old.states !== this.hass.states && this._live.keyFor(this.hass.states) !== this._live.key);
+      || (!!this.hass && old.states !== this.hass.states && this._live.keyFor(this.hass.states) !== this._live.key)
+      // 1.6: a battery level changed (only when the card shows batteries).
+      || (!!this.hass && !this._config?.hide.includes('batteries') && (old.states !== this.hass.states || old.entities !== this.hass.entities) && batteryKey(old) !== batteryKey(this.hass));
   }
 
   protected override willUpdate() {
@@ -280,9 +300,16 @@ export class MeshNetworkCard extends LitElement {
       await Promise.all(nets.map(async (n) => {
         const r = await loadNetwork(this.hass!, n, this._config!, reg);
         if (r.graph) recordHistory(r.graph);
+        if (r.graph && r.topo) {
+          const v = { net: n, g: r.graph, topo: r.topo };
+          recordParents(v);
+          this._trend = { ...this._trend, [n]: { ...changesSince(v, this._config!), unstable: unstableDevices(v, this._config!) } };
+        }
         const prev = this._state[n];
         this._state = { ...this._state, [n]: r.status === 'error' && prev?.graph ? { ...prev, status: 'error', error: r.error } : r };
       }));
+      if (this.hass.user?.is_admin !== false) this._base = await readBaseline(this.hass);
+      else this._base = null;
       // Drop networks no longer configured; a new object only when one is dropped, as each one re-renders the card.
       if (Object.keys(this._state).some((k) => !nets.includes(k as Network))) {
         const kept: Partial<Record<Network, NetState>> = {};
@@ -456,6 +483,22 @@ export class MeshNetworkCard extends LitElement {
         this.updateComplete.then(() => this.renderRoot.querySelector(`.row[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
       },
       onArea: (id) => { this._area = id; if (id && this._view === 'map') this._set({ view: 'tree' }); },
+      trend: this._trend,
+      bat: this._batFn(),
+      base: {
+        data: this._base,
+        compare: this._cmp,
+        diff: this._cmp && this._base
+          ? Object.fromEntries(views.filter((v) => this._base![v.net]).map((v) => [v.net, compareBaseline(v, this._base![v.net]!, this._config!)]))
+          : {},
+        busy: this._baseBusy,
+        ask: this._baseAsk,
+        error: this._baseErr,
+        onSave: (net, ok) => this._baseSave(net, ok, views),
+        onClear: (net, ok) => this._baseClear(net, ok),
+        onCancel: () => (this._baseAsk = null),
+        onToggle: () => (this._cmp = !this._cmp),
+      },
       dev: {
         admin: this.hass?.user?.is_admin !== false,
         ents: (d) => this._live.entitiesOf(d),
@@ -496,13 +539,54 @@ export class MeshNetworkCard extends LitElement {
     return v && id ? { id, imp: impact(v, id, this._config!) } : null;
   }
 
+  /** Battery lookup memoised for one render (1.6). */
+  private _batFn(): (deviceId?: string) => Battery | null {
+    const m = new Map<string, Battery | null>();
+    const hass = this.hass;
+    const low = this._config!.battery_low;
+    return (d) => {
+      if (!d || !hass) return null;
+      if (!m.has(d)) m.set(d, batteryOf(hass, d, low));
+      return m.get(d)!;
+    };
+  }
+
+  private async _baseSave(net: Network, confirmed: boolean, views: NetView[]) {
+    if (!this.hass || !this._base) return;
+    if (!confirmed && this._base[net]) { this._baseAsk = { net, kind: 'save' }; return; }
+    const v = views.find((x) => x.net === net);
+    if (!v) return;
+    this._baseAsk = null;
+    this._baseBusy = true;
+    try {
+      this._base = await saveBaseline(this.hass, this._base, net, snapshot(v, this._config!));
+      this._baseErr = null;
+    } catch (e) {
+      this._baseErr = localizer(this.hass, this._config!.language)('base_failed', { msg: (e as { message?: string })?.message ?? String(e) });
+    } finally { this._baseBusy = false; }
+  }
+
+  private async _baseClear(net: Network, confirmed: boolean) {
+    if (!this.hass || !this._base) return;
+    if (!confirmed) { this._baseAsk = { net, kind: 'clear' }; return; }
+    this._baseAsk = null;
+    this._baseBusy = true;
+    try {
+      this._base = await clearBaseline(this.hass, this._base, net);
+      if (!Object.keys(this._base).length) this._cmp = false;
+      this._baseErr = null;
+    } catch (e) {
+      this._baseErr = localizer(this.hass, this._config!.language)('base_failed', { msg: (e as { message?: string })?.message ?? String(e) });
+    } finally { this._baseBusy = false; }
+  }
+
   private _onKey(e: KeyboardEvent, id: string, order: string[]) {
     const i = order.indexOf(id);
     let next: string | undefined;
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = order[(i + 1) % order.length];
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = order[(i - 1 + order.length) % order.length];
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._pin = this._pin === id ? null : id; return; }
-    else if (e.key === 'Escape') { this._pin = null; this._hover = null; this._whatIf = null; return; }
+    else if (e.key === 'Escape') { this._pin = null; this._hover = null; this._whatIf = null; this._cmp = false; return; }
     if (!next) return;
     e.preventDefault();
     const el = this.renderRoot.querySelector(`[data-id="${CSS.escape(next)}"]`) as HTMLElement | null;
@@ -578,7 +662,8 @@ export class MeshNetworkCard extends LitElement {
     const focus = this._pin ?? this._hover;
     const showInfo = !this._hidden('info');
     const sidePanel = showInfo && this._wide;
-    return html`<ha-card style="height:${height}" class=${this._phone ? 'phone' : ''}>
+    return html`<ha-card style="height:${height}" class=${this._phone ? 'phone' : ''}
+      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && (this._cmp || this._baseAsk)) { this._cmp = false; this._baseAsk = null; } }}>
       <div class="top">
         ${this._toolbar1(t)}
         ${this._hidden('summary') ? nothing : this._summary(t, views)}

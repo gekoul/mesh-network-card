@@ -1,7 +1,7 @@
 // Tree view (spec §6.2): indented router rows from the root, end devices as chips under their parent.
 import { html, nothing, type TemplateResult } from 'lit';
 import { scaleOf } from '../quality';
-import { ariaDesc, childCount, childLimit, filtering, found, ICONS, isBusy, isWeak, matches, pathToRoot, qOf, QCOL, QINK, rawText, wiClass, type NetView, type ViewCtx } from './common';
+import { ariaDesc, childCount, childLimit, filtering, found, ICONS, isBusy, isWeak, marksOf, matches, pathToRoot, qOf, QCOL, QINK, rawText, wiClass, type NetView, type ViewCtx } from './common';
 import { offTip } from './info';
 
 /** Rows in display order, honouring collapse and filters. ctx = shown only as an ancestor of a match. */
@@ -50,6 +50,13 @@ function badge(v: NetView, id: string) {
   return html`<span class="badge ${v.net} ${n.role} ${n.available ? '' : 'off'}"><ha-icon .icon=${ICONS[n.kind]}></ha-icon></span>`;
 }
 
+/** Change, compare and battery marks after a label (1.6). */
+function markSpans(v: NetView, id: string, c: ViewCtx) {
+  return marksOf(v, id, c).map((m) => m.cls === 'mk-bat'
+    ? html`<ha-icon class="mk mk-bat" .icon=${'mdi:battery-alert'} role="img" aria-label=${m.title} title=${m.title}></ha-icon>`
+    : html`<span class="mk ${m.cls}" role="img" aria-label=${m.title} title=${m.title}>${m.sym}</span>`);
+}
+
 function chip(v: NetView, e: string, c: ViewCtx) {
   const n = v.g.nodes.get(e)!;
   const raw = v.topo.plqi.get(e);
@@ -57,7 +64,7 @@ function chip(v: NetView, e: string, c: ViewCtx) {
   return html`<span class="chip ${n.available ? '' : 'off'} ${c.pin === e ? 'sel' : ''} ${c.query && found(n, c.query) ? 'hit' : ''} ${wiClass(c, e)}" tabindex="0" role="treeitem" aria-selected=${c.pin === e ? "true" : "false"} title=${n.available ? n.name : `${n.name} · ${offTip(n, c)}`}
     @click=${(ev: Event) => { ev.stopPropagation(); c.onPin(c.pin === e ? null : e); }}
     @keydown=${(ev: KeyboardEvent) => { if (ev.key === 'Enter') c.onPin(e); }}>
-    <ha-icon .icon=${ICONS[n.kind]}></ha-icon>${n.label}<span class="sr">${ariaDesc(v, n, c.t, c.cfg)}</span><b style="color:${n.available ? QINK(qq) : 'var(--secondary-text-color)'}">${n.available ? rawText(raw, v, c.cfg) : c.t('off')}</b></span>`;
+    <ha-icon .icon=${ICONS[n.kind]}></ha-icon>${n.label}${markSpans(v, e, c)}<span class="sr">${ariaDesc(v, n, c.t, c.cfg)}</span><b style="color:${n.available ? QINK(qq) : 'var(--secondary-text-color)'}">${n.available ? rawText(raw, v, c.cfg) : c.t('off')}</b></span>`;
 }
 
 export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateResult {
@@ -91,7 +98,7 @@ export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateRe
               @click=${(e: Event) => { e.stopPropagation(); c.onToggle(id); }}>${closed ? '▸' : '▾'}</button>`
           : html`<span class="tog"></span>`}
         ${badge(v, id)}
-        <span class="name"><span class="lbl ${n.available ? '' : 'offtxt'}">${n.label}</span>${isBusy(v, id, c.cfg) ? html`<span class="busy" title=${c.t('busy_tip', { n: childCount(v, id), max: childLimit(v, c.cfg) })}>${childCount(v, id)}/${childLimit(v, c.cfg)}</span>` : nothing}<span class="sr">${ariaDesc(v, n, c.t, c.cfg)}</span>${meta && !c.phone ? html`<span class="meta">${meta}</span>` : nothing}
+        <span class="name"><span class="lbl ${n.available ? '' : 'offtxt'}">${n.label}</span>${markSpans(v, id, c)}${isBusy(v, id, c.cfg) ? html`<span class="busy" title=${c.t('busy_tip', { n: childCount(v, id), max: childLimit(v, c.cfg) })}>${childCount(v, id)}/${childLimit(v, c.cfg)}</span>` : nothing}<span class="sr">${ariaDesc(v, n, c.t, c.cfg)}</span>${meta && !c.phone ? html`<span class="meta">${meta}</span>` : nothing}
           ${closed ? html`<span class="meta more">${c.t('collapsed_n', { r: sr, e: se })}</span>` : nothing}</span>
         <span class="num hops">${hops ? c.t('hops_short', { n: hops }) : ''}</span>
         <span class="num lqi" title=${n.available ? nothing : offTip(n, c)} style="color:${n.role === 'root' ? 'inherit' : n.available ? QINK(qq) : 'var(--secondary-text-color)'}">${n.role === 'root' ? '' : n.available ? rawText(raw, v, c.cfg, false) : c.t('off')}</span>

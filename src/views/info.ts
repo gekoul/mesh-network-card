@@ -6,7 +6,9 @@ import { adviseRouters, singlePoints, weakReasons } from '../analysis';
 import { duration, since } from '../live';
 import { linkKey, type MeshNode } from '../model';
 import { linkHistory } from '../history';
-import { childCount, childLimit, isBusy, minLqi, pathToRoot, qOf, QCOL, QINK, rawText, type NetView, type ViewCtx } from './common';
+import { parentTimeline } from '../parents';
+import type { Network } from '../types';
+import { childCount, childLimit, dayName, isBusy, minLqi, pathToRoot, qOf, QCOL, QINK, rawText, type NetView, type ViewCtx } from './common';
 
 /** How long an offline node has been gone, or '' when unknown. */
 export function offFor(n: MeshNode, c: Pick<ViewCtx, 'lang'>): string {
@@ -49,6 +51,10 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
     <div class="stats">
       ${tile(st.routers, 'st_routers')}${tile(st.ends, 'st_ends')}${tile(st.weakUplinks, 'st_weak', 'warnv')}${tile(st.offline, 'st_offline', 'badv')}
     </div>
+    ${baselineBlock(v, c)}
+    ${changedList(v, c)}
+    ${unstableList(v, c)}
+    ${batteryList(v, c)}
     <div class="k">${c.t('uplinks_by_floor')}</div>
     ${matrix.map(([k, n]) => {
       const [a, b] = k.split('→');
@@ -64,6 +70,7 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
           ${net?.name ? html`<div class="kv"><span>${c.t('net_name')}</span><b>${net.name}</b></div>` : nothing}
           ${net?.channel != null ? html`<div class="kv"><span>${c.t('channel')}</span><b>${net.channel}</b></div>` : nothing}
           <div class="kv"><span>${c.t('border_routers')}</span><b>${v.g.rootIds.length}</b></div>
+          ${v.g.rootIds.length === 1 && !c.cfg.hide.includes('border_router_note') ? html`<div class="note br-note">${c.t('br_note')}</div>` : nothing}
           ${parts.length > 1
             ? html`<div class="k">${c.t('partitions')}</div>${parts.map((p) => html`<div class="kv"><span>${p.id}${p.hasRoot ? ` · ${c.t('has_br')}` : ''}</span><b>${c.t('leader_n', { n: p.leaderRouterId ?? '?' })} · ${p.nodes.length}</b></div>`)}`
             : nothing}
@@ -77,6 +84,83 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
     ${othersList(v, c)}
     ${v.g.warnings.map((w) => html`<div class="warn">${w}</div>`)}
   </section>`;
+}
+
+/** A list of devices that pin on tap, at most 8 rows (1.6). */
+function pinList(cls: string, rows: { id: string; label: string; right: string; title?: string }[], c: ViewCtx) {
+  const max = 8;
+  return html`${rows.slice(0, max).map((r) => html`<div class="kv link ${cls}" role="button" tabindex="0" title=${r.title ?? nothing} @click=${() => c.onPin(r.id)}
+      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.onPin(r.id); } }}><span>${r.label}</span><b>${r.right}</b></div>`)}
+    ${rows.length > max ? html`<div class="sub">${c.t('more_n', { n: rows.length - max })}</div>` : nothing}`;
+}
+
+const labelOf = (v: NetView, id: string | null) => (id ? v.g.nodes.get(id)?.label ?? id : '–');
+
+/** Changed since the last earlier day (1.6). */
+function changedList(v: NetView, c: ViewCtx) {
+  const tr = c.trend[v.net];
+  if (c.cfg.hide.includes('changes') || !tr?.day || !tr.items.length) return nothing;
+  const day = dayName(tr.day, c);
+  return html`<div class="k">${c.t('chg_since_n', { day, n: tr.items.length })}</div>
+    ${pinList('chg', tr.items.map((x) => ({
+      id: x.id, label: labelOf(v, x.id),
+      right: x.band ? `${c.t(`q_${x.band.from}` as Key)} → ${c.t(`q_${x.band.to}` as Key)}` : c.t('chg_parent_short'),
+    })), c)}`;
+}
+
+/** Devices that keep changing parent (1.6). */
+function unstableList(v: NetView, c: ViewCtx) {
+  const u = c.trend[v.net]?.unstable ?? [];
+  if (c.cfg.hide.includes('unstable') || !u.length) return nothing;
+  return html`<div class="k" title=${c.t('unstable_tip')}>${c.t('unstable_n', { n: u.length })}</div>
+    ${pinList('unst', u.map((x) => ({ id: x.id, label: labelOf(v, x.id), right: c.t('changes_n', { n: x.n }) })), c)}`;
+}
+
+/** Devices whose battery is low (1.6), lowest first. */
+function batteryList(v: NetView, c: ViewCtx) {
+  if (c.cfg.hide.includes('batteries')) return nothing;
+  const low = [...v.g.nodes.values()].map((n) => ({ n, b: c.bat(n.deviceId) })).filter((x) => x.b?.low);
+  if (!low.length) return nothing;
+  low.sort((a, b) => (a.b!.pct ?? 101) - (b.b!.pct ?? 101) || a.n.label.localeCompare(b.n.label));
+  return html`<div class="k">${c.t('bat_low_n', { n: low.length })}</div>
+    ${pinList('lowbat', low.map((x) => ({ id: x.n.id, label: x.n.label, right: x.b!.pct != null ? `${x.b!.pct} %` : c.t('bat_low') })), c)}`;
+}
+
+/** Save, compare and clear the baseline kept in Home Assistant (1.6). Administrators only. */
+function baselineBlock(v: NetView, c: ViewCtx) {
+  const b = c.base;
+  if (c.cfg.hide.includes('baseline') || !b.data || !c.dev.admin) return nothing;
+  const snap = b.data[v.net];
+  const date = (iso: string) => new Date(iso).toLocaleDateString(c.lang, { day: 'numeric', month: 'short' });
+  const ask = b.ask?.net === v.net ? b.ask : null;
+  const btn = (label: string, on: () => void, cls = '') => html`<button class="pill ${cls}" ?disabled=${b.busy} @click=${(e: Event) => { e.stopPropagation(); on(); }}>${label}</button>`;
+  const net = v.net as Network;
+  if (ask) {
+    return html`<div class="k">${c.t('base_title')}</div>
+      <div class="sub" role="status">${c.t(ask.kind === 'clear' ? 'base_confirm_clear' : 'base_confirm_save', { date: snap ? date(snap.savedAt) : '' })}</div>
+      <div class="tb">${btn(c.t('act_yes'), () => (ask.kind === 'clear' ? b.onClear(net, true) : b.onSave(net, true)), 'on')}${btn(c.t('act_no'), b.onCancel)}</div>`;
+  }
+  const d = b.compare ? b.diff[v.net] : undefined;
+  return html`<div class="k" title=${c.t('base_tip')}>${c.t('base_title')}</div>
+    ${snap ? html`<div class="kv"><span>${c.t('base_saved')}</span><b>${date(snap.savedAt)}</b></div>` : nothing}
+    ${d ? html`<div class="sub base-sum" role="status">${c.t('base_summary', { date: date(d.since), a: d.weak[0], b: d.weak[1], c: d.offline[0], d: d.offline[1], better: d.better.length, worse: d.worse.length, moved: d.moved.length })}</div>` : nothing}
+    ${b.error ? html`<div class="warn">${b.error}</div>` : nothing}
+    <div class="tb">${snap
+      ? html`${btn(b.compare ? c.t('base_compare_off') : c.t('base_compare'), b.onToggle, b.compare ? 'on' : '')}${btn(c.t('base_resave'), () => b.onSave(net, false))}${btn(c.t('base_clear'), () => b.onClear(net, false))}`
+      : btn(c.t('base_save'), () => b.onSave(net, true))}</div>`;
+}
+
+/** Battery, what changed since the last earlier day, and the parent timeline of one device (1.6). */
+function trendRows(v: NetView, id: string, c: ViewCtx) {
+  const n = v.g.nodes.get(id)!;
+  const b = c.cfg.hide.includes('batteries') ? null : c.bat(n.deviceId);
+  const tr = c.trend[v.net];
+  const ch = !c.cfg.hide.includes('changes') && tr?.day != null ? tr.items.find((x) => x.id === id) : undefined;
+  const tl = parentTimeline(v.net, id);
+  return html`${b ? html`<div class="kv"><span>${c.t('battery')}</span><b class=${b.low ? 'warnc' : ''}>${b.pct != null ? `${b.pct} %` : b.low ? c.t('bat_low') : c.t('bat_ok')}</b></div>` : nothing}
+    ${ch?.band ? html`<div class="sub chgline">${c.t('chg_band', { to: c.t(`q_${ch.band.to}` as Key), from: c.t(`q_${ch.band.from}` as Key), day: dayName(tr!.day!, c) })}</div>` : nothing}
+    ${ch?.parent ? html`<div class="sub chgline">${c.t('chg_parent', { to: labelOf(v, ch.parent.to), from: labelOf(v, ch.parent.from) })}</div>` : nothing}
+    ${tl.length > 1 ? html`<div class="kv timeline"><span>${c.t('parents_7d')}</span><b>${tl.map((p) => `${dayName(p.day, c)} ${labelOf(v, p.parent)}`).join(' → ')}</b></div>` : nothing}`;
 }
 
 /** Matter devices on Wi-Fi or Ethernet (1.4): not part of the Thread mesh, listed so the Matter fabric is complete. */
@@ -171,6 +255,7 @@ function node(v: NetView, id: string, c: ViewCtx) {
           ? html`<div class="kv"><span>${t('route_source')}</span><b>${v.topo.inferred.has(id) ? t('inferred') : t('reported')}</b></div>`
           : nothing}`
       : nothing}
+    ${trendRows(v, id, c)}
     ${zwaveBox(v, n, c)}
     ${why(v, id, c)}
     ${path.length > 1
@@ -215,7 +300,7 @@ function load(v: NetView, id: string, c: ViewCtx) {
 
 /** Why a fair or poor uplink is weak (1.3): likely causes, each with a tip. */
 function why(v: NetView, id: string, c: ViewCtx) {
-  const rs = weakReasons(v, id, c.cfg);
+  const rs = weakReasons(v, id, c.cfg, c.bat);
   if (!rs.length) return nothing;
   return html`<div class="k">${c.t('why_title')}</div>
     <ul class="why">${rs.map((r) => html`<li><b>${c.t(r.key, r.params)}</b><span>${c.t(`${r.key}_tip` as Key, r.params)}</span></li>`)}</ul>`;

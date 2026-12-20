@@ -6,6 +6,9 @@ import { quality, scaleOf } from '../quality';
 import type { Topology } from '../topology';
 import type { CardConfig, HomeAssistant, Network } from '../types';
 import type { Key, Localize } from '../localize';
+import type { Baseline, Diff } from '../baseline';
+import type { Battery } from '../battery';
+import type { Change } from '../trends';
 
 export const ICONS: Record<Kind, string> = {
   coord: 'mdi:router-wireless', plug: 'mdi:power-plug', bulb: 'mdi:lightbulb', repeater: 'mdi:access-point', router: 'mdi:router',
@@ -60,6 +63,23 @@ export interface ViewCtx extends ViewState {
   onKey: (e: KeyboardEvent, id: string, order: string[]) => void;
   onWhatIf: (id: string | null) => void;
   onArea: (id: string | null) => void;
+  /** Changes since the last earlier day and unstable devices, per network (1.6). */
+  trend: Partial<Record<Network, { day: number | null; items: Change[]; unstable: { id: string; n: number }[] }>>;
+  /** Battery of a device (1.6), memoised per render. */
+  bat: (deviceId?: string) => Battery | null;
+  /** Before/after baseline (1.6): null data = cannot be stored here, or not an administrator. */
+  base: {
+    data: Baseline | null;
+    compare: boolean;
+    diff: Partial<Record<Network, Diff>>;
+    busy: boolean;
+    ask: { net: Network; kind: 'save' | 'clear' } | null;
+    error: string | null;
+    onSave: (net: Network, confirmed: boolean) => void;
+    onClear: (net: Network, confirmed: boolean) => void;
+    onCancel: () => void;
+    onToggle: () => void;
+  };
   /** Device actions and the update badge (1.4). */
   dev: {
     admin: boolean;
@@ -69,6 +89,37 @@ export interface ViewCtx extends ViewState {
     onAct: (kind: ActionKind, id: string, confirmed: boolean) => void;
     onCancel: () => void;
   };
+}
+
+export interface Mark { cls: 'mk-chg' | 'mk-up' | 'mk-down' | 'mk-moved' | 'mk-bat'; sym: string; title: string }
+
+/** A local day number as "today", "yesterday" or a weekday (1.6). */
+export function dayName(day: number, c: Pick<ViewCtx, 't' | 'lang'>, now = Date.now()): string {
+  const ms = day * 86_400_000 + 12 * 3600_000 + new Date(now).getTimezoneOffset() * 60_000;
+  const today = Math.floor((now - new Date(now).getTimezoneOffset() * 60_000) / 86_400_000);
+  if (day === today) return c.t('today');
+  if (day === today - 1) return c.t('yesterday');
+  return new Date(ms).toLocaleDateString(c.lang, { weekday: 'short' });
+}
+
+/** Marks on a node (1.6): compare mode replaces the change mark; a low battery is shown in both. */
+export function marksOf(v: NetView, id: string, c: ViewCtx): Mark[] {
+  const out: Mark[] = [];
+  const hide = c.cfg.hide;
+  const d = c.base.compare ? c.base.diff[v.net] : undefined;
+  if (d) {
+    if (d.worse.includes(id)) out.push({ cls: 'mk-down', sym: '▼', title: c.t('cmp_down') });
+    else if (d.better.includes(id)) out.push({ cls: 'mk-up', sym: '▲', title: c.t('cmp_up') });
+    if (d.moved.includes(id)) out.push({ cls: 'mk-moved', sym: '○', title: c.t('cmp_moved') });
+  } else if (!hide.includes('changes')) {
+    const tr = c.trend[v.net];
+    if (tr?.day != null && tr.items.some((x) => x.id === id)) out.push({ cls: 'mk-chg', sym: '▼', title: c.t('chg_tip', { day: dayName(tr.day, c) }) });
+  }
+  if (!hide.includes('batteries')) {
+    const b = c.bat(v.g.nodes.get(id)?.deviceId);
+    if (b?.low) out.push({ cls: 'mk-bat', sym: '', title: b.pct != null ? c.t('bat_tip', { pct: b.pct }) : c.t('bat_low') });
+  }
+  return out;
 }
 
 /** What-if class for a node: the failed router, cut off, moves, or must rejoin. */

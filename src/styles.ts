@@ -174,6 +174,21 @@ export const styles = css`
   .info .list { display: flex; flex-wrap: wrap; gap: 2px 10px; }
   .info .route { color: var(--primary-text-color); }
   .info .route i { color: var(--secondary-text-color); font-style: normal; }
+  /* 1.6 marks: text in the theme's ink mix so it reads on light and dark backgrounds. */
+  .mk { margin-left: 5px; font-size: 10px; line-height: 1; font-weight: 600; }
+  .mk-chg, .mk-down { color: color-mix(in srgb, var(--mesh-fair) var(--mesh-ink, 55%), var(--primary-text-color, #888)); }
+  .mk-down { color: color-mix(in srgb, var(--mesh-poor) var(--mesh-ink, 55%), var(--primary-text-color, #888)); }
+  .mk-up { color: color-mix(in srgb, var(--mesh-good) var(--mesh-ink, 55%), var(--primary-text-color, #888)); }
+  .mk-moved { color: var(--primary-text-color); }
+  ha-icon.mk-bat { --mdc-icon-size: 14px; margin-left: 4px; color: color-mix(in srgb, var(--mesh-fair) var(--mesh-ink, 55%), var(--primary-text-color, #888)); vertical-align: -2px; }
+  svg.circle text.mk { font-size: 10px; fill: currentColor; pointer-events: none; }
+  svg.circle .dot.mk-chg, svg.circle .dot.mk-bat { stroke: var(--mesh-fair); stroke-width: 1.6; }
+  svg.circle .dot.mk-down { stroke: var(--mesh-poor); stroke-width: 1.6; }
+  svg.circle .dot.mk-up { stroke: var(--mesh-good); stroke-width: 1.6; }
+  svg.circle .dot.mk-moved { stroke: var(--primary-text-color); stroke-width: 1.2; }
+  .info .note { margin-top: 6px; font-size: 12px; color: var(--primary-text-color); border-left: 3px solid var(--mesh-fair); padding-left: 7px; line-height: 1.45; }
+  .info .timeline b { font-weight: 500; text-align: right; }
+  .info .chgline { color: var(--primary-text-color); }
   .info .warn { margin-top: 6px; color: var(--primary-text-color); border-left: 3px solid var(--mesh-fair); padding-left: 7px; }
   .info .open { display: inline-block; margin-top: 10px; color: var(--primary-color); text-decoration: none; font-weight: 500; }
   .info section + section { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--divider-color); }

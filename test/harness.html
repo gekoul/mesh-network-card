@@ -138,7 +138,7 @@ if (!q.get('nolive')) {
 if (q.get('wifi')) window.hass.states['sensor.espsomfy1_wi_fi_channel'] = { entity_id: 'sensor.espsomfy1_wi_fi_channel', state: q.get('wifi'), attributes: { friendly_name: 'ESPSomfy1 Wi-Fi channel' } };
 // ?z2mcache=1: a Zigbee2MQTT map already scanned (as the card stores it); otherwise the card starts with none.
 if (!q.get('z2mcache')) Object.keys(localStorage).filter((k) => k.startsWith('mesh-network-card:z2m:')).forEach((k) => localStorage.removeItem(k));
-if (!q.get('keephistory')) localStorage.removeItem('mesh-network-card:history:v1');
+if (!q.get('keephistory')) { localStorage.removeItem('mesh-network-card:history:v1'); localStorage.removeItem('mesh-network-card:parents:v1'); }
 // A device's entities turn unavailable (up=false) or come back, as a state_changed event would do in HA.
 window.setAvailable = (deviceId, up) => {
   const states = { ...window.hass.states };

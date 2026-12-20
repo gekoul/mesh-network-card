@@ -44,3 +44,15 @@ describe('low battery as a reason for a weak link', () => {
     expect(weakReasons(v, 'R', cfg, bat).map((r) => r.key)).not.toContain('r_battery');
   });
 });
+
+describe('battery fingerprint', () => {
+  it('changes when a battery state changes, not when another entity does', async () => {
+    const { batteryKey } = await import('../../src/battery');
+    const h1 = hass([['sensor.e_battery', 'd1', '45', 'battery'], ['switch.x', 'd2', 'on']]);
+    const k1 = batteryKey(h1);
+    expect(batteryKey({ ...h1, states: { ...h1.states, 'switch.x': { entity_id: 'switch.x', state: 'off', attributes: {} } } })).toBe(k1);
+    expect(batteryKey({ ...h1, states: { ...h1.states, 'sensor.e_battery': { entity_id: 'sensor.e_battery', state: '12', attributes: { device_class: 'battery' } } } })).not.toBe(k1);
+    const h2 = hass([['sensor.e_battery', 'd1', '45', 'battery'], ['sensor.f_battery', 'd3', '9', 'battery']]);
+    expect(batteryKey(h2)).not.toBe(k1);
+  });
+});
