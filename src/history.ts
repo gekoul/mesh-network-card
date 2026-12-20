@@ -1,6 +1,6 @@
 // Link-quality history (1.4): a daily average per link, kept in the browser for the last 7 days, for the sparkline in the
 // info panel. No recorder and nothing sent anywhere. Store: { [protocol]: { [linkKey]: [day, average, samples][] } },
-// day = whole days since 1970-01-01 (UTC).
+// day = whole local days since 1970-01-01 (the browser's time zone, since 1.6).
 import type { MeshGraph, Protocol } from './model';
 import { linkKey } from './model';
 
@@ -12,7 +12,8 @@ type Point = [number, number, number];
 type Store = Partial<Record<Protocol, Record<string, Point[]>>>;
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
-export const dayOf = (ms: number) => Math.floor(ms / 86_400_000);
+/** Local day number: midnight is the browser's midnight (1.6; before, UTC). */
+export const dayOf = (ms: number, tzOffsetMin = new Date(ms).getTimezoneOffset()) => Math.floor((ms - tzOffsetMin * 60_000) / 86_400_000);
 
 function read(storage?: Storage): Store {
   try {
