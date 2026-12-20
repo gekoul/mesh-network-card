@@ -4,6 +4,7 @@
 import type { Quality } from './model';
 import type { CardConfig, HomeAssistant, Network } from './types';
 import { qOf, type NetView } from './views/common';
+import { countedParent } from './parents';
 
 export const BASELINE_KEY = 'mesh-network-card:baseline:v1';
 
@@ -69,7 +70,9 @@ export function compareBaseline(v: NetView, snap: NetSnapshot, cfg: CardConfig):
     if (!was) { d.added++; continue; }
     const a = RANK[qOf(v, was[1] >= 0 ? was[1] : undefined, cfg)], b = RANK[qOf(v, v.topo.plqi.get(id) ?? -1, cfg)];
     if (a !== undefined && b !== undefined) { if (b < a) d.better.push(id); else if (b > a) d.worse.push(id); }
-    if ((v.topo.parent.get(id) ?? null) !== was[0]) d.moved.push(id);
+    // Only parents that count (end devices, Z-Wave nodes, not inferred, seen now and then): routers' next hops shift on their own.
+    const p = countedParent(v, id);
+    if (p !== undefined && was[0] != null && p !== was[0]) d.moved.push(id);
   }
   for (const id of Object.keys(snap.links)) if (!v.g.nodes.has(id)) d.gone++;
   return d;

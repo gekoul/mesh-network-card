@@ -57,3 +57,22 @@ describe('baseline', () => {
     expect(cleared.zigbee).toBeUndefined();
   });
 });
+
+describe('compare counts only real parent changes (review)', () => {
+  it('a Zigbee router whose next hop changed is not marked as moved; an end device is', () => {
+    const before = snapshot(net(), cfg);
+    const after = mini('zigbee', [
+      { id: 'C', role: 'root' }, { id: 'R1', role: 'router', parent: 'R2', raw: 200 }, { id: 'R2', role: 'router', parent: 'C', raw: 200 },
+      { id: 'E', role: 'end', parent: 'R2', raw: 120 }, { id: 'G', role: 'end', parent: 'R2', raw: 120 },
+    ]);
+    expect(compareBaseline(after, before, cfg).moved).toEqual(['E']);
+  });
+
+  it('an end device seen without a parent now is not marked as moved', () => {
+    const after = mini('zigbee', [
+      { id: 'C', role: 'root' }, { id: 'R1', role: 'router', parent: 'C', raw: 200 }, { id: 'R2', role: 'router', parent: 'C', raw: 200 },
+      { id: 'E', role: 'end', parent: null }, { id: 'G', role: 'end', parent: 'R2', raw: 120 },
+    ]);
+    expect(compareBaseline(after, snapshot(net(), cfg), cfg).moved).toEqual([]);
+  });
+});

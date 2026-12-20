@@ -70,3 +70,16 @@ describe('local days', () => {
     expect(dayOf(Date.UTC(2026, 11, 20, 1, 0), -120)).toBe(dayOf(Date.UTC(2026, 11, 20, 21, 0), -120));
   });
 });
+
+describe('a missing parent is not a change (review)', () => {
+  it('an end device seen with no parent keeps its last parent and counts no change', () => {
+    recordParents(zig('R2'), T0, s);
+    const orphan = mini('zigbee', [{ id: 'C', role: 'root' }, { id: 'R1', role: 'router', parent: 'C' }, { id: 'E', role: 'end', parent: null }]);
+    recordParents(orphan, T0 + DAY, s);
+    recordParents(zig('R2'), T0 + 2 * DAY, s);
+    recordParents(orphan, T0 + 3 * DAY, s);
+    expect(countedParent(orphan, 'E')).toBeUndefined();
+    expect(parentTimeline('zigbee', 'E', T0 + 3 * DAY, s).map((x) => x.parent)).toEqual(['R2']);
+    expect(changesIn7d('zigbee', 'E', T0 + 3 * DAY, s)).toBe(0);
+  });
+});

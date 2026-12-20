@@ -27,11 +27,15 @@ function load(storage?: Storage): Store {
 }
 
 /** The parent that counts for change tracking; undefined when this node's parent does not count. */
-export function countedParent(v: NetView, id: string): string | null | undefined {
+/**
+ * The parent that counts for changes, or undefined when this node's parent does not count: roots, Zigbee and Thread routers
+ * (their next hops shift as routes adapt), inferred parents, and no parent seen this time (parent off, table not read).
+ */
+export function countedParent(v: NetView, id: string): string | undefined {
   const n = v.g.nodes.get(id);
   if (!n || n.role === 'root' || v.topo.inferred.has(id)) return undefined;
   if (n.role !== 'end' && v.net !== 'zwave') return undefined;
-  return v.topo.parent.get(id) ?? null;
+  return v.topo.parent.get(id) ?? undefined;
 }
 
 const inWindow = (e: Entry[], today: number) => e.filter((x) => x[0] > today - DAYS);
