@@ -1,5 +1,6 @@
 // Mesh analysis (1.3): why a link is weak, what a router's failure would do, where another router would help.
 // Pure functions over one network view; the costly ones are memoised per topology, so once per load.
+import type { Battery } from './battery';
 import { ZW_OFFSET } from './quality';
 import type { Key } from './localize';
 import { linkKey, type AreaRef } from './model';
@@ -18,7 +19,7 @@ const BETTER = { zigbee: 40, thread: 1, zwave: 8 };
 const shown = (v: NetView, r: number) => (v.net === 'zwave' ? `${r - ZW_OFFSET} dBm` : r);
 
 /** Likely causes of a fair or poor uplink, most telling first; [] for a good link or the root. */
-export function weakReasons(v: NetView, id: string, cfg: CardConfig): Reason[] {
+export function weakReasons(v: NetView, id: string, cfg: CardConfig, bat?: (deviceId?: string) => Battery | null): Reason[] {
   const n = v.g.nodes.get(id);
   if (!n || n.role === 'root') return [];
   const raw = v.topo.plqi.get(id);
@@ -28,6 +29,8 @@ export function weakReasons(v: NetView, id: string, cfg: CardConfig): Reason[] {
   const p = v.topo.parent.get(id) ?? null;
   const pn = p ? v.g.nodes.get(p) : undefined;
   const out: Reason[] = [];
+  const b = n.role === 'end' ? bat?.(n.deviceId) : null;
+  if (b?.low) out.push({ key: 'r_battery', params: { pct: b.pct ?? '?' } });
   if (pn && !pn.available) out.push({ key: 'r_parent_off', params: { name: pn.label } });
   const link = p ? v.g.links.find((l) => linkKey(l.a, l.b) === linkKey(id, p)) : undefined;
   if (v.net === 'zigbee' && raw != null && raw >= 0) {

@@ -274,5 +274,7 @@
   "h_batteries": "Low batteries",
   "h_baseline": "Baseline",
   "h_border_router_note": "Border router note",
-  "ed_battery_low": "Low battery at or below"
+  "ed_battery_low": "Low battery at or below",
+  "r_battery": "Battery at {pct} %",
+  "r_battery_tip": "A weak battery can weaken the radio. Replace it first."
 }

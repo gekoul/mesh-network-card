@@ -7,7 +7,6 @@ import { changesSince, unstableDevices } from '../../src/trends';
 import { cfg } from '../helpers';
 import { memStorage, mini } from './mini';
 
-const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 11, 20, 10, 0);
 const today = dayOf(T0), yday = today - 1;
 const s = memStorage();
