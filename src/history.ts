@@ -70,5 +70,18 @@ export function linkHistory(protocol: Protocol, a: string, b: string, now = Date
   return Array.from({ length: DAYS }, (_, i) => pts.find((p) => p[0] === today - DAYS + 1 + i)?.[1] ?? null);
 }
 
+/** The link's average on one day; undefined when there is no reading that day (1.6). */
+export function linkAvgOn(protocol: Protocol, a: string, b: string, day: number, storage: Storage | undefined = globalThis.localStorage): number | undefined {
+  return load(storage)[protocol]?.[linkKey(a, b)]?.find((p) => p[0] === day)?.[1];
+}
+
+/** Latest day before today with any link reading for this protocol; null when there is none (1.6). */
+export function lastHistoryDay(protocol: Protocol, now = Date.now(), storage: Storage | undefined = globalThis.localStorage): number | null {
+  const today = dayOf(now);
+  let best: number | null = null;
+  for (const pts of Object.values(load(storage)[protocol] ?? {})) for (const [d] of pts) if (d < today && (best === null || d > best)) best = d;
+  return best;
+}
+
 /** For tests: forget the in-memory copy. */
 export const resetHistoryCache = () => { cache = null; };
