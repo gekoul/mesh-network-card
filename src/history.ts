@@ -1,6 +1,6 @@
 // Link-quality history (1.4): a daily average per link, kept in the browser for the last 7 days, for the sparkline in the
 // info panel. No recorder and nothing sent anywhere. Store: { [protocol]: { [linkKey]: [day, average, samples][] } },
-// day = whole days since 1970-01-01 (UTC).
+// day = whole local days since 1970-01-01 (the browser's time zone, since 1.6).
 import type { MeshGraph, Protocol } from './model';
 import { linkKey } from './model';
 
@@ -12,7 +12,8 @@ type Point = [number, number, number];
 type Store = Partial<Record<Protocol, Record<string, Point[]>>>;
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
-export const dayOf = (ms: number) => Math.floor(ms / 86_400_000);
+/** Local day number: midnight is the browser's midnight (1.6; before, UTC). */
+export const dayOf = (ms: number, tzOffsetMin = new Date(ms).getTimezoneOffset()) => Math.floor((ms - tzOffsetMin * 60_000) / 86_400_000);
 
 function read(storage?: Storage): Store {
   try {
@@ -67,6 +68,19 @@ export function linkHistory(protocol: Protocol, a: string, b: string, now = Date
   const pts = load(storage)[protocol]?.[linkKey(a, b)] ?? [];
   const today = dayOf(now);
   return Array.from({ length: DAYS }, (_, i) => pts.find((p) => p[0] === today - DAYS + 1 + i)?.[1] ?? null);
+}
+
+/** The link's average on one day; undefined when there is no reading that day (1.6). */
+export function linkAvgOn(protocol: Protocol, a: string, b: string, day: number, storage: Storage | undefined = globalThis.localStorage): number | undefined {
+  return load(storage)[protocol]?.[linkKey(a, b)]?.find((p) => p[0] === day)?.[1];
+}
+
+/** Latest day before today with any link reading for this protocol; null when there is none (1.6). */
+export function lastHistoryDay(protocol: Protocol, now = Date.now(), storage: Storage | undefined = globalThis.localStorage): number | null {
+  const today = dayOf(now);
+  let best: number | null = null;
+  for (const pts of Object.values(load(storage)[protocol] ?? {})) for (const [d] of pts) if (d < today && (best === null || d > best)) best = d;
+  return best;
 }
 
 /** For tests: forget the in-memory copy. */

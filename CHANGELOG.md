@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.6.0 (2026-12-20)
+
+### What changed, and before and after
+- **Changed since yesterday:** uplinks that dropped a band (good to fair, fair to poor) and end devices or Z-Wave nodes that moved
+  to another parent since the last earlier day the card was opened. Marked with an amber ▼ in the tree, circle and chips, listed
+  in the overview ("Changed since yesterday"), and explained in the device panel. Zigbee and Thread routers changing parent are
+  normal and not counted. Parents are kept in the browser for 7 days, like the link history.
+- **Unstable devices:** end devices and Z-Wave nodes seen changing parent 3 or more times in 7 days (`stability.min_changes`),
+  listed with their parent timeline.
+- **Baseline:** administrators save a snapshot of each network and later compare against it: weak and offline counts then and
+  now, which uplinks got better (▲) or worse (▼), which devices have a new parent (○). Kept in Home Assistant, the same for every
+  browser and user. Needs Home Assistant 2025.12 or later; hidden otherwise. Escape leaves compare mode.
+- **Low batteries:** from each device's battery sensor (or battery-low binary sensor), at or below `battery_low` (20 %). Marked,
+  listed lowest first, shown in the device panel, and given as a reason in "Why is this link weak?".
+- **One border router:** the Thread overview says so when Home Assistant knows only one.
+- **Blueprint "Mesh device offline":** runs your actions when a watched device has been unavailable for a set time. Import badge
+  in the README.
+- New `hide` keys: `changes`, `unstable`, `batteries`, `baseline`, `border_router_note`. The visual editor has `battery_low`.
+
+### Changes
+- History days are now the browser's local days (they were UTC days), so a reading just after midnight counts for the new day.
+
 ## 1.5.1 (2026-12-17)
 
 ### Fixes

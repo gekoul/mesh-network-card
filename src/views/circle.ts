@@ -2,7 +2,7 @@
 import { html, nothing, svg, type SVGTemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { arcPath, curve, hexPath, layoutRings, polar } from './circle-layout';
-import { ariaLabel, filtering, matches, minLqi, pathToRoot, qOf, QCOL, truncate, truncateMid, wiClass, type NetView, type ViewCtx } from './common';
+import { ariaLabel, filtering, marksOf, matches, minLqi, pathToRoot, qOf, QCOL, truncate, truncateMid, wiClass, type NetView, type ViewCtx } from './common';
 
 export function renderCircle(views: NetView[], c: ViewCtx, W: number, H: number) {
   if (W < 50 || H < 50) return html``;
@@ -79,7 +79,8 @@ export function renderCircle(views: NetView[], c: ViewCtx, W: number, H: number)
         const en = v.g.nodes.get(e)!;
         const pt = polar(L, P.a, P.r + 13 + k * 7);
         const qq = qOf(v, v.topo.plqi.get(e), c.cfg);
-        R.dots.push(svg`<circle class="dot ${en.available ? '' : 'off'} ${wiClass(c, e)} ${dim(v, e) && dim(v, id) ? 'dim' : ''} ${c.pin === e ? 'sel' : ''}" cx=${pt.x} cy=${pt.y} r="2.8"
+        const mk = marksOf(v, e, c).map((m) => m.cls).join(' ');
+        R.dots.push(svg`<circle class="dot ${mk} ${en.available ? '' : 'off'} ${wiClass(c, e)} ${dim(v, e) && dim(v, id) ? 'dim' : ''} ${c.pin === e ? 'sel' : ''}" cx=${pt.x} cy=${pt.y} r="2.8"
           style=${en.available ? `fill:${QCOL[qq]}` : ''} @click=${(ev: Event) => { ev.stopPropagation(); c.onPin(e); }}><title>${en.label}</title></circle>`);
       });
       if (ends.length > L.maxDots) {
@@ -112,7 +113,8 @@ export function renderCircle(views: NetView[], c: ViewCtx, W: number, H: number)
         @mouseenter=${() => c.onHover(id)} @mouseleave=${() => c.onHover(null)}
         @click=${(ev: Event) => { ev.stopPropagation(); c.onPin(c.pin === id ? null : id); }}
         @keydown=${(e: KeyboardEvent) => c.onKey(e, id, L.order.flat())}>
-        ${c.pin === id ? svg`<circle class="halo" cx=${P.x} cy=${P.y} r=${r + 5}></circle>` : nothing}${shape}<title>${n.name}</title></g>`]);
+        ${c.pin === id ? svg`<circle class="halo" cx=${P.x} cy=${P.y} r=${r + 5}></circle>` : nothing}${shape}<title>${n.name}</title>
+        ${marksOf(v, id, c).filter((m) => m.cls !== 'mk-bat').slice(0, 1).map((m) => svg`<text class="mk ${m.cls}" x=${P.x + r} y=${P.y - r} aria-hidden="true">${m.sym}<title>${m.title}</title></text>`)}</g>`]);
     }
   });
 

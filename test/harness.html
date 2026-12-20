@@ -43,6 +43,8 @@ const empty = (q.get('empty') || '').split(',');
 const slow = q.get('slow') || '';
 const gate = new Promise((r) => (window.release = r));
 window.calls = [];
+// HA's system-wide frontend store (1.6 baseline). ?nobaseline=1: an HA without it (older than 2025.12).
+window.sysdata = window.sysdata || {};
 // Z-Wave JS: a synthetic network (test/fixtures/zwave-synthetic.json). Zigbee2MQTT: the ZHA fixture written as Z2M's
 // raw network map would report it (each neighbour entry a link from the neighbour to the reporting device).
 const x = (ieee) => '0x' + ieee.replace(/:/g, '');
@@ -68,6 +70,11 @@ window.hass = {
     switch (msg.type) {
       case 'zha/devices': { if (slow === 'zigbee') await gate; if (fail === 'zigbee') throw { code: 'unknown_command', message: 'Unknown command.' }; if (empty.includes('zigbee')) return []; const d = structuredClone(zha); window.tZha = performance.now(); return d; }
       case 'zha/topology/update': return null;
+      case 'frontend/get_system_data': if (q.get('nobaseline')) throw { code: 'unknown_command', message: 'Unknown command.' }; return { value: window.sysdata[msg.key] ?? null };
+      case 'frontend/set_system_data':
+        if (q.get('nobaseline')) throw { code: 'unknown_command', message: 'Unknown command.' };
+        if (q.get('admin') === '0') throw { code: 'unauthorized', message: 'Unauthorized' };
+        window.sysdata[msg.key] = structuredClone(msg.value); return null;
       case 'zha/network/settings': return { settings: { network_info: { channel: Number(q.get('zchannel') || 15) } } };
       case 'zwave_js/rebuild_node_routes': window.lastAction = msg; return true;
       case 'zwave_js/begin_rebuilding_routes': window.lastAction = msg; return true;
@@ -131,7 +138,7 @@ if (!q.get('nolive')) {
 if (q.get('wifi')) window.hass.states['sensor.espsomfy1_wi_fi_channel'] = { entity_id: 'sensor.espsomfy1_wi_fi_channel', state: q.get('wifi'), attributes: { friendly_name: 'ESPSomfy1 Wi-Fi channel' } };
 // ?z2mcache=1: a Zigbee2MQTT map already scanned (as the card stores it); otherwise the card starts with none.
 if (!q.get('z2mcache')) Object.keys(localStorage).filter((k) => k.startsWith('mesh-network-card:z2m:')).forEach((k) => localStorage.removeItem(k));
-if (!q.get('keephistory')) localStorage.removeItem('mesh-network-card:history:v1');
+if (!q.get('keephistory')) { localStorage.removeItem('mesh-network-card:history:v1'); localStorage.removeItem('mesh-network-card:parents:v1'); }
 // A device's entities turn unavailable (up=false) or come back, as a state_changed event would do in HA.
 window.setAvailable = (deviceId, up) => {
   const states = { ...window.hass.states };

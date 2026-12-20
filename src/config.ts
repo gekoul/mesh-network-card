@@ -4,6 +4,7 @@ export const NETWORKS: Network[] = ['zigbee', 'thread', 'zwave'];
 export const VIEWS: ViewMode[] = ['tree', 'circle', 'map'];
 export const HIDE_KEYS: HideKey[] = [
   'network_switch', 'view_switch', 'floor_filter', 'weak_filter', 'backups', 'collapse', 'rescan', 'legend', 'summary', 'info', 'notes', 'search',
+  'changes', 'unstable', 'batteries', 'baseline', 'border_router_note',
 ];
 
 export const DEFAULTS: Omit<CardConfig, 'type'> = {
@@ -25,6 +26,8 @@ export const DEFAULTS: Omit<CardConfig, 'type'> = {
   zigbee: { good_lqi: 150, weak_lqi: 80, min_lqi: 40, rescan_delay: 120, indent: 36, max_children: 16, source: 'auto', z2m_topic: null },
   thread: { min_lqi: 1, border_router_name: 'Border router', border_router_area: null, border_router_extaddr: null, concurrency: 6, max_children: 10 },
   zwave: { good_rssi: -75, weak_rssi: -88, min_rssi: -95, max_children: 16, concurrency: 4 },
+  battery_low: 20,
+  stability: { min_changes: 3 },
 };
 
 const TOP_KEYS = new Set(['type', 'language', ...Object.keys(DEFAULTS)]);
@@ -54,7 +57,7 @@ export function normaliseConfig(raw: unknown): Normalised {
   const c = raw as Record<string, any>;
   const warnings: string[] = [];
   for (const k of Object.keys(c)) if (!TOP_KEYS.has(k)) warnings.push(`unknown option "${k}"`);
-  for (const sub of ['zigbee', 'thread', 'zwave'] as const) {
+  for (const sub of ['zigbee', 'thread', 'zwave', 'stability'] as const) {
     if (c[sub] !== undefined && (typeof c[sub] !== 'object' || Array.isArray(c[sub]) || c[sub] === null)) throw new Error(`"${sub}" must be a mapping`);
     for (const k of Object.keys(c[sub] ?? {})) if (!(k in DEFAULTS[sub])) warnings.push(`unknown option "${sub}.${k}"`);
   }
@@ -93,6 +96,14 @@ export function normaliseConfig(raw: unknown): Normalised {
   const wifi = (Array.isArray(c.wifi_channels) ? c.wifi_channels : c.wifi_channels != null ? [c.wifi_channels] : []).map(Number);
   for (const w of wifi) if (!Number.isInteger(w) || w < 1 || w > 14) warnings.push(`wifi_channels: ${w} is not a 2.4 GHz channel; ignored`);
 
+  let batteryLow = DEFAULTS.battery_low;
+  if (c.battery_low !== undefined) {
+    const b = Number(c.battery_low);
+    if (Number.isFinite(b) && b >= 0 && b <= 100) batteryLow = b;
+    else warnings.push(`battery_low must be a percentage (0-100); using ${DEFAULTS.battery_low}`);
+  }
+  const minChanges = Number(c.stability?.min_changes ?? DEFAULTS.stability.min_changes);
+
   const config: CardConfig = {
     ...DEFAULTS,
     ...c,
@@ -110,6 +121,8 @@ export function normaliseConfig(raw: unknown): Normalised {
     zigbee: { ...DEFAULTS.zigbee, ...(c.zigbee ?? {}) },
     thread: { ...DEFAULTS.thread, ...(c.thread ?? {}) },
     zwave: { ...DEFAULTS.zwave, ...(c.zwave ?? {}) },
+    battery_low: batteryLow,
+    stability: { min_changes: Number.isFinite(minChanges) && minChanges >= 1 ? minChanges : DEFAULTS.stability.min_changes },
     wifi_channels: [...new Set(wifi.filter((w) => Number.isInteger(w) && w >= 1 && w <= 14))],
   };
   return { config, warnings };
