@@ -132,7 +132,8 @@ test('thread: one border router gives the note; hide removes it and the baseline
   await expect(side(page).getByRole('button', { name: 'Save baseline' })).toHaveCount(0);
 });
 
-for (const theme of ['fgl', 'dark']) {
+// 'tint' stands in for Frosted Glass Light on CI (its variables are local only, see harness.html).
+for (const theme of ['tint', 'dark']) {
   test(`axe: the 1.6 overview has no violations (${theme})`, async ({ page }) => {
     await seedYesterday(page, { unstable: true });
     await load(page, zig, `&keephistory=1&theme=${theme}`);
