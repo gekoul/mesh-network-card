@@ -40,6 +40,8 @@ export interface Topology {
   backups: Map<string, Backup[]>;
   orphans: string[];
   hidden: string[];
+  /** Thread routers that are not in Matter and whose uplink nothing shows (1.6.1): running, so not counted as unreachable. */
+  uplinkUnknown: string[];
   /** Depth-first order from the roots, for the tree view. */
   order: string[];
   stats: TopologyStats;
@@ -92,6 +94,7 @@ export function computeTopology(g: MeshGraph, cfg: Pick<CardConfig, 'zigbee'> & 
   const ends = new Map<string, string[]>();
   const orphans: string[] = [];
   const hidden: string[] = [];
+  const uplinkUnknown: string[] = [];
   for (const n of N.values()) {
     const p = roots.has(n.id) ? null : parent.get(n.id) ?? null;
     parent.set(n.id, p);
@@ -103,7 +106,7 @@ export function computeTopology(g: MeshGraph, cfg: Pick<CardConfig, 'zigbee'> & 
       else orphans.push(n.id);
     } else if (n.role === 'router') {
       if (p && h != null) push(kids, p, n.id);
-      else hidden.push(n.id);
+      else (n.external ? uplinkUnknown : hidden).push(n.id);
     }
   }
 
@@ -165,5 +168,5 @@ export function computeTopology(g: MeshGraph, cfg: Pick<CardConfig, 'zigbee'> & 
     unknownNeighbours: g.unknownNeighbours,
   };
 
-  return { parent, hops, plqi, inferred, kids, ends, backups, orphans, hidden, order, stats };
+  return { parent, hops, plqi, inferred, kids, ends, backups, orphans, hidden, uplinkUnknown, order, stats };
 }

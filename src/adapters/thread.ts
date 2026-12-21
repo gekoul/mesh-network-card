@@ -1,7 +1,7 @@
 // Thread adapter (spec §4.4), through the Matter integration. fetchThread does the I/O; normaliseThread is pure.
 import type { Kind, MeshGraph, MeshLink, MeshNode, MeshRoute, OtherNode, Partition } from '../model';
 import { linkKey } from '../model';
-import { labelFor, prefixOf } from '../naming';
+import { EXT_DIGITS, labelFor, labelForExt, prefixOf } from '../naming';
 import { quality } from '../quality';
 import type { Registries } from '../registries';
 import type { CardConfig, HomeAssistant } from '../types';
@@ -253,6 +253,31 @@ export function normaliseThread(raw: ThreadRaw, reg: Registries, cfg: Pick<CardC
     const self = rts(id).filter((r) => Number(r['3']) === NO_HOP && Number(r['4']) === 0 && !r['9']);
     if (self.length === 1) t.rloc16 = Number(self[0]['2']) << 10;
   }
+
+  // 1.6.1 (issue #24): routers that are not Matter devices (an ESPHome router, another border router) appear only in the
+  // tables of the Matter devices around them. A neighbour that is not a child and has a router's RLOC16 (low 10 bits zero) is
+  // one. Left out: what offline nodes last reported, and an RLOC16 a known node has (an old address of that node).
+  const knownRloc = new Set([...nodes.values()].map((n) => n.thread?.rloc16).filter((r) => r != null));
+  const ext = new Map<number, number>();
+  for (const id of attrs.keys()) {
+    if (!nodes.get(id)!.available) continue;
+    for (const nb of nbs(id)) {
+      const k = Number(nb['0']), r = Number(nb['2'] ?? NaN);
+      if (!(k > 0) || byX.has(k) || ext.has(k) || nb['13'] || !Number.isInteger(r) || r & 0x3ff || knownRloc.has(r)) continue;
+      ext.set(k, r);
+    }
+  }
+  const hexOf = (k: number) => BigInt(k).toString(16).padStart(16, '0').slice(0, EXT_DIGITS);
+  const externals = [...ext].sort((a, b) => a[0] - b[0]).map(([k, rloc16]) => {
+    const x = hexOf(k), id = `thread:x:${x}`;
+    const name = ext.size > 1 ? `Thread router ${x.slice(0, 4)} (not in Matter)` : 'Thread router (not in Matter)';
+    nodes.set(id, {
+      id, protocol: 'thread', role: 'router', roleDetail: 'router', name, label: labelForExt(x, cfg.labels) ?? labelFor(name, [], cfg.labels),
+      available: true, kind: 'router', hasNeighbourTable: false, external: true, thread: { extAddress: x, rloc16 },
+    });
+    byX.set(k, id);
+    return id;
+  });
   for (const n of nodes.values()) if (n.thread?.rloc16 != null) n.thread.routerId = n.thread.rloc16 >> 10;
 
   // Links, end-device parents (isChild) and full-Thread-device flags, as 1.0.1 builds them.
@@ -322,12 +347,24 @@ export function normaliseThread(raw: ThreadRaw, reg: Registries, cfg: Pick<CardC
     rootPart.hasRoot = true;
     for (const x of brExts) nodes.get(`thread:br:${x}`)!.thread!.partitionId = rootPart.id;
     const inRoot = new Set<string>([...rootPart.nodes, ...brExts.map((x) => `thread:br:${x}`)]);
+    // 1.6.1: a partition with the same leader is the same network reported at another time: a leader that restarts keeps its
+    // router id and starts a new partition id, while the two halves of a split have two leaders.
+    const sameLeader = (p: Partition) => p.leaderRouterId != null && p.leaderRouterId === rootPart!.leaderRouterId;
+    const linkedIn = (id: string) => (nbr.get(id) ?? []).some((o) => inRoot.has(o));
     for (let moved = true; moved; ) {
       moved = false;
+      // Routers outside Matter report no partition: they are where their neighbours are.
+      for (const id of externals) {
+        if (inRoot.has(id) || !linkedIn(id)) continue;
+        rootPart.nodes.push(id);
+        inRoot.add(id);
+        nodes.get(id)!.thread!.partitionId = rootPart.id;
+        moved = true;
+      }
       for (const p of parts.values()) {
         if (p === rootPart) continue;
         for (const id of [...p.nodes]) {
-          if (!(nbr.get(id) ?? []).some((o) => inRoot.has(o))) continue;
+          if (!sameLeader(p) && !linkedIn(id)) continue;
           p.nodes.splice(p.nodes.indexOf(id), 1);
           rootPart.nodes.push(id);
           inRoot.add(id);
@@ -344,7 +381,7 @@ export function normaliseThread(raw: ThreadRaw, reg: Registries, cfg: Pick<CardC
   }
   if (parts.size > 1)
     warnings.push(`Thread network may be split into ${parts.size} partitions (from the Matter server's last reports, which can be stale)`);
-  const noTable = [...nodes.values()].filter((n) => n.role !== 'root' && !n.hasNeighbourTable).length;
+  const noTable = [...nodes.values()].filter((n) => n.role !== 'root' && !n.external && !n.hasNeighbourTable).length;
   if (noTable) warnings.push(`${noTable} Thread node${noTable === 1 ? '' : 's'} returned no neighbour table`);
 
   // 1.0.1 inference: Dijkstra from the border routers on the link cost (LQI 3/2/1 → 1/2/4), hops as tie-break.
@@ -413,6 +450,12 @@ export function normaliseThread(raw: ThreadRaw, reg: Registries, cfg: Pick<CardC
       }
     }
   }
+
+  // The border router's own table cannot be read either, so its link to a router outside Matter is never reported. When that
+  // is the only other router, it can only be linked to the border router; with more routers, the uplink stays unknown.
+  const routersLeft = [...nodes.values()].filter((n) => n.role === 'router');
+  if (roots.length === 1 && routersLeft.length === 1 && routersLeft[0].external && rootPart?.nodes.includes(routersLeft[0].id) && !dParent.has(routersLeft[0].id))
+    dParent.set(routersLeft[0].id, roots[0]);
 
   const routes: MeshRoute[] = [];
   for (const n of nodes.values()) {

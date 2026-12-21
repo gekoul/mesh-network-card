@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.1 (2026-12-21)
+
+### Fixes
+- **Thread routers that are not Matter devices** (an ESPHome router, another border router) are now drawn, as "Thread router (not
+  in Matter)", with their devices under them. Before, those devices were listed under "No parent" (#24). The card knows such a
+  router only from its neighbours' reports and cannot read its own links: its uplink is dashed (an estimate), or the router is
+  listed under "Uplink not known". Name it with `labels`, using the extended address shown in its panel.
+- **No false split warning** when the partitions have the same leader: that is one network reported at different times.
+
 ## 1.6.0 (2026-12-20)
 
 ### What changed, and before and after

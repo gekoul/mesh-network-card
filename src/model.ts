@@ -11,7 +11,7 @@ export interface FloorRef { id: string; name: string; level: number | null; colo
 export interface AreaRef { id: string; name: string }
 
 export interface MeshNode {
-  id: string; // "zigbee:<ieee>" | "thread:<device_id>" | "thread:br:<extaddr>"
+  id: string; // "zigbee:<ieee>" | "thread:<device_id>" | "thread:br:<extaddr>" | "thread:x:<extaddr digits>"
   protocol: Protocol;
   role: Role;
   roleDetail?: string;
@@ -29,6 +29,8 @@ export interface MeshNode {
   manufacturer?: string;
   hw?: { lqi?: number; rssi?: number; lastSeen?: string };
   hasNeighbourTable: boolean;
+  /** A Thread router that is not a Matter device: known only from its neighbours' tables, so its own links cannot be read (1.6.1). */
+  external?: boolean;
   /** stalePartitionId: the cached partition id a node reported before the card placed it in its neighbours' partition (1.4.1). */
   thread?: { rloc16?: number; routerId?: number; partitionId?: number; stalePartitionId?: number; leaderRouterId?: number; extAddress?: string };
   /** Set for Zigbee nodes read from Zigbee2MQTT (1.4). */
