@@ -855,7 +855,7 @@ export class MeshNetworkCard extends LitElement {
     const q = fold(this._q);
     if (!q) return;
     for (const v of views) {
-      const ids = [...v.topo.order.flatMap((id) => [id, ...(v.topo.ends.get(id) ?? [])]), ...v.topo.hidden, ...v.topo.orphans];
+      const ids = [...v.topo.order.flatMap((id) => [id, ...(v.topo.ends.get(id) ?? [])]), ...v.topo.uplinkUnknown.flatMap((id) => [id, ...(v.topo.ends.get(id) ?? [])]), ...v.topo.hidden, ...v.topo.orphans];
       const hit = ids.find((id) => found(v.g.nodes.get(id)!, q));
       if (!hit) continue;
       const open = new Set(this._collapsed);

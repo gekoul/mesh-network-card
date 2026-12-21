@@ -31,6 +31,8 @@ mesh networks in one place.
   that tells you when a device has been offline for a while.
 - Weak-link and floor filters, and route tracing: select a node to see its path to the coordinator or border router.
 - A warning when the Thread network may be split: online nodes with no link into the border router's partition.
+- Thread routers that are not Matter devices, such as an ESPHome router: drawn from what their neighbours report, with an estimated
+  or unknown uplink, because the card cannot read their own links.
 - **All** networks at once: one ring per network on the same floor sectors, Zigbee outside (circles), Thread inside it
   (hexagons), Z-Wave innermost (squares). With two networks the switch says **Both**.
 - A top bar that keeps the **Network** choice (Zigbee, Thread, Z-Wave, All) apart from the **View** choice (Tree, Circle, Areas),
@@ -129,7 +131,7 @@ height: fill
 | `show_backups` | `false` | Start with backup links shown. |
 | `backups_on_hover` | `3` | Backup links drawn when a node is focused. |
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
-| `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. |
+| `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. For a Thread router that is not in Matter: the address in its panel, or the full one. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
 | `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample button), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`. |
 | `battery_low` | `20` | Battery level (%) at or below which a device is marked and listed as low. |

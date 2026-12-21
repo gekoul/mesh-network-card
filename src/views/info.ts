@@ -239,14 +239,16 @@ function node(v: NetView, id: string, c: ViewCtx) {
   const warns: string[] = [];
   if (!n.available) warns.push(t('w_offline'));
   if (isBusy(v, id, c.cfg)) warns.push(t('w_busy', { max: childLimit(v, c.cfg) }));
-  if (n.role !== 'root' && !n.hasNeighbourTable && v.net === 'thread') warns.push(t('w_no_table'));
-  if (v.topo.inferred.has(id)) warns.push(t('w_inferred'));
-  if (n.role !== 'root' && !p) warns.push(n.role === 'end' ? t('w_orphan') : t('w_hidden'));
+  if (n.external) warns.push(t('w_external'));
+  else if (n.role !== 'root' && !n.hasNeighbourTable && v.net === 'thread') warns.push(t('w_no_table'));
+  if (v.topo.inferred.has(id) && !n.external) warns.push(t('w_inferred'));
+  if (n.role !== 'root' && !p && !n.external) warns.push(n.role === 'end' ? t('w_orphan') : t('w_hidden'));
 
   return html`<h4 title=${n.name}>${n.label}</h4>
     <div class="sub">${meta}</div>
     ${types ? html`<div class="sub mtype">${types}</div>` : nothing}
     ${model ? html`<div class="sub">${model}</div>` : nothing}
+    ${n.external ? html`<div class="kv"><span>${t('ext_addr')}</span><b>${n.thread?.extAddress}…</b></div>` : nothing}
     ${n.role !== 'root'
       ? html`<div class="kv"><span>${t('hops')}</span><b>${hops ?? '–'}</b></div>
         <div class="kv"><span>${t('uplink')}</span><b style="color:${QINK(qq)}">${rawText(raw, v, c.cfg)} · ${t(`q_${qq}` as Key)}</b></div>

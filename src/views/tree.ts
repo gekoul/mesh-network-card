@@ -108,11 +108,13 @@ export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateRe
   };
 
   const orphans = v.topo.orphans.filter((e) => !filt || endMatches(v, e, c));
+  const unknownUp = v.topo.uplinkUnknown.filter((id) => !filt || matches(v, id, c, c.cfg) || (v.topo.ends.get(id) ?? []).some((e) => endMatches(v, e, c)));
   const hidden = v.topo.hidden.filter((id) => !filt || matches(v, id, c, c.cfg));
   // The heading sits before the tree: a role="tree" may hold only tree items (axe aria-required-children).
   return html`${heading ? html`<h3 class="treehead">${heading}</h3>` : nothing}<div class="tree" role="tree" aria-label=${c.t(v.net)} data-net=${v.net}>
     ${rows.map((r) => row(r.id, r.depth, r.ctx))}
     ${!rows.length && filt ? html`<div class="empty">${c.t('no_match')}</div>` : nothing}
+    ${unknownUp.length ? html`<div class="section">${c.t('uplink_unknown')}</div>${unknownUp.map((id) => row(id, 0, false))}` : nothing}
     ${hidden.length ? html`<div class="section">${c.t('not_reachable')}</div>${hidden.map((id) => row(id, 0, false))}` : nothing}
     ${orphans.length ? html`<div class="section">${c.t('no_parent')}</div><div class="chips" style="--depth:0">${orphans.map((e) => chip(v, e, c))}</div>` : nothing}
   </div>`;

@@ -35,6 +35,18 @@ if (theme === 'fg' || theme === 'fgl') {
 const cfg = JSON.parse(q.get('cfg') || '{}');
 const get = (f) => fetch('/test/fixtures/' + f).then((r) => r.json());
 const [zha, thread, reg, zw] = await Promise.all([get('zha-house-a.json'), get('thread-house-a.json'), get('registry-house-a.json'), get('zwave-synthetic.json')]);
+// ?external=1|2: a small Thread network with one or two routers that are not Matter devices (issue #24, synthetic).
+if (q.get('external')) {
+  const addr = (h) => Number(BigInt('0x' + h)), b64 = (h) => btoa(h.match(/../g).map((x) => String.fromCharCode(parseInt(x, 16))).join(''));
+  const parents = [[thread.otbr.extended_address, 29], ['b1c2d3e4f5061722', 5], ['c1c2d3e4f5061733', 9]];
+  thread.devices = []; thread.nodes = [];
+  for (let i = 1; i <= 6; i++) {
+    const [ext, rid] = parents[i <= 3 ? 0 : q.get('external') === '2' && i === 6 ? 2 : 1];
+    thread.devices.push({ id: 'ext-dev-' + i, name: 'Sensor 0' + i, name_by_user: null, identifiers: [['matter', 'deviceid_0-' + i.toString(16) + '-MatterNodeDevice']], config_entries: [thread.matter_entry_id], area_id: reg.areas[i].area_id });
+    thread.nodes.push({ node_id: i, available: true, attributes: { '0/51/0': [{ 4: b64('d00000000000000' + i) }], '0/53/0': 15, '0/53/1': 2, '0/53/9': i === 1 ? 1175058232 : 631091711, '0/53/13': 29,
+      '0/53/7': [{ 0: addr(ext), 2: rid << 10, 5: i === 6 ? 2 : 3, 6: -60, 11: true, 13: false }], '0/53/8': [] } });
+  }
+}
 const nodeOf = (dev) => thread.nodes.find((n) => n.node_id === parseInt(dev.identifiers[0][1].split('-')[1], 16));
 const hex = (b64) => [...atob(b64)].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
 const fail = q.get('fail') || '';
