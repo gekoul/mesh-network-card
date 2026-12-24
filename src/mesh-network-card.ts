@@ -508,6 +508,7 @@ export class MeshNetworkCard extends LitElement {
       },
       onArea: (id) => { this._area = id; if (id && this._view === 'map') this._set({ view: 'tree' }); },
       trend: this._trend,
+      wifiNote: this._hidden('notes') ? {} : this._channelNotes(t),
       bat: this._batFn(),
       base: {
         data: this._base,
@@ -757,10 +758,10 @@ export class MeshNetworkCard extends LitElement {
       <div class="top">
         ${this._toolbar1(t)}
         ${this._hidden('summary') || (this._wide && showInfo) ? nothing : this._summary(t, views)}
-        ${this._hidden('notes') ? nothing : this._notesLine(t)}
+        ${this._hidden('notes') ? nothing : this._notesLine(t, !(this._wide && showInfo))}
         ${this._hidden('notes') ? nothing : this._sampleBlock(t)}
         ${this._phone ? nothing : html`<div class="tb row2">${this._filterButtons(t, views)}</div>`}
-        ${this._hidden('legend') ? nothing : this._legend(t, views, c)}
+        ${this._hidden('legend') || this._wide ? nothing : this._legend(t, views, c)}
       </div>
       <div class="main">
         <div class="view ${this._view} ${under ? 'under' : ''}" @click=${() => (this._pin = null)}>
@@ -786,20 +787,21 @@ export class MeshNetworkCard extends LitElement {
     return out;
   }
 
-  private _notesLine(t: Localize) {
-    const notes = [...this._notes(t), ...this._channelNotes(t)];
+  /** The Wi-Fi notes only without the side panel, which shows them under Network (1.8.3). */
+  private _notesLine(t: Localize, withWifi: boolean) {
+    const notes = [...this._notes(t), ...(withWifi ? Object.values(this._channelNotes(t)) : [])];
     return notes.length ? html`<div class="notes">${notes.map((n, i) => html`${i ? ' · ' : ''}${n}`)}</div>` : nothing;
   }
 
   /** Wi-Fi overlap (1.4): a mesh channel that shares spectrum with a Wi-Fi channel in use, and channels clear of it. */
-  private _channelNotes(t: Localize): string[] {
+  private _channelNotes(t: Localize): Partial<Record<Network, string>> {
     const wifi = wifiChannels(this._config!, this.hass?.states);
-    const out: string[] = [];
+    const out: Partial<Record<Network, string>> = {};
     for (const v of this._views) {
       const h = channelHint(v.g.network?.channel, wifi);
       if (!h) continue;
       const w = h.overlap.map((x) => (x.from ? `${x.ch} (${x.from})` : String(x.ch))).join(', ');
-      out.push(t('ch_overlap', { net: t(v.net), ch: h.channel, wifi: w }) + (h.clear.length ? ` ${t('ch_clear', { list: h.clear.join(', ') })}` : ''));
+      out[v.net] = t('ch_overlap', { net: t(v.net), ch: h.channel, wifi: w }) + (h.clear.length ? ` ${t('ch_clear', { list: h.clear.join(', ') })}` : '');
     }
     return out;
   }
@@ -996,6 +998,7 @@ export class MeshNetworkCard extends LitElement {
     })}</div>`;
   }
 
+  /** The colour strip. Not on wide cards, where the Legend button opens the same and more beside the map (1.8.3). */
   private _legend(t: Localize, views: NetView[], c: ViewCtx) {
     const floors = floorsOf(views.map((v) => v.g));
     return html`<div class="legend">

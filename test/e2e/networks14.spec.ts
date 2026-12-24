@@ -13,7 +13,6 @@ test('Z-Wave: tree from the last working routes, signal in dBm', async ({ page }
   await expect(row(page, 'zwave:1')).toContainText('Controller');
   await expect(row(page, 'zwave:4')).toHaveAttribute('aria-level', '3');
   await expect(row(page, 'zwave:2').locator('.num.lqi')).toHaveText('-58');
-  await expect(inCard(page, '.legend')).toContainText('good ≥ -75 dBm');
   await expect(inCard(page, '.side')).toContainText('Direct to controller');
   await row(page, 'zwave:3').click();
   const info = inCard(page, '.info.node');
@@ -89,16 +88,22 @@ test('Zigbee2MQTT: the scan button counts down while the bridge works', async ({
   await expect(inCard(page, '.tb button.pill:has-text("Scan network")')).toBeEnabled();
 });
 
+test('Z-Wave: the colour strip has its dBm scale', async ({ page }) => {
+  await load(page, {}, '&components=zwave_js&w=800');
+  await settled(page);
+  await expect(inCard(page, '.legend')).toContainText('good ≥ -75 dBm');
+});
+
 test('Wi-Fi overlap: the Zigbee channel against a Wi-Fi channel sensor, with clear channels', async ({ page }) => {
   await load(page, {}, '&components=zha&wifi=3&zchannel=15');
   await settled(page);
-  await expect(inCard(page, '.notes')).toHaveText('Zigbee channel 15 overlaps Wi-Fi channel 3 (ESPSomfy1 Wi-Fi channel). Channels clear of your Wi-Fi: 20, 25, 26.');
+  await expect(inCard(page, '.side .ch-note')).toHaveText('Zigbee channel 15 overlaps Wi-Fi channel 3 (ESPSomfy1 Wi-Fi channel). Channels clear of your Wi-Fi: 20, 25, 26.');
   await load(page, {}, '&components=zha&wifi=11&zchannel=15');
   await settled(page);
-  expect(await inCard(page, '.notes').count()).toBe(0);
+  expect(await inCard(page, '.ch-note').count()).toBe(0);
   await load(page, { wifi_channels: [1] }, '&components=zha&zchannel=11');
   await settled(page);
-  await expect(inCard(page, '.notes')).toContainText('Zigbee channel 11 overlaps Wi-Fi channel 1.');
+  await expect(inCard(page, '.side .ch-note')).toContainText('Zigbee channel 11 overlaps Wi-Fi channel 1.');
 });
 
 test('link history: a 7-day sparkline under the uplink once there are two days', async ({ page }) => {

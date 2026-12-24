@@ -48,3 +48,44 @@ test('without the side panel the summary rows stay: narrow, or the panel hidden'
     await expect(inCard(page, '.sum')).toContainText('without parent');
   }
 });
+
+// 1.8.3: on a wide card the Wi-Fi overlap note is in the panel's Network block, and the Legend button replaces the colour strip.
+const wifi = '&components=zha,matter&wifi=3&zchannel=15';
+
+test('wide: the Wi-Fi note is in the Network block of its network, no line above the map', async ({ page }) => {
+  await load(page, { default_network: 'both' }, wifi);
+  await settled(page);
+  await expect(inCard(page, '.notes')).toHaveCount(0);
+  await expect(inCard(page, '.side .ch-note')).toHaveCount(1);
+  await expect(inCard(page, '.side .info.overview > section').first().locator('.ch-note'))
+    .toHaveText('Zigbee channel 15 overlaps Wi-Fi channel 3 (ESPSomfy1 Wi-Fi channel). Channels clear of your Wi-Fi: 20, 25, 26.');
+});
+
+test('hide: notes also hides the Wi-Fi note in the panel; other notes stay above the map', async ({ page }) => {
+  await load(page, { hide: ['notes'] }, wifi);
+  await settled(page);
+  await expect(inCard(page, '.ch-note')).toHaveCount(0);
+  await load(page, {}, '&empty=thread&wifi=3&zchannel=15');
+  await settled(page);
+  await expect(inCard(page, '.notes')).toHaveText('Thread is set up but has no devices yet.');
+});
+
+test('wide: no colour strip, the Legend button explains the colours', async ({ page }) => {
+  await load(page, zig);
+  await settled(page);
+  await expect(inCard(page, '.top .legend')).toHaveCount(0);
+  await inCard(page, '.lgbtn').click();
+  await expect(inCard(page, '.side .lgp')).toContainText('150+');
+});
+
+test('without the side panel the Wi-Fi note and the colour strip stay above the map', async ({ page }) => {
+  await load(page, {}, wifi + '&w=800');
+  await settled(page);
+  await expect(inCard(page, '.notes')).toContainText('overlaps Wi-Fi channel 3');
+  await expect(inCard(page, '.top .legend')).toContainText('150+');
+  // A wide card with the panel hidden has the Legend button, but nowhere else for the note.
+  await load(page, { hide: ['info'] }, wifi);
+  await settled(page);
+  await expect(inCard(page, '.notes')).toContainText('overlaps Wi-Fi channel 3');
+  await expect(inCard(page, '.top .legend')).toHaveCount(0);
+});

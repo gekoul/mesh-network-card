@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.3 (2026-12-24)
+
+### More room for the map, part two
+- **The Wi-Fi overlap note is in the side panel**, under **Network**, next to the channel it is about.
+- **No colour strip above the map on wide cards.** The **Legend** button explains the colours, lines and shapes. Narrower cards and
+  phones keep both the note and the strip above the map.
+
 ## 1.8.2 (2026-12-24)
 
 ### More room for the map
