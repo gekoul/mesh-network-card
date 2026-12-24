@@ -87,7 +87,7 @@ export function normaliseConfig(raw: unknown): Normalised {
   for (const h of hide) if (!HIDE_KEYS.includes(h as HideKey)) warnings.push(`unknown hide entry "${h}"`);
 
   const layout = c.layout ?? DEFAULTS.layout;
-  if (layout !== 'full' && layout !== 'compact') throw new Error('layout must be full or compact');
+  if (layout !== 'full' && layout !== 'compact' && layout !== 'auto') throw new Error('layout must be auto, full or compact');
   const tap = c.tap_path == null || c.tap_path === '' ? null : String(c.tap_path);
   if (tap !== null && !tap.startsWith('/')) throw new Error('tap_path must start with /');
 
