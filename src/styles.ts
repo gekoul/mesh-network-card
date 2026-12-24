@@ -159,7 +159,7 @@ export const styles = css`
   .info .kv b { color: var(--primary-text-color); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
   /* 1.5: the side panel as tiles, each network opening with its four counts */
   .side .info.overview { padding: 0; }
-  .side .info.overview > section, .side .info.node { border: 1px solid var(--divider-color); border-radius: 14px; padding: 10px 12px 8px;
+  .side .info.overview > section, .side .info.node, .side .info.lgp { border: 1px solid var(--divider-color); border-radius: 14px; padding: 10px 12px 8px;
     background: var(--card-background-color, transparent); }
   .side .info.overview > section + section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider-color); }
   .info .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 2px; }
@@ -198,7 +198,7 @@ export const styles = css`
   /* tree */
   .treewrap { position: relative; padding: 6px 0 20px; }
   svg.arcs { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
-  .tarc { fill: none; stroke-width: 1.6; stroke-dasharray: 4 3; }
+  .tarc { fill: none; stroke-width: 2.4; stroke-dasharray: .1 5; stroke-linecap: round; }
   .treehead { margin: 10px 14px 4px; font-size: 13px; font-weight: 600; }
   .section { margin: 14px 14px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: color-mix(in srgb, var(--mesh-poor) var(--mesh-ink), var(--primary-text-color)); }
   .row { display: grid; grid-template-columns: calc(var(--depth) * var(--ind) + 6px) 18px 26px minmax(0, 1fr) 54px 40px 70px; align-items: center;
@@ -209,7 +209,7 @@ export const styles = css`
   .row.ctx { opacity: .5; }
   .lead { position: relative; height: 100%; }
   .conn { position: absolute; right: 0; top: -50%; height: 100%; width: calc(var(--ind) - 8px); border-left: 2px solid var(--q); border-bottom: 2px solid var(--q); border-bottom-left-radius: 6px; }
-  .conn.poor, .conn.inferred { border-left-style: dashed; border-bottom-style: dashed; }
+  .conn.off, .conn.inferred { border-left-style: dashed; border-bottom-style: dashed; }
   .tog { width: 18px; height: 18px; border: none; background: transparent; color: var(--secondary-text-color); padding: 0; font-size: 12px; }
   .badge { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--divider-color); display: flex; align-items: center; justify-content: center; box-sizing: border-box; --mdc-icon-size: 14px; color: var(--secondary-text-color); }
   .badge.thread { border-radius: 7px; }
@@ -236,10 +236,12 @@ export const styles = css`
   .floorarc { fill: none; stroke-width: 3; stroke-linecap: round; opacity: .85; }
   .floorname { font-size: 11px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; }
   .uplink { fill: none; stroke-width: 1.4; opacity: .75; }
-  .uplink.poor, .uplink.inferred { stroke-dasharray: 4 3; }
+  .uplink.off, .uplink.inferred { stroke-dasharray: 4 3; }
+  .bangdot { fill: var(--mesh-poor); }
+  .bang { font-size: 8px; font-weight: 700; fill: #fff; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   .uplink.hot { stroke-width: 2.6; opacity: 1; }
-  .backup { fill: none; stroke-width: 1; stroke-dasharray: 2 3; opacity: .5; }
-  .backup.hot { stroke-width: 1.6; opacity: .95; }
+  .backup { fill: none; stroke-width: 1.6; stroke-dasharray: .1 4; stroke-linecap: round; opacity: .55; }
+  .backup.hot { stroke-width: 2.4; opacity: .95; }
   .dot { stroke: none; cursor: pointer; }
   .dot.off { fill: none; stroke: var(--mesh-poor); stroke-width: 1.2; stroke-dasharray: 2 1.5; }
   .dot.sel { stroke: var(--primary-color); stroke-width: 2; }
@@ -259,5 +261,27 @@ export const styles = css`
   ha-card.phone .row { grid-template-columns: calc(var(--depth) * var(--ind) + 4px) 16px 24px minmax(0, 1fr) 44px 34px; padding-right: 8px; }
   ha-card.phone .row .bar { display: none; }
   ha-card.phone .chips { padding-left: calc(var(--depth) * var(--ind, 18px) + 50px); }
+
+  /* 1.7: full screen, in the browser's top layer (above Home Assistant's header and sidebar) */
+  .fsbtn, .lgbtn { --mdc-icon-size: 16px; color: var(--primary-text-color); }
+  .fsbtn { border-color: var(--primary-color); }
+  dialog.fs { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: none; box-sizing: border-box;
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    background: var(--primary-background-color, #fafafa); color: var(--primary-text-color); overflow: hidden; overscroll-behavior: contain; }
+  dialog.fs > ha-card { min-height: 0; border: none; border-radius: 0; box-shadow: none; }
+  ha-card.fsph { min-height: 0; }
+  /* 1.7: legend panel */
+  .lgp ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 7px; }
+  .lgp li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center; }
+  .lgp li b { display: block; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--primary-text-color); }
+  .lgp li b::first-letter { text-transform: uppercase; }
+  .lgp li small { display: block; font-size: 12px; line-height: 1.4; color: var(--secondary-text-color); }
+  .lgpic { width: 48px; height: 24px; display: flex; align-items: center; justify-content: center; }
+  .lgpic .mk { margin: 0; font-size: 14px; } .lgpic ha-icon.mk-bat { --mdc-icon-size: 18px; } .lgpic .busy { margin: 0; }
+  .lgnum { font-weight: 600; font-size: 12.5px; color: var(--primary-text-color); white-space: nowrap; }
+  .lgline { stroke-width: 2.6; } .lgline.est { stroke: var(--secondary-text-color) !important; stroke-dasharray: 6 4; } .lgline.dots { stroke-dasharray: .1 5; stroke-linecap: round; }
+  .lgnode { fill: transparent; stroke: var(--mesh-good); stroke-width: 2; } .lgnode.plain { stroke: var(--secondary-text-color); } .lgnode.off { stroke: var(--mesh-poor); stroke-dasharray: 3 2; }
+  .lgroot { fill: var(--primary-color); } .lgchip { fill: none; stroke: var(--secondary-text-color); } .lgchipdot { fill: var(--secondary-text-color); }
+  .lgtile { fill: color-mix(in srgb, var(--q) 16%, transparent); stroke: var(--q); } .lgarc { fill: none; stroke-width: 3; stroke-linecap: round; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 `;

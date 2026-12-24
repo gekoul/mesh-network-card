@@ -20,6 +20,8 @@ mesh networks in one place.
 - Why a link is weak, what a router's failure would cut off, the single points of failure, and where another router would help.
 - Device actions for administrators: Identify and Reconfigure (Zigbee), Ping and Re-interview (Matter), Ping and Rebuild routes
   (Z-Wave, per node or for the whole network), and a firmware-update badge.
+- **Full screen** from any card size: a card in a narrow column opens over the whole window with the full layout.
+- A **legend** that explains the lines, shapes, marks and numbers of the view you are looking at.
 - A compact health tile for any dashboard that opens the full card.
 - **Changed since yesterday:** uplinks that got worse and end devices that moved to another parent, marked in every view and
   listed in the overview. Devices that keep changing parent are listed as **unstable**, with their parents over 7 days.
@@ -133,7 +135,7 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. For a Thread router that is not in Matter: the address in its panel, or the full one. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample button), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`. |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample button), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button). |
 | `battery_low` | `20` | Battery level (%) at or below which a device is marked and listed as low. |
 | `stability.min_changes` | `3` | Parent changes seen in 7 days from which an end device or Z-Wave node is listed as unstable. |
 | `wifi_channels` | `[]` | Your 2.4 GHz Wi-Fi channels (1–14), for the overlap hint. The card also reads sensors named `sensor.*wifi_channel` or `sensor.*wi_fi_channel`, as ESPHome devices have. |

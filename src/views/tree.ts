@@ -92,7 +92,7 @@ export function renderTree(v: NetView, c: ViewCtx, heading?: string): TemplateRe
         @mouseenter=${() => c.onHover(id)} @mouseleave=${() => c.onHover(null)}
         @click=${(ev: Event) => { ev.stopPropagation(); c.onPin(c.pin === id ? null : id); }}
         @keydown=${(e: KeyboardEvent) => c.onKey(e, id, order)}>
-        <span class="lead">${depth ? html`<span class="conn ${qq} ${v.topo.inferred.has(id) ? 'inferred' : ''}" style="--q:${n.available ? QCOL[qq] : QCOL.poor}"></span>` : nothing}</span>
+        <span class="lead">${depth ? html`<span class="conn ${qq} ${v.topo.inferred.has(id) ? 'inferred' : n.available ? '' : 'off'}" style="--q:${n.available ? QCOL[qq] : QCOL.poor}"></span>` : nothing}</span>
         ${kids.length
           ? html`<button class="tog" tabindex="-1" aria-label=${closed ? c.t('expand') : c.t('collapse')}
               @click=${(e: Event) => { e.stopPropagation(); c.onToggle(id); }}>${closed ? '▸' : '▾'}</button>`

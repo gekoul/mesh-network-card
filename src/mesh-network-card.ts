@@ -23,6 +23,7 @@ import type { CardConfig, HideKey, HomeAssistant, Network, ViewMode } from './ty
 import { renderCircle } from './views/circle';
 import { busyCount, floorColorFn, floorsOf, fold, found, pathToRoot, type NetView, type ViewCtx } from './views/common';
 import { renderInfo } from './views/info';
+import { renderLegend } from './views/legend';
 import { renderMap } from './views/map';
 import { renderTree, treeRows } from './views/tree';
 
@@ -69,6 +70,8 @@ export class MeshNetworkCard extends LitElement {
     _area: { state: true },
     _act: { state: true },
     _popup: { state: true },
+    _fs: { state: true },
+    _lgOpen: { state: true },
     _zw: { state: true },
     _trend: { state: true },
     _base: { state: true },
@@ -124,6 +127,10 @@ export class MeshNetworkCard extends LitElement {
   private _baseErr: string | null = null;
   /** Compact layout: the full card is open in a popup (1.4). */
   private _popup = false;
+  /** 1.7: the card is shown over the whole window; its place on the dashboard is kept. */
+  private _fs = false;
+  /** 1.7: the legend panel is open. */
+  private _lgOpen = false;
   /** Z-Wave "rebuild routes" (1.4): asked to confirm, started, or failed. */
   private _zw: 'confirm' | 'started' | 'failed' | null = null;
   private _zwTimer?: number;
@@ -195,6 +202,7 @@ export class MeshNetworkCard extends LitElement {
     clearInterval(this._timer);
     clearInterval(this._rescanTimer);
     this._timer = this._rescanTimer = undefined;
+    this._fs = false;
   }
 
   private _schedule() {
@@ -216,7 +224,9 @@ export class MeshNetworkCard extends LitElement {
       || (!!this.hass && !this._config?.hide.includes('batteries') && (old.states !== this.hass.states || old.entities !== this.hass.entities) && batteryKey(old) !== batteryKey(this.hass));
   }
 
-  protected override willUpdate() {
+  protected override willUpdate(changed: PropertyValues) {
+    // The legend and a device's details share one place: picking a device shows the device.
+    if (changed.has('_pin') && this._pin) this._lgOpen = false;
     // Light theme: quality-coloured text takes more of the text colour (see --mesh-ink in styles.ts).
     this.toggleAttribute('light', this.hass?.themes?.darkMode === false);
     if (!this.hass || !this._config) return;
@@ -257,6 +267,8 @@ export class MeshNetworkCard extends LitElement {
   private get _auto() { return !this._config?.networks; }
 
   protected override updated() {
+    const dlg = this.renderRoot.querySelector('dialog.fs') as HTMLDialogElement | null;
+    if (dlg && !dlg.open) dlg.showModal();
     const v = this.renderRoot.querySelector('.view');
     if (v !== this._roView) {
       if (this._roView) this._ro?.unobserve(this._roView);
@@ -269,7 +281,7 @@ export class MeshNetworkCard extends LitElement {
   private _roView: Element | null = null;
 
   private _measure() {
-    const box = this._popup ? (this.renderRoot.querySelector('.pop') as HTMLElement | null) : null;
+    const box = this._fs || this._popup ? (this.renderRoot.querySelector(this._fs ? 'dialog.fs' : '.pop') as HTMLElement | null) : null;
     const w = (box ?? this).getBoundingClientRect().width;
     const v = this.renderRoot.querySelector('.view') as HTMLElement | null;
     const vw = v?.clientWidth ?? 0, vh = v?.clientHeight ?? 0;
@@ -605,11 +617,11 @@ export class MeshNetworkCard extends LitElement {
             @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); this._closePopup(); } }}>
             <div class="pop" @click=${(e: Event) => e.stopPropagation()}>
               <button class="x popx" aria-label=${t('close')} @click=${() => this._closePopup()}>✕</button>
-              ${this._full(t, 'min(88vh, 900px)')}</div></div>`
+              ${this._card(t, 'min(88vh, 900px)')}</div></div>`
         : nothing}`;
     }
     const h = this._config.height;
-    return this._full(t, h === 'fill' ? 'calc(100vh - var(--header-height, 56px) - 16px)' : h === 'auto' ? 'max(420px, 72vh)' : h);
+    return this._card(t, h === 'fill' ? 'calc(100vh - var(--header-height, 56px) - 16px)' : h === 'auto' ? 'max(420px, 72vh)' : h);
   }
 
   /** Compact health tile (1.4): a status dot and one line per network; tap opens tap_path or the full card. */
@@ -656,14 +668,54 @@ export class MeshNetworkCard extends LitElement {
     }));
   }
 
+  /** The full card in its place, or over the whole window (1.7): a native dialog, so no header, transform or clipping above it matters. */
+  private _card(t: Localize, height: string) {
+    if (!this._fs) return this._full(t, height);
+    return html`<ha-card class="fsph" style="height:${height}"></ha-card>
+      <dialog class="fs" aria-label=${t('title')} @keydown=${this._fsKeys} @cancel=${(e: Event) => { e.preventDefault(); this._closeFs(); }} @close=${() => this._closeFs()}>${this._full(t, '100%')}</dialog>`;
+  }
+
+  private _closeFs() {
+    if (!this._fs) return;
+    this._fs = false;
+    this.updateComplete.then(() => requestAnimationFrame(() => {
+      this._measure();
+      (this.renderRoot.querySelector('.fsbtn') as HTMLElement | null)?.focus();
+    }));
+  }
+
+  /** Escape steps back one thing at a time: legend, filters, selection or comparison, then full screen. Runs before the card's own keys. */
+  private _fsKeys = {
+    capture: true,
+    handleEvent: (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const search = e.target instanceof HTMLInputElement && !!this._q;
+      e.preventDefault();
+      e.stopPropagation();
+      if (this._lgOpen) this._lgOpen = false;
+      else if (this._sheet !== 'none') this._sheet = 'none';
+      else if (search) this._q = '';
+      else if (this._pin || this._whatIf || this._cmp || this._baseAsk) { this._pin = this._hover = this._whatIf = this._baseAsk = null; this._cmp = false; }
+      else this._closeFs();
+    },
+  };
+
+  private _toggleLegend() {
+    this._lgOpen = !this._lgOpen;
+    if (!this._lgOpen) return;
+    this._pin = this._hover = null;
+    this._sheet = 'none';
+  }
+
   private _full(t: Localize, height: string) {
     const views = this._views;
     const c = this._ctx(t, views);
     const focus = this._pin ?? this._hover;
     const showInfo = !this._hidden('info');
-    const sidePanel = showInfo && this._wide;
+    const lg = this._lgOpen && !this._hidden('legend') && views.length ? renderLegend(views, c, this._view, () => (this._lgOpen = false)) : null;
+    const sidePanel = (showInfo || !!lg) && this._wide;
     return html`<ha-card style="height:${height}" class=${this._phone ? 'phone' : ''}
-      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && (this._cmp || this._baseAsk)) { this._cmp = false; this._baseAsk = null; } }}>
+      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && (this._cmp || this._baseAsk || this._lgOpen)) { this._cmp = this._lgOpen = false; this._baseAsk = null; } }}>
       <div class="top">
         ${this._toolbar1(t)}
         ${this._hidden('summary') ? nothing : this._summary(t, views)}
@@ -677,9 +729,10 @@ export class MeshNetworkCard extends LitElement {
           ${this._banners(t)}
           ${this._body(views, c, t)}
         </div>
-        ${sidePanel ? html`<aside class="side">${renderInfo(views, c)}</aside>` : nothing}
+        ${sidePanel ? html`<aside class="side">${lg ?? renderInfo(views, c)}</aside>` : nothing}
       </div>
-      ${showInfo && !sidePanel && focus && !this._phone ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
+      ${lg && !sidePanel ? html`<div class=${this._phone ? 'sheet lgsheet' : 'overlay lgover'}>${lg}</div>` : nothing}
+      ${showInfo && !lg && !sidePanel && focus && !this._phone ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
       ${this._phone && showInfo && this._pin ? html`<div class="sheet">${renderInfo(views, c, () => (this._pin = null))}</div>` : nothing}
       ${this._phone && this._sheet === 'filters' ? html`<div class="sheet filters">${this._filterSheet(t, views)}</div>` : nothing}
     </ha-card>`;
@@ -806,7 +859,9 @@ export class MeshNetworkCard extends LitElement {
         ? html`<button class="pill ${this._zw === 'confirm' ? 'on' : ''}" title=${t('zw_rebuild_tip')} ?disabled=${this._zw === 'started'} @click=${() => this._rebuild()}>${
             this._zw === 'confirm' ? t('zw_rebuild_confirm') : this._zw === 'started' ? t('zw_rebuild_started') : this._zw === 'failed' ? t('rescan_failed') : t('zw_rebuild')}</button>`
         : nothing}
-      ${this._phone ? html`<button class="pill ${this._floor || this._weak || this._q || this._area ? 'on' : ''}" @click=${() => (this._sheet = 'filters')}>${t('filters')}</button>` : nothing}
+      ${this._phone ? html`<button class="pill ${this._floor || this._weak || this._q || this._area ? 'on' : ''}" @click=${() => { this._sheet = 'filters'; this._lgOpen = false; }}>${t('filters')}</button>` : nothing}
+      ${this._hidden('legend') ? nothing : html`<button class="pill lgbtn" aria-expanded=${this._lgOpen ? 'true' : 'false'} @click=${() => this._toggleLegend()}><ha-icon .icon=${'mdi:help-circle-outline'}></ha-icon>${t('legend')}</button>`}
+      ${this._hidden('full_screen') ? nothing : html`<button class="pill fsbtn" @click=${() => { if (this._fs) this._closeFs(); else this._fs = true; }}><ha-icon .icon=${this._fs ? 'mdi:close' : 'mdi:fullscreen'}></ha-icon>${t(this._fs ? 'close' : 'full_screen')}</button>`}
     </div>`;
   }
 
