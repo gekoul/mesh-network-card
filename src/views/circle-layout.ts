@@ -106,6 +106,12 @@ export function curve(L: RingLayout, a: { x: number; y: number }, b: { x: number
   return `M${a.x.toFixed(1)},${a.y.toFixed(1)} Q${qx.toFixed(1)},${qy.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`;
 }
 
+/** The middle of curve(a, b), where a poor link's mark sits (1.7). */
+export function curveMid(L: RingLayout, a: { x: number; y: number }, b: { x: number; y: number }, bend = 0.45): { x: number; y: number } {
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  return { x: (mx + L.cx + (mx - L.cx) * bend) / 2, y: (my + L.cy + (my - L.cy) * bend) / 2 };
+}
+
 /** Rounded hexagon (Thread nodes), centred on x,y. */
 export function hexPath(x: number, y: number, r: number): string {
   const pts = Array.from({ length: 6 }, (_, i) => {

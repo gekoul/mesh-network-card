@@ -1,7 +1,7 @@
 // Circle view (spec §6.3) and the Both-mode dual ring (§6.5). Rendered as one SVG.
 import { html, nothing, svg, type SVGTemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
-import { arcPath, curve, hexPath, layoutRings, polar } from './circle-layout';
+import { arcPath, curve, curveMid, hexPath, layoutRings, polar } from './circle-layout';
 import { ariaLabel, filtering, marksOf, matches, minLqi, pathToRoot, qOf, QCOL, truncate, truncateMid, wiClass, type NetView, type ViewCtx } from './common';
 
 export function renderCircle(views: NetView[], c: ViewCtx, W: number, H: number) {
@@ -64,8 +64,14 @@ export function renderCircle(views: NetView[], c: ViewCtx, W: number, H: number)
       if (!a || !b) continue;
       const qq = qOf(v, v.topo.plqi.get(id), c.cfg);
       const hot = onPath.has(id) && onPath.has(p!);
+      const est = v.topo.inferred.has(id) || !v.g.nodes.get(id)!.available;
       const d = focus ? !hot : filtering(c) && !matches(v, id, c, c.cfg);
-      R.uplinks.push(svg`<path class="uplink ${qq} ${d ? 'dim' : ''} ${hot ? 'hot' : ''} ${v.topo.inferred.has(id) ? 'inferred' : ''}" d=${curve(L, a, b)} style="stroke:${QCOL[qq]}"></path>`);
+      R.uplinks.push(svg`<path class="uplink ${qq} ${d ? 'dim' : ''} ${hot ? 'hot' : ''} ${est ? (v.topo.inferred.has(id) ? 'inferred' : 'off') : ''}" d=${curve(L, a, b)} style="stroke:${QCOL[qq]}"></path>`);
+      // 1.7: a poor link is solid with a mark, so dashed only ever means "estimated".
+      if (qq === 'poor' && !est) {
+        const m = curveMid(L, a, b);
+        R.uplinks.push(svg`<g class=${d ? 'dim' : ''} aria-hidden="true"><circle class="bangdot" cx=${m.x} cy=${m.y} r="5"></circle><text class="bang" x=${m.x} y=${m.y}>!</text></g>`);
+      }
     }
 
     // End devices as dots outside their router; labels after them.

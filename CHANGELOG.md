@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0 (2026-12-24)
+
+### Full screen and a legend
+- **Full screen:** a button in the top bar opens the card over the whole window, above Home Assistant's header and sidebar. A card in a
+  narrow dashboard column gets the full layout there, with the names on the circle. Close it with the button or Escape; the card
+  keeps its place on the dashboard. Also in the compact layout's popup.
+- **Legend:** a button in the top bar explains the lines, shapes, marks and numbers with drawn samples. It lists only what the current
+  view shows, with your own thresholds. In the side panel on wide cards, a sheet on phones.
+- **Dashed now means one thing:** an estimated route, or the last known one of an offline router. Poor links used to be dashed too; they
+  are now solid, with a "!" in the circle. Backup links are dotted.
+- New `hide` key: `full_screen`. `legend` also hides the new button.
+
 ## 1.6.1 (2026-12-21)
 
 ### Fixes
