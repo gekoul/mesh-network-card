@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.0 (2026-12-24)
+
+### A summary for narrow cards
+- **`layout: auto`:** in a narrow place (under 600 px: a dashboard column, a phone) the card shows a short summary instead of a
+  cramped map: how each network is doing, the devices that need attention (offline, no route, poor link), and an **Open full
+  screen** button. Tap a device to open full screen on it. In a wide place it is the full card, as before.
+- **Cards you add from now on use it. Existing cards keep their layout;** to switch one, choose **Automatic** under Layout in the
+  visual editor or set `layout: auto`.
+
+### Fixes
+- The legend and the other panels over the map have a solid background in themes with a see-through card colour, such as
+  Frosted Glass. Before, the map showed through the text.
+
 ## 1.7.0 (2026-12-24)
 
 ### Full screen and a legend

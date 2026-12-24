@@ -21,10 +21,11 @@ import { collectZ2m, collectZwave, downloadJson, ISSUE_URL, sampleFileName, type
 import { styles } from './styles';
 import type { CardConfig, HideKey, HomeAssistant, Network, ViewMode } from './types';
 import { renderCircle } from './views/circle';
-import { busyCount, floorColorFn, floorsOf, fold, found, pathToRoot, type NetView, type ViewCtx } from './views/common';
+import { busyCount, filtering, floorColorFn, floorsOf, fold, found, pathToRoot, type NetView, type ViewCtx } from './views/common';
 import { renderInfo } from './views/info';
 import { renderLegend } from './views/legend';
 import { renderMap } from './views/map';
+import { narrowNext, renderSummary, type Attention } from './views/summary';
 import { renderTree, treeRows } from './views/tree';
 
 declare const __VERSION__: string;
@@ -72,6 +73,7 @@ export class MeshNetworkCard extends LitElement {
     _popup: { state: true },
     _fs: { state: true },
     _lgOpen: { state: true },
+    _narrow: { state: true },
     _zw: { state: true },
     _trend: { state: true },
     _base: { state: true },
@@ -131,6 +133,8 @@ export class MeshNetworkCard extends LitElement {
   private _fs = false;
   /** 1.7: the legend panel is open. */
   private _lgOpen = false;
+  /** 1.8: the card's own width on the dashboard is narrow (layout auto shows the summary). */
+  private _narrow = true;
   /** Z-Wave "rebuild routes" (1.4): asked to confirm, started, or failed. */
   private _zw: 'confirm' | 'started' | 'failed' | null = null;
   private _zwTimer?: number;
@@ -151,9 +155,9 @@ export class MeshNetworkCard extends LitElement {
     return document.createElement(EDITOR_TAG);
   }
 
-  /** Nothing to set: the card finds the networks itself. */
+  /** The card finds the networks itself. New cards adapt to their width; cards without the option keep the full layout (1.8). */
   static getStubConfig() {
-    return {};
+    return { layout: 'auto' };
   }
 
   setConfig(raw: unknown) {
@@ -172,9 +176,15 @@ export class MeshNetworkCard extends LitElement {
     this._started = false;
   }
 
-  getCardSize() { return this._compact ? 2 : 12; }
-  getGridOptions() { return this._compact ? { columns: 6, rows: 2, min_rows: 1 } : { columns: 'full', rows: 10, min_rows: 6 }; }
+  getCardSize() { return this._compact ? 2 : this._summarised ? 6 : 12; }
+  getGridOptions() {
+    if (this._compact) return { columns: 6, rows: 2, min_rows: 1 };
+    // auto: the summary is as tall as its content.
+    return this._config?.layout === 'auto' ? { columns: 'full', rows: 'auto', min_columns: 6 } : { columns: 'full', rows: 10, min_rows: 6 };
+  }
   private get _compact() { return this._config?.layout === 'compact'; }
+  /** The summary leads to the full card through full screen, so it needs that not to be hidden. */
+  private get _summarised() { return this._config?.layout === 'auto' && this._narrow && !this._hidden('full_screen'); }
 
   // ---- lifecycle -------------------------------------------------------------------------------------------------
   override connectedCallback() {
@@ -283,6 +293,7 @@ export class MeshNetworkCard extends LitElement {
   private _measure() {
     const box = this._fs || this._popup ? (this.renderRoot.querySelector(this._fs ? 'dialog.fs' : '.pop') as HTMLElement | null) : null;
     const w = (box ?? this).getBoundingClientRect().width;
+    this._narrow = narrowNext(this._narrow, this.getBoundingClientRect().width);
     const v = this.renderRoot.querySelector('.view') as HTMLElement | null;
     const vw = v?.clientWidth ?? 0, vh = v?.clientHeight ?? 0;
     if (Math.abs(w - this._w) > 1) this._w = w;
@@ -464,9 +475,10 @@ export class MeshNetworkCard extends LitElement {
     return this._fmt.f;
   }
 
-  private get _views(): NetView[] {
+  private get _views(): NetView[] { return this._viewsOf(this._shown); }
+  private _viewsOf(nets: Network[]): NetView[] {
     const out: NetView[] = [];
-    for (const n of this._shown) {
+    for (const n of nets) {
       const s = this._state[n];
       if (s?.graph && s.topo) out.push({ net: n, g: s.graph, topo: s.topo });
     }
@@ -670,9 +682,33 @@ export class MeshNetworkCard extends LitElement {
 
   /** The full card in its place, or over the whole window (1.7): a native dialog, so no header, transform or clipping above it matters. */
   private _card(t: Localize, height: string) {
-    if (!this._fs) return this._full(t, height);
-    return html`<ha-card class="fsph" style="height:${height}"></ha-card>
+    const sum = this._summarised;
+    if (!this._fs) return sum ? this._summaryCard(t) : this._full(t, height);
+    return html`${sum ? this._summaryCard(t) : html`<ha-card class="fsph" style="height:${height}"></ha-card>`}
       <dialog class="fs" aria-label=${t('title')} @keydown=${this._fsKeys} @cancel=${(e: Event) => { e.preventDefault(); this._closeFs(); }} @close=${() => this._closeFs()}>${this._full(t, '100%')}</dialog>`;
+  }
+
+  /** What a narrow card shows with layout auto (1.8): all networks, whatever the full card last showed. */
+  private _summaryCard(t: Localize) {
+    return renderSummary(this._viewsOf(this._nets), {
+      t, cfg: this._config!, lang: this.hass?.locale?.language || this.hass?.language || 'en', nets: this._nets, state: this._state,
+      banners: this._banners(t, this._nets.filter((n) => this._state[n]?.status === 'error')),
+      onOpen: (a) => this._openFrom(a),
+    });
+  }
+
+  /** Full screen from the summary, on the tapped device: its network shown, no filter hiding it, its branch open. */
+  private _openFrom(a?: Attention) {
+    this._pin = this._hover = null;
+    this._fs = true;
+    if (!a) return;
+    if (!this._shown.includes(a.view.net)) this._set({ mode: a.view.net });
+    if (filtering({ floor: this._floor, weakOnly: this._weak, query: this._q, area: this._area })) this._clear();
+    this._openBranch(a.view, a.id);
+    this._pin = a.id;
+    // After the dialog has been measured and drawn at its own width.
+    this.updateComplete.then(() => requestAnimationFrame(() => requestAnimationFrame(() =>
+      this.renderRoot.querySelector(`.tree [data-id="${CSS.escape(a.id)}"]`)?.scrollIntoView({ block: this._phone ? 'start' : 'center' }))));
   }
 
   private _closeFs() {
@@ -680,7 +716,7 @@ export class MeshNetworkCard extends LitElement {
     this._fs = false;
     this.updateComplete.then(() => requestAnimationFrame(() => {
       this._measure();
-      (this.renderRoot.querySelector('.fsbtn') as HTMLElement | null)?.focus();
+      (this.renderRoot.querySelector('.fsbtn, .sumopen') as HTMLElement | null)?.focus();
     }));
   }
 
@@ -913,16 +949,19 @@ export class MeshNetworkCard extends LitElement {
       const ids = [...v.topo.order.flatMap((id) => [id, ...(v.topo.ends.get(id) ?? [])]), ...v.topo.uplinkUnknown.flatMap((id) => [id, ...(v.topo.ends.get(id) ?? [])]), ...v.topo.hidden, ...v.topo.orphans];
       const hit = ids.find((id) => found(v.g.nodes.get(id)!, q));
       if (!hit) continue;
-      const open = new Set(this._collapsed);
-      for (const a of pathToRoot(v, hit)) open.delete(a);
-      const p = v.topo.parent.get(hit);
-      if (p) open.delete(p);
-      this._collapsed = open;
+      this._openBranch(v, hit);
       this._pin = hit;
       if (this._phone) this._sheet = 'none';
       this.updateComplete.then(() => this.renderRoot.querySelector(`[data-id="${CSS.escape(hit)}"]`)?.scrollIntoView({ block: 'nearest' }));
       return;
     }
+  }
+
+  /** Expands every collapsed router above a device. */
+  private _openBranch(v: NetView, id: string) {
+    const open = new Set(this._collapsed);
+    for (const a of pathToRoot(v, id)) open.delete(a);
+    this._collapsed = open;
   }
 
   private _collapseAll(views: NetView[]) {
@@ -971,8 +1010,8 @@ export class MeshNetworkCard extends LitElement {
     </div>`;
   }
 
-  private _banners(t: Localize) {
-    return this._shown.map((n) => {
+  private _banners(t: Localize, nets = this._shown) {
+    return nets.map((n) => {
       const s = this._state[n];
       if (!s) return nothing;
       const net = t(n);

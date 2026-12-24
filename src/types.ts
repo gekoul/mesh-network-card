@@ -52,8 +52,8 @@ export interface CardConfig {
   labels: Record<string, string>;
   floor_colors: Record<string, string>;
   hide: HideKey[];
-  /** full, or compact: a health tile that opens the full card (1.4). */
-  layout: 'full' | 'compact';
+  /** full; compact: a health tile that opens the full card (1.4); auto: a summary when narrow, else full (1.8). */
+  layout: 'full' | 'compact' | 'auto';
   /** Compact: open this dashboard path instead of the popup. */
   tap_path: string | null;
   language?: string;

@@ -152,7 +152,7 @@ export function matches(v: NetView, id: string, s: ViewState, cfg: CardConfig): 
   if (s.area && n.area?.id !== s.area) return false;
   return true;
 }
-export const filtering = (s: ViewState) => !!s.floor || s.weakOnly || !!s.query || !!s.area;
+export const filtering = (s: Pick<ViewState, 'floor' | 'weakOnly' | 'query' | 'area'>) => !!s.floor || s.weakOnly || !!s.query || !!s.area;
 
 /** Lower case without accents, so "σαλονι" finds "Σαλόνι". */
 export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();

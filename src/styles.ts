@@ -138,10 +138,11 @@ export const styles = css`
   .view { flex: 1; min-width: 0; position: relative; overflow: hidden; }
   .view.tree { overflow-y: auto; }
   .side { width: 316px; flex: none; overflow-y: auto; padding: 10px 10px 10px 2px; box-sizing: border-box; }
+  /* Panels over the map are solid: some themes have a see-through card colour, so it is laid over the page colour (1.8). */
   .overlay { position: absolute; left: 12px; bottom: 12px; width: min(360px, calc(100% - 24px)); max-height: 55%; overflow-y: auto; z-index: 3;
-    background: var(--card-background-color, #fff); border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); box-shadow: 0 4px 18px rgba(0,0,0,.18); }
+    background: linear-gradient(var(--card-background-color, transparent), var(--card-background-color, transparent)), var(--primary-background-color, #fff); border: 1px solid var(--divider-color); border-radius: var(--ha-card-border-radius, 12px); box-shadow: 0 4px 18px rgba(0,0,0,.18); }
   .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 62%; overflow-y: auto; z-index: 4;
-    background: var(--card-background-color, #fff); border-top: 1px solid var(--divider-color); border-radius: 16px 16px 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.22); }
+    background: linear-gradient(var(--card-background-color, transparent), var(--card-background-color, transparent)), var(--primary-background-color, #fff); border-top: 1px solid var(--divider-color); border-radius: 16px 16px 0 0; box-shadow: 0 -6px 20px rgba(0,0,0,.22); }
   .banner { margin: 10px 14px 0; padding: 8px 12px; border-radius: 10px; font-size: 12.5px; }
   .banner.err { background: color-mix(in srgb, var(--mesh-poor) 14%, transparent); color: var(--primary-text-color); border: 1px solid color-mix(in srgb, var(--mesh-poor) 40%, transparent); }
   .banner.muted { color: var(--secondary-text-color); }
@@ -283,5 +284,27 @@ export const styles = css`
   .lgnode { fill: transparent; stroke: var(--mesh-good); stroke-width: 2; } .lgnode.plain { stroke: var(--secondary-text-color); } .lgnode.off { stroke: var(--mesh-poor); stroke-dasharray: 3 2; }
   .lgroot { fill: var(--primary-color); } .lgchip { fill: none; stroke: var(--secondary-text-color); } .lgchipdot { fill: var(--secondary-text-color); }
   .lgtile { fill: color-mix(in srgb, var(--q) 16%, transparent); stroke: var(--q); } .lgarc { fill: none; stroke-width: 3; stroke-linecap: round; }
+  /* 1.8: health summary of a narrow card */
+  ha-card.summary { min-height: 0; padding: 14px 16px 16px; gap: 10px; box-sizing: border-box; font-size: 14px; }
+  .sumtitle { font-size: 13px; color: var(--secondary-text-color); }
+  .sumhead { font-size: 19px; font-weight: 600; line-height: 1.3; }
+  .summary .banner { margin: 0; }
+  .summary small { display: block; font-size: 12.5px; color: var(--secondary-text-color); font-weight: 400; }
+  .sumnet { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 12px; padding: 4px 0; }
+  .sumnet small { grid-column: 1 / -1; }
+  .sumnet b { font-weight: 600; }
+  .sumstate { font-size: 13px; font-weight: 600; text-align: right; }
+  .sumwarn { font-size: 12.5px; border-left: 3px solid var(--mesh-fair); padding-left: 7px; }
+  .sumrow, .summore { width: 100%; border: none; border-top: 1px solid var(--divider-color); background: transparent; text-align: left; min-height: 48px; padding: 4px 0; display: flex; align-items: center; gap: 12px; }
+  .summore { min-height: 40px; font-size: 13px; color: var(--secondary-text-color); }
+  .sumrow:hover, .summore:hover { background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+  .sumrow:focus-visible, .summore:focus-visible, .sumopen:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .sumrow ha-icon { --mdc-icon-size: 18px; flex: none; color: var(--secondary-text-color); }
+  .sumtext { flex: 1; min-width: 0; }
+  .sumname, .sumtext small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sumdot { flex: none; box-sizing: border-box; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--mesh-poor); }
+  .sumdot.poor { background: var(--mesh-poor); } .sumdot.offline { border-style: dashed; }
+  .sumopen { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; width: 100%; border: none; border-radius: 10px; font-size: 15px; font-weight: 600;
+    background: var(--primary-color); color: var(--text-primary-color, #fff); --mdc-icon-size: 20px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 `;

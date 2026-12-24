@@ -202,6 +202,7 @@
   "c_loading": "Loading…",
   "c_error": "Could not load",
   "c_weak": "{n} weak",
+  "c_weak_one": "{n} weak",
   "c_risk": "{n} at risk",
   "ed_layout": "Layout",
   "lay_full": "Full card",
@@ -350,5 +351,10 @@
   "lg_num_thread": "Link quality, 0 to 3. Higher is better.",
   "lg_num_zwave": "Signal strength. Closer to 0 is better.",
   "lg_hops": "Hops",
-  "lg_hops_sub": "Steps a message takes to reach Home Assistant"
+  "lg_hops_sub": "Steps a message takes to reach Home Assistant",
+  "lay_auto": "Automatic: a summary when narrow",
+  "sum_attention": "{n} devices need attention",
+  "sum_attention_one": "{n} device needs attention",
+  "sum_poor": "Poor link",
+  "sum_open": "Open full screen"
 }

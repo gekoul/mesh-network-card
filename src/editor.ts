@@ -64,7 +64,7 @@ export function editorSchema(t: Localize, detected: string[]) {
       schema: [
         { name: 'default_network', selector: { select: { mode: 'dropdown', options: [...opts(t, nets), ...(nets.length > 1 ? [{ value: 'all', label: t(nets.length > 2 ? 'all' : 'both') }] : [])] } } },
         { name: 'default_view', selector: { select: { mode: 'dropdown', options: opts(t, ['tree', 'circle', 'map']) } } },
-        { name: 'layout', selector: { select: { mode: 'dropdown', options: opts(t, ['full', 'compact'], 'lay_') } } },
+        { name: 'layout', selector: { select: { mode: 'dropdown', options: opts(t, ['auto', 'full', 'compact'], 'lay_') } } },
         { name: 'tap_path', selector: { text: {} } },
         { name: 'height', selector: { text: {} } },
         { name: 'refresh_interval', selector: num(60, 3600, 's') },

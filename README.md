@@ -22,6 +22,8 @@ mesh networks in one place.
   (Z-Wave, per node or for the whole network), and a firmware-update badge.
 - **Full screen** from any card size: a card in a narrow column opens over the whole window with the full layout.
 - A **legend** that explains the lines, shapes, marks and numbers of the view you are looking at.
+- A **summary for narrow cards**: in a dashboard column or on a phone, the state of each network, the devices that need attention
+  and a button to full screen (`layout: auto`, set on new cards).
 - A compact health tile for any dashboard that opens the full card.
 - **Changed since yesterday:** uplinks that got worse and end devices that moved to another parent, marked in every view and
   listed in the overview. Devices that keep changing parent are listed as **unstable**, with their parents over 7 days.
@@ -106,7 +108,7 @@ The card has a visual editor. In YAML, the smallest config is:
 type: custom:mesh-network-card
 ```
 
-It finds the networks you have and starts on the tree view. For a full-height panel view:
+It finds the networks you have and starts on the tree view. For a card in a dashboard column, add `layout: auto`. For a full-height panel view:
 
 ```yaml
 type: custom:mesh-network-card
@@ -125,7 +127,7 @@ height: fill
 | `networks` | found automatically | Any of `zigbee`, `thread`, `zwave`. Leave it out to let the card find them (recommended). When you set it, networks with no devices show a message instead of being hidden. |
 | `default_network` | `all` if two or more | Network shown first: `zigbee`, `thread`, `zwave`, or `all` for every network at once. `both`, the name before 1.5.1, still works and means the same. |
 | `default_view` | `tree` | `tree`, `circle` or `map` (the areas view). |
-| `layout` | `full` | `full`, or `compact`: a small health tile that opens the full card when tapped. |
+| `layout` | `full` | `auto`: a short summary when the card is narrower than 600 px, the full card when it is wider; new cards added from the card picker have it. `full`: always the full card. `compact`: a small health tile that opens the full card when tapped. |
 | `tap_path` | none | With `layout: compact`, open this dashboard path (such as `/lovelace/mesh`) instead of a popup. |
 | `height` | `fill` | `fill` (the rest of the screen, for panel views), `auto`, or a CSS length such as `600px`. |
 | `refresh_interval` | `300` | Seconds between reloads while the card is visible (minimum 60). |
@@ -135,7 +137,7 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. For a Thread router that is not in Matter: the address in its panel, or the full one. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample button), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button). |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample button), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button; with `layout: auto` the card then stays full when narrow, as the summary needs it). |
 | `battery_low` | `20` | Battery level (%) at or below which a device is marked and listed as low. |
 | `stability.min_changes` | `3` | Parent changes seen in 7 days from which an end device or Z-Wave node is listed as unstable. |
 | `wifi_channels` | `[]` | Your 2.4 GHz Wi-Fi channels (1–14), for the overlap hint. The card also reads sensors named `sensor.*wifi_channel` or `sensor.*wi_fi_channel`, as ESPHome devices have. |
