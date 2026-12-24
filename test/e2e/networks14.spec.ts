@@ -14,7 +14,7 @@ test('Z-Wave: tree from the last working routes, signal in dBm', async ({ page }
   await expect(row(page, 'zwave:4')).toHaveAttribute('aria-level', '3');
   await expect(row(page, 'zwave:2').locator('.num.lqi')).toHaveText('-58');
   await expect(inCard(page, '.legend')).toContainText('good ≥ -75 dBm');
-  await expect(inCard(page, '.sum')).toContainText('direct to controller');
+  await expect(inCard(page, '.side')).toContainText('Direct to controller');
   await row(page, 'zwave:3').click();
   const info = inCard(page, '.info.node');
   await expect(info).toContainText('-82 dBm');
@@ -31,7 +31,8 @@ test('Z-Wave: offline and missing statistics are said, and Siren 06 is not reach
   await settled(page);
   const text = await cardText(page);
   expect(text).toContain('1 Z-Wave node has no route statistics yet');
-  expect(text).toContain('1 offline');
+  await expect(inCard(page, '.side .stats b').last()).toHaveText('1');
+  await expect(inCard(page, '.side')).toContainText('Routers not reachable (1)');
 });
 
 test('Z-Wave: rebuild routes asks first, then starts; a node rebuild confirms too', async ({ page }) => {

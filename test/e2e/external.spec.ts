@@ -14,7 +14,8 @@ test('one router outside Matter: drawn with its devices, dashed to the border ro
   await expect(row).toHaveAttribute('aria-level', '2');
   await expect(row.locator('.conn')).toHaveClass(/inferred/);
   const text = await cardText(page);
-  expect(text).toMatch(/1 routers? · 6 end devices/);
+  await expect(inCard(page, '.side .stats b').first()).toHaveText('1');
+  await expect(inCard(page, '.side .stats b').nth(1)).toHaveText('6');
   for (const bad of ['NO PARENT', 'No parent', 'without parent', 'unknown neighbour', 'may be split', 'Not reachable']) expect(text).not.toContain(bad);
   await row.click();
   const info = inCard(page, '.info.node');

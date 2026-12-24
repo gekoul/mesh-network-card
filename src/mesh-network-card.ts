@@ -756,7 +756,7 @@ export class MeshNetworkCard extends LitElement {
       @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && (this._cmp || this._baseAsk || this._lgOpen)) { this._cmp = this._lgOpen = false; this._baseAsk = null; } }}>
       <div class="top">
         ${this._toolbar1(t)}
-        ${this._hidden('summary') ? nothing : this._summary(t, views)}
+        ${this._hidden('summary') || (this._wide && showInfo) ? nothing : this._summary(t, views)}
         ${this._hidden('notes') ? nothing : this._notesLine(t)}
         ${this._hidden('notes') ? nothing : this._sampleBlock(t)}
         ${this._phone ? nothing : html`<div class="tb row2">${this._filterButtons(t, views)}</div>`}
@@ -974,6 +974,7 @@ export class MeshNetworkCard extends LitElement {
     this._collapsed = s;
   }
 
+  /** Only without the side panel (narrow, or info hidden): the panel shows the same and more (1.8.2). */
   private _summary(t: Localize, views: NetView[]) {
     return html`<div class="sum">${views.map((v) => {
       const s = v.topo.stats;

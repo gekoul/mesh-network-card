@@ -19,8 +19,8 @@ test('why: a poor uplink lists likely causes with tips; a good one has none', as
 test('what if: from the overview list, marks what would be cut off; Escape clears', async ({ page }) => {
   await load(page, zig);
   await settled(page);
-  await expect(inCard(page, '.sum')).toContainText(/single points of failure: \d+/);
-  await side(page).locator('.kv.link[role=button]').first().click();
+  await expect(side(page)).toContainText(/Single points of failure \(\d+\)/);
+  await side(page).locator('.kv.link[title="Show what its failure would do"]').first().click();
   await expect(side(page).locator('section.wi')).toContainText(/Cut off \(\d+\)/);
   expect(await inCard(page, '.row.wi-cut').count()).toBeGreaterThan(0);
   await expect(inCard(page, '.row.wi-fail')).toHaveCount(1);

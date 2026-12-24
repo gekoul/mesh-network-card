@@ -71,13 +71,13 @@ test('circle: routers on the ring, Thread as hexagons, backups toggle', async ({
   expect(await cardText(page)).not.toContain('may be split');
 });
 
-test('both: dual ring with Zigbee outside and Thread inside, one summary line each', async ({ page }) => {
+test('both: dual ring with Zigbee outside and Thread inside, one panel block each', async ({ page }) => {
   await load(page, { default_network: 'both', default_view: 'circle' });
   await settled(page);
   expect(await inCard(page, 'svg.circle circle.guide').count()).toBe(2);
   expect(await inCard(page, 'svg.circle g.node circle.shape').count()).toBeGreaterThan(30);
   expect(await inCard(page, 'svg.circle g.node path.shape').count()).toBeGreaterThan(10);
-  expect(await inCard(page, '.sum .sline').count()).toBe(2);
+  expect(await inCard(page, '.side .info.overview > section').count()).toBe(2);
 });
 
 test('both: tree shows two headed trees', async ({ page }) => {
@@ -90,7 +90,7 @@ test('network switch changes the network shown', async ({ page }) => {
   await load(page, { default_network: 'zigbee' });
   await settled(page);
   await inCard(page, '.seg button').filter({ hasText: /^Thread$/ }).click();
-  await expect(inCard(page, '.sum')).toContainText('direct to border router');
+  await expect(inCard(page, '.side')).toContainText('Direct to border router');
 });
 
 test('an integration that is missing shows a banner; the other network still renders', async ({ page }) => {

@@ -356,5 +356,15 @@
   "sum_attention": "{n} devices need attention",
   "sum_attention_one": "{n} device needs attention",
   "sum_poor": "Poor link",
-  "sum_open": "Open full screen"
+  "sum_open": "Open full screen",
+  "no_route": "Routers not reachable",
+  "routes": "Routes",
+  "f_direct_zigbee": "Direct to coordinator",
+  "f_direct_thread": "Direct to border router",
+  "f_direct_zwave": "Direct to controller",
+  "f_deepest": "Deepest route",
+  "f_cross": "Uplinks across floors",
+  "f_of": "{n} of {m}",
+  "f_busy": "At end-device limit",
+  "f_unknown": "Unknown neighbours"
 }

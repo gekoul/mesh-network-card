@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.2 (2026-12-24)
+
+### More room for the map
+- **The summary rows at the top are gone when the side panel is open.** The panel already said most of it; what only the rows had
+  (direct links, deepest route, uplinks across floors, routers at their limit, unknown neighbours) is now there too, under
+  **Routes**. Cards without the side panel, such as on a phone, keep the rows.
+- **Devices without a parent are listed by name in the side panel**, and so are routers that cannot be reached. The circle does not
+  draw end devices without a parent, so until now it only showed how many there were. Tap one for its details.
+
 ## 1.8.1 (2026-12-24)
 
 ### Fixes

@@ -6,8 +6,8 @@ test('loads both networks with no page errors', async ({ page }) => {
   await settled(page);
   expect(errors).toEqual([]);
   const text = await cardText(page);
-  expect(text).toMatch(/\d+ routers · \d+ end devices/);
-  expect(text).toContain('direct to coordinator');
+  await expect(inCard(page, '.side .stats b')).toHaveText([/^\d+$/, /^\d+$/, /^\d+$/, /^\d+$/]);
+  expect(text).toContain('Direct to coordinator');
 });
 
 test('speaks Greek when Home Assistant does', async ({ page }) => {

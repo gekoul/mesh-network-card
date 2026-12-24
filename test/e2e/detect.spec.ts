@@ -50,7 +50,7 @@ test('a detected integration with no devices gets no tab, only a note', async ({
   await settled(page);
   await expect(inCard(page, '.notes')).toContainText('Thread is set up but has no devices yet.');
   expect(await netSwitch(page).count()).toBe(0);
-  expect(await cardText(page)).toContain('direct to coordinator');
+  expect(await cardText(page)).toContain('Direct to coordinator');
 });
 
 test('a configured network with no devices still shows its error', async ({ page }) => {
