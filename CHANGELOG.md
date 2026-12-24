@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.1 (2026-12-24)
+
+### Fixes
+- **Thread no longer waits for slow devices.** Some Matter devices take a minute to answer Home Assistant, and the card showed
+  "Loading…" until the last one had. It now waits at most 5 seconds for a device and 10 for all of them, and takes the same details
+  from what Home Assistant already holds.
+- **On a phone, the details no longer cover the device's own row** when you open a device from the summary or find it with the search
+  box in the tree. You can also scroll the last rows above the details.
+
 ## 1.8.0 (2026-12-24)
 
 ### A summary for narrow cards

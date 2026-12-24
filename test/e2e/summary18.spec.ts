@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { inCard, load, settled } from './helpers';
 
 // 1.8: layout auto. A narrow card shows a health summary, a wide one the full card.
@@ -123,6 +123,51 @@ test('sheets and overlays are solid, also when the theme has a see-through card'
     const bg = await inCard(page, '.lgsheet, .lgover').evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(bg).toBe('rgb(176, 180, 222)');
   }
+});
+
+/** The row of a device is on screen and nothing lies over it. */
+const uncovered = (page: Page, id: string) => page.evaluate((i) => {
+  const root = (window as any).el.shadowRoot as ShadowRoot;
+  const row = root.querySelector('dialog.fs .tree [data-id="' + CSS.escape(i) + '"]');
+  if (!row) return 'no row';
+  const b = row.getBoundingClientRect();
+  const at = (y: number) => root.elementFromPoint(b.left + 40, y)?.closest('[data-id]') === row;
+  return at(b.top + 3) && at(b.bottom - 3) ? 'visible' : 'covered';
+}, id);
+
+// 1.8.1: the details must not cover the device's own row, wherever it is in the tree.
+for (const height of [600, 667, 844])
+  test('phone, ' + height + ' px high: the row of the tapped device stays visible above its details', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height });
+    await load(page, { ...auto, default_network: 'both' }, '&w=390');
+    await settled(page);
+    await inCard(page, '.sumopen').click();
+    const rows = await inCard(page, 'dialog.fs .tree [data-id]').evaluateAll((r) => r.map((e) => (e as HTMLElement).dataset.id!));
+    await page.keyboard.press('Escape');
+    for (const id of [rows[1], rows[rows.length >> 1], rows[rows.length - 1]]) {
+      await page.evaluate((i) => {
+        const el = (window as any).el;
+        el._openFrom({ view: el._viewsOf(el._cand).find((v: any) => v.g.nodes.has(i)), id: i });
+      }, id);
+      await expect(inCard(page, 'dialog.fs .sheet .info.node')).toBeVisible();
+      await expect.poll(() => uncovered(page, id), { message: id }).toBe('visible');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+    }
+  });
+
+test('phone: a device found with the search box stays visible above its details', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 667 });
+  await load(page, {}, '&w=390&h=667');
+  await settled(page);
+  await inCard(page, '.fsbtn').click();
+  const last = await inCard(page, 'dialog.fs .tree [data-id]').evaluateAll((r) => (r[r.length - 1] as HTMLElement).dataset.id!);
+  await page.evaluate((i) => {
+    const el = (window as any).el, v = el._views.find((x: any) => x.g.nodes.has(i));
+    el._q = v.g.nodes.get(i).name;
+    el._searchKey(new KeyboardEvent('keydown', { key: 'Enter' }), el._views);
+  }, last);
+  await expect.poll(() => uncovered(page, last)).toBe('visible');
 });
 
 for (const theme of ['tint', 'dark', 'light'])

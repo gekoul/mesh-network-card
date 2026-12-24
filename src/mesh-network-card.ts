@@ -750,6 +750,8 @@ export class MeshNetworkCard extends LitElement {
     const showInfo = !this._hidden('info');
     const lg = this._lgOpen && !this._hidden('legend') && views.length ? renderLegend(views, c, this._view, () => (this._lgOpen = false)) : null;
     const sidePanel = (showInfo || !!lg) && this._wide;
+    const sheet = this._phone && showInfo && this._pin ? html`<div class="sheet">${renderInfo(views, c, () => (this._pin = null))}</div>` : nothing;
+    const under = sheet !== nothing && this._view === 'tree'; // the sheet leaves a strip of the tree free for the device's row
     return html`<ha-card style="height:${height}" class=${this._phone ? 'phone' : ''}
       @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && (this._cmp || this._baseAsk || this._lgOpen)) { this._cmp = this._lgOpen = false; this._baseAsk = null; } }}>
       <div class="top">
@@ -761,15 +763,16 @@ export class MeshNetworkCard extends LitElement {
         ${this._hidden('legend') ? nothing : this._legend(t, views, c)}
       </div>
       <div class="main">
-        <div class="view ${this._view}" @click=${() => (this._pin = null)}>
+        <div class="view ${this._view} ${under ? 'under' : ''}" @click=${() => (this._pin = null)}>
           ${this._banners(t)}
           ${this._body(views, c, t)}
         </div>
         ${sidePanel ? html`<aside class="side">${lg ?? renderInfo(views, c)}</aside>` : nothing}
+        ${under ? sheet : nothing}
       </div>
       ${lg && !sidePanel ? html`<div class=${this._phone ? 'sheet lgsheet' : 'overlay lgover'}>${lg}</div>` : nothing}
       ${showInfo && !lg && !sidePanel && focus && !this._phone ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
-      ${this._phone && showInfo && this._pin ? html`<div class="sheet">${renderInfo(views, c, () => (this._pin = null))}</div>` : nothing}
+      ${under ? nothing : sheet}
       ${this._phone && this._sheet === 'filters' ? html`<div class="sheet filters">${this._filterSheet(t, views)}</div>` : nothing}
     </ha-card>`;
   }
@@ -952,7 +955,7 @@ export class MeshNetworkCard extends LitElement {
       this._openBranch(v, hit);
       this._pin = hit;
       if (this._phone) this._sheet = 'none';
-      this.updateComplete.then(() => this.renderRoot.querySelector(`[data-id="${CSS.escape(hit)}"]`)?.scrollIntoView({ block: 'nearest' }));
+      this.updateComplete.then(() => this.renderRoot.querySelector(`[data-id="${CSS.escape(hit)}"]`)?.scrollIntoView({ block: this._phone ? 'start' : 'nearest' }));
       return;
     }
   }
