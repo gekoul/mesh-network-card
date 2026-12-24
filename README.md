@@ -39,9 +39,11 @@ mesh networks in one place.
   or unknown uplink, because the card cannot read their own links.
 - **All** networks at once: one ring per network on the same floor sectors, Zigbee outside (circles), Thread inside it
   (hexagons), Z-Wave innermost (squares). With two networks the switch says **Both**.
-- A top bar that keeps the **Network** choice (Zigbee, Thread, Z-Wave, All) apart from the **View** choice (Tree, Circle, Areas),
-  and a side panel that opens each network with its routers, end devices, weak uplinks and offline devices.
-- Follows your theme, light and dark. Phone layout with bottom sheets. Keyboard navigation. English and Greek.
+- One row of controls: search, **Network** (Zigbee, Thread, Z-Wave, All), **View** (Tree, Circle, Areas) and **Show** (floors, weak
+  links, backup links). Filters that are on appear below it, each with its undo. Refresh and the scans are in the **⋮** menu.
+- A side panel that opens each network with its routers, end devices, weak uplinks and offline devices. Where there is no room for
+  it, one line counts the weak links and offline devices, and **Details** opens the same.
+- Follows your theme, light and dark. Phone layout with the views as tabs at the bottom, and sheets. Keyboard navigation. English and Greek.
 - Finds your networks by itself from the integrations you have loaded, and says what it needs when it finds none.
 - Visual editor.
 
@@ -60,11 +62,15 @@ see [Report a wrong map](#report-a-wrong-map). What comes next is decided by vot
 | --- |
 | <img src="images/dark-changes.png" alt="Dark theme, Zigbee tree with an amber mark on devices that changed; the side panel lists the baseline button, two routers whose uplink got worse, two sensors with a new parent, one unstable sensor and two low batteries" width="720"> |
 
+| Dark theme · the Show menu |
+| --- |
+| <img src="images/dark-show-menu.png" alt="The Show menu open over the circle view: all floors or one floor, weak links only with their count, backup links" width="720"> |
+
 On a phone:
 
-| Tree, a router selected | Thread circle | All networks, tree |
+| Tree, a router selected | Thread circle | Both networks, tree |
 | --- | --- | --- |
-| <img src="images/phone-tree-light.png" alt="Phone, light theme: Zigbee tree with a router selected; why its link is weak, its path and link reports in a bottom sheet" width="230"> | <img src="images/phone-thread-circle-dark.png" alt="Phone, dark theme: Thread circle by floor" width="230"> | <img src="images/phone-all-tree-light.png" alt="Phone, light theme: the Zigbee, Thread and Z-Wave summaries and the tree" width="230"> |
+| <img src="images/phone-tree-light.png" alt="Phone, light theme: Zigbee tree with a router selected; why its link is weak, its path and link reports in a bottom sheet" width="230"> | <img src="images/phone-thread-circle-dark.png" alt="Phone, dark theme: Thread circle by floor" width="230"> | <img src="images/phone-all-tree-light.png" alt="Phone, light theme: network buttons, one line with the weak links and offline devices, the tree, and the views as tabs at the bottom" width="230"> |
 
 ## Requirements
 
@@ -137,7 +143,7 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. For a Thread router that is not in Matter: the address in its panel, or the full one. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend` (its button, and the colour strip on narrower cards), `summary` (the rows of facts at the top; shown only without the side panel), `info`, `notes` (the line about integrations without devices, the Wi-Fi overlap hint, also in the side panel, and the sample button), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button; with `layout: auto` the card then stays full when narrow, as the summary needs it). |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary` (the line with weak links, offline devices and **Details**; shown only without the side panel), `info` (the side panel and a device's details), `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample in the **⋮** menu), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button; with `layout: auto` the card then stays full when narrow, as the summary needs it). |
 | `battery_low` | `20` | Battery level (%) at or below which a device is marked and listed as low. |
 | `stability.min_changes` | `3` | Parent changes seen in 7 days from which an end device or Z-Wave node is listed as unstable. |
 | `wifi_channels` | `[]` | Your 2.4 GHz Wi-Fi channels (1–14), for the overlap hint. The card also reads sensors named `sensor.*wifi_channel` or `sensor.*wi_fi_channel`, as ESPHome devices have. |
@@ -177,7 +183,7 @@ example a notification. In the actions, `{{ device_name }}` is the device's name
 Z-Wave and Zigbee2MQTT were built against test networks: Aida's Home, where the card is developed, has neither. If the map of
 yours looks wrong, you can help in a minute:
 
-1. With an administrator account, open **Map looks wrong? Send an anonymised sample** at the top of the card.
+1. With an administrator account, open **Map looks wrong? Send an anonymised sample** in the card's **⋮** menu.
 2. Press **Download Z-Wave sample** or **Download Zigbee2MQTT sample**. For Zigbee2MQTT the card asks the bridge for a network
    map, which scans the mesh and can take a few minutes.
 3. Open a [Network sample](https://github.com/gekoul/mesh-network-card/issues/new?template=network-sample.yml) issue and attach

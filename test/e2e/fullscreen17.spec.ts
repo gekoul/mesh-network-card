@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { inCard, load, settled } from './helpers';
+import { inCard, load, openMenu, pick, settled } from './helpers';
 
 // 1.7: full screen from any card size, and a legend that explains what the current view draws.
 const column = '&w=390&h=600';
@@ -9,7 +9,7 @@ test('full screen: a narrow card opens over the whole window, with names on the 
   const errors = await load(page, { default_network: 'zigbee', default_view: 'circle' }, column);
   await settled(page);
   await expect(inCard(page, 'svg.circle .label')).toHaveCount(0);
-  await inCard(page, '.fsbtn').click();
+  await pick(page, 'more', 'Full screen');
   const box = await inCard(page, 'dialog.fs').boundingBox();
   expect(box).toEqual({ x: 0, y: 0, width: 1280, height: 1100 });
   await expect(inCard(page, 'dialog.fs svg.circle .label').first()).toBeVisible();
@@ -18,7 +18,7 @@ test('full screen: a narrow card opens over the whole window, with names on the 
   expect(await page.evaluate(() => (window as any).el.getBoundingClientRect().height)).toBeGreaterThan(590);
   await inCard(page, '.fsbtn').click();
   await expect(inCard(page, 'dialog.fs')).toHaveCount(0);
-  await expect(inCard(page, '.fsbtn')).toBeFocused();
+  await expect(inCard(page, '[data-menu="more"]')).toBeFocused();
   await expect(inCard(page, 'svg.circle .label')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -26,12 +26,13 @@ test('full screen: a narrow card opens over the whole window, with names on the 
 test('full screen covers the window even inside a transformed, clipped container under a header', async ({ page }) => {
   await load(page, { default_network: 'zigbee' }, column);
   await settled(page);
+  await openMenu(page, 'more'); // its button is under the header added next
   await page.evaluate(() => {
     const w = document.getElementById('w')!;
     w.style.cssText += ';transform:translateX(20px);overflow:hidden;position:relative;z-index:0';
     document.body.insertAdjacentHTML('beforeend', '<div id="hdr" style="position:fixed;inset:0 0 auto 0;height:56px;z-index:99;background:red"></div>');
   });
-  await inCard(page, '.fsbtn').click();
+  await pick(page, 'more', 'Full screen');
   expect(await inCard(page, 'dialog.fs').boundingBox()).toEqual({ x: 0, y: 0, width: 1280, height: 1100 });
   expect(await page.evaluate(() => document.elementFromPoint(600, 20)?.tagName)).toBe('MESH-NETWORK-CARD');
 });
@@ -119,7 +120,8 @@ for (const [name, extra] of [['tinted light', '&theme=tint'], ['dark', '&theme=d
   test(`axe: full screen with the legend open (${name})`, async ({ page }) => {
     await load(page, { default_view: 'circle' }, extra);
     await settled(page);
-    await inCard(page, '.fsbtn').click();
+    if (name.startsWith('phone')) await pick(page, 'more', 'Full screen');
+    else await inCard(page, '.fsbtn').click();
     await inCard(page, '.lgbtn').click();
     await expect(inCard(page, 'dialog.fs .lgp')).toBeVisible();
     const r = await new AxeBuilder({ page }).include('mesh-network-card').exclude([['mesh-network-card', 'button.on']]).analyze();

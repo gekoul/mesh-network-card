@@ -22,6 +22,7 @@ import { styles } from './styles';
 import type { CardConfig, HideKey, HomeAssistant, Network, ViewMode } from './types';
 import { renderCircle } from './views/circle';
 import { busyCount, filtering, floorColorFn, floorsOf, fold, found, pathToRoot, type NetView, type ViewCtx } from './views/common';
+import { icon } from './views/icons';
 import { renderInfo } from './views/info';
 import { renderLegend } from './views/legend';
 import { renderMap } from './views/map';
@@ -39,10 +40,12 @@ const NET_ICON: Record<string, ReturnType<typeof html>> = {
   zwave: shape(svg`<rect x="2" y="2" width="8" height="8" rx="1"/>`),
   both: shape(svg`<circle cx="6" cy="6" r="4.3"/><circle cx="6" cy="6" r="1.6"/>`),
 };
-const VIEW_ICON: Record<string, string> = { tree: 'mdi:file-tree-outline', circle: 'mdi:chart-donut', map: 'mdi:view-grid-outline' };
+const VIEWS: ViewMode[] = ['tree', 'circle', 'map'];
 export const TAG = 'mesh-network-card';
 
 type Mode = Network | 'both';
+/** The pull-downs of the top bar (1.9); on a phone they open as sheets. 'details' is the overview where there is no side panel. */
+type MenuId = 'net' | 'view' | 'show' | 'more' | 'details';
 interface Saved { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean }
 
 export class MeshNetworkCard extends LitElement {
@@ -62,7 +65,8 @@ export class MeshNetworkCard extends LitElement {
     _w: { state: true },
     _vw: { state: true },
     _vh: { state: true },
-    _sheet: { state: true },
+    _menu: { state: true },
+    _find: { state: true },
     _rescanLeft: { state: true },
     _det: { state: true },
     _sample: { state: true },
@@ -99,7 +103,12 @@ export class MeshNetworkCard extends LitElement {
   private _w = 0;
   private _vw = 0;
   private _vh = 0;
-  private _sheet: 'none' | 'filters' = 'none';
+  /** 1.9: the open pull-down or sheet. */
+  private _menu: MenuId | null = null;
+  /** 1.9: on a phone the search field is shown in place of the network buttons. */
+  private _find = false;
+  /** A menu row was just picked: the map under the resting mouse is not being pointed at until the mouse moves. */
+  private _still = false;
   private _rescanLeft = 0;
   /** What detection found (spec §7, 1.1). */
   private _det: Detection = { ready: [], later: [], z2m: false, threadWithoutMatter: false, known: false };
@@ -190,6 +199,8 @@ export class MeshNetworkCard extends LitElement {
   override connectedCallback() {
     super.connectedCallback();
     document.addEventListener('visibilitychange', this._onVis);
+    document.addEventListener('pointerdown', this._onDocDown);
+    document.addEventListener('keydown', this._onDocKey);
     // Sizes are read only here, after the browser has laid out: reading them in updated() forced a full layout per render.
     this._ro = new ResizeObserver(() => this._measure());
     this._ro.observe(this);
@@ -206,6 +217,8 @@ export class MeshNetworkCard extends LitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     document.removeEventListener('visibilitychange', this._onVis);
+    document.removeEventListener('pointerdown', this._onDocDown);
+    document.removeEventListener('keydown', this._onDocKey);
     this._ro?.disconnect();
     this._roView = null;
     this._io?.disconnect();
@@ -213,6 +226,7 @@ export class MeshNetworkCard extends LitElement {
     clearInterval(this._rescanTimer);
     this._timer = this._rescanTimer = undefined;
     this._fs = false;
+    this._menu = null;
   }
 
   private _schedule() {
@@ -236,7 +250,10 @@ export class MeshNetworkCard extends LitElement {
 
   protected override willUpdate(changed: PropertyValues) {
     // The legend and a device's details share one place: picking a device shows the device.
-    if (changed.has('_pin') && this._pin) this._lgOpen = false;
+    if (changed.has('_pin') && this._pin) {
+      this._lgOpen = false;
+      if (this._menu === 'details') this._menu = null;
+    }
     // Light theme: quality-coloured text takes more of the text colour (see --mesh-ink in styles.ts).
     this.toggleAttribute('light', this.hass?.themes?.darkMode === false);
     if (!this.hass || !this._config) return;
@@ -498,7 +515,7 @@ export class MeshNetworkCard extends LitElement {
       area: this._area,
       whatIf: this._whatIfResult(views),
       floorColor: floorColorFn(views.map((v) => v.g), this._config!),
-      onHover: (id) => { if (!this._phone) this._hover = id; },
+      onHover: (id) => { if (!this._phone && !(id && this._still)) this._hover = id; },
       onPin: (id) => { this._pin = id; this._hover = null; if (id !== this._whatIf) this._whatIf = null; if (id !== this._act?.id) this._act = null; },
       onWhatIf: (id) => {
         this._whatIf = id;
@@ -686,7 +703,7 @@ export class MeshNetworkCard extends LitElement {
     const sum = this._summarised;
     if (!this._fs) return sum ? this._summaryCard(t) : this._full(t, height);
     return html`${sum ? this._summaryCard(t) : html`<ha-card class="fsph" style="height:${height}"></ha-card>`}
-      <dialog class="fs" aria-label=${t('title')} @keydown=${this._fsKeys} @cancel=${(e: Event) => { e.preventDefault(); this._closeFs(); }} @close=${() => this._closeFs()}>${this._full(t, '100%')}</dialog>`;
+      <dialog class="fs" aria-label=${t('title')} @keydown=${this._fsKeys} @cancel=${(e: Event) => { e.preventDefault(); if (this._menu) this._closeMenu(); else this._closeFs(); }} @close=${() => this._closeFs()}>${this._full(t, '100%')}</dialog>`;
   }
 
   /** What a narrow card shows with layout auto (1.8): all networks, whatever the full card last showed. */
@@ -717,11 +734,12 @@ export class MeshNetworkCard extends LitElement {
     this._fs = false;
     this.updateComplete.then(() => requestAnimationFrame(() => {
       this._measure();
-      (this.renderRoot.querySelector('.fsbtn, .sumopen') as HTMLElement | null)?.focus();
+      // The layout for the card's own width replaces the full-screen one first. On a phone the button is inside the menu: focus that menu's button.
+      this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>(this._phone && !this._summarised ? '[data-menu="more"]' : '.fsbtn, .sumopen')?.focus());
     }));
   }
 
-  /** Escape steps back one thing at a time: legend, filters, selection or comparison, then full screen. Runs before the card's own keys. */
+  /** Escape steps back one thing at a time: menu, legend, search, selection or comparison, then full screen. Runs before the card's own keys. */
   private _fsKeys = {
     capture: true,
     handleEvent: (e: KeyboardEvent) => {
@@ -729,8 +747,8 @@ export class MeshNetworkCard extends LitElement {
       const search = e.target instanceof HTMLInputElement && !!this._q;
       e.preventDefault();
       e.stopPropagation();
-      if (this._lgOpen) this._lgOpen = false;
-      else if (this._sheet !== 'none') this._sheet = 'none';
+      if (this._menu) this._closeMenu();
+      else if (this._lgOpen) this._lgOpen = false;
       else if (search) this._q = '';
       else if (this._pin || this._whatIf || this._cmp || this._baseAsk) { this._pin = this._hover = this._whatIf = this._baseAsk = null; this._cmp = false; }
       else this._closeFs();
@@ -741,7 +759,7 @@ export class MeshNetworkCard extends LitElement {
     this._lgOpen = !this._lgOpen;
     if (!this._lgOpen) return;
     this._pin = this._hover = null;
-    this._sheet = 'none';
+    this._menu = null;
   }
 
   private _full(t: Localize, height: string) {
@@ -750,18 +768,18 @@ export class MeshNetworkCard extends LitElement {
     const focus = this._pin ?? this._hover;
     const showInfo = !this._hidden('info');
     const lg = this._lgOpen && !this._hidden('legend') && views.length ? renderLegend(views, c, this._view, () => (this._lgOpen = false)) : null;
-    const sidePanel = (showInfo || !!lg) && this._wide;
+    const panel = showInfo && this._wide; // the overview has its place beside the map
+    const sidePanel = panel || (!!lg && this._wide);
+    const details = this._menu === 'details' && !this._phone ? this._menuBody('details', t, views, c) : null;
     const sheet = this._phone && showInfo && this._pin ? html`<div class="sheet">${renderInfo(views, c, () => (this._pin = null))}</div>` : nothing;
     const under = sheet !== nothing && this._view === 'tree'; // the sheet leaves a strip of the tree free for the device's row
-    return html`<ha-card style="height:${height}" class=${this._phone ? 'phone' : ''}
-      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && (this._cmp || this._baseAsk || this._lgOpen)) { this._cmp = this._lgOpen = false; this._baseAsk = null; } }}>
+    return html`<ha-card style="height:${height}" class="${this._phone ? 'phone' : this._wide ? '' : 'mid'} ${this._hidden('legend') ? '' : 'haslg'}" @pointermove=${() => { this._still = false; }}
+      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && this._menu) { e.stopPropagation(); this._closeMenu(); } else if (e.key === 'Escape' && (this._cmp || this._baseAsk || this._lgOpen)) { this._cmp = this._lgOpen = false; this._baseAsk = null; } }}>
       <div class="top">
-        ${this._toolbar1(t)}
-        ${this._hidden('summary') || (this._wide && showInfo) ? nothing : this._summary(t, views)}
-        ${this._hidden('notes') ? nothing : this._notesLine(t, !(this._wide && showInfo))}
-        ${this._hidden('notes') ? nothing : this._sampleBlock(t)}
-        ${this._phone ? nothing : html`<div class="tb row2">${this._filterButtons(t, views)}</div>`}
-        ${this._hidden('legend') || this._wide ? nothing : this._legend(t, views, c)}
+        ${this._bar(t, views, c)}
+        ${this._chips(t, views, c)}
+        ${panel || this._hidden('summary') ? nothing : this._status(t, views)}
+        ${!this._hidden('notes') && (panel || this._hidden('summary')) ? this._notesLine(t, !panel) : nothing}
       </div>
       <div class="main">
         <div class="view ${this._view} ${under ? 'under' : ''}" @click=${() => (this._pin = null)}>
@@ -770,11 +788,15 @@ export class MeshNetworkCard extends LitElement {
         </div>
         ${sidePanel ? html`<aside class="side">${lg ?? renderInfo(views, c)}</aside>` : nothing}
         ${under ? sheet : nothing}
+        ${this._phone ? this._legendButton(t, 'float') : nothing}
       </div>
+      ${this._phone ? this._tabs(t) : nothing}
       ${lg && !sidePanel ? html`<div class=${this._phone ? 'sheet lgsheet' : 'overlay lgover'}>${lg}</div>` : nothing}
-      ${showInfo && !lg && !sidePanel && focus && !this._phone ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
+      ${details ? html`<div class="overlay" data-for="details">${details}</div>` : nothing}
+      ${showInfo && !lg && !details && !sidePanel && focus && !this._phone ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
       ${under ? nothing : sheet}
-      ${this._phone && this._sheet === 'filters' ? html`<div class="sheet filters">${this._filterSheet(t, views)}</div>` : nothing}
+      ${this._phone && this._menu ? html`<div class="scrim" @click=${() => this._closeMenu()}></div>
+        <div class="sheet msheet" data-for=${this._menu} role="group" aria-label=${this._menuTitle(this._menu, t)} @keydown=${this._menuKeys}>${this._menuBody(this._menu, t, views, c)}</div>` : nothing}
     </ha-card>`;
   }
 
@@ -865,73 +887,218 @@ export class MeshNetworkCard extends LitElement {
     }
   }
 
-  private _toolbar1(t: Localize) {
-    const nets = this._nets;
-    const times = this._shown.map((n) => this._state[n]?.fetchedAt).filter((d): d is Date => !!d);
-    const last = times.length ? new Date(Math.min(...times.map((d) => d.getTime()))) : null;
-    const stale = !!last && Date.now() - last.getTime() > 3 * this._config!.refresh_interval * 1000;
-    const zig = this._shown.includes('zigbee') && this.hass?.user?.is_admin !== false;
-    const mm = Math.floor(this._rescanLeft / 60), ss = String(this._rescanLeft % 60).padStart(2, '0');
-    const modes: Mode[] = [...nets, 'both'];
-    // 1.5: the network choice and the view choice look different and are labelled, so they are not read as one row of options.
-    const netSw = nets.length > 1 && !this._hidden('network_switch');
-    const viewSw = !this._hidden('view_switch');
-    return html`<div class="tb">
-      ${netSw
-        ? html`<div class="grp"><span class="cap" aria-hidden="true">${t('network')}</span><div class="seg net" role="group" aria-label=${t('network')}>
-            ${modes.map((n) => html`<button class=${this._mode === n ? 'on' : ''} aria-pressed=${this._mode === n}
-              @click=${() => { this._set({ mode: n }); this._pin = this._hover = null; }}>${NET_ICON[n]}${n === 'both' && nets.length > 2 ? t('all') : t(n)}</button>`)}</div></div>`
-        : nothing}
-      ${netSw && viewSw ? html`<span class="vsep" aria-hidden="true"></span>` : nothing}
-      ${viewSw
-        ? html`<div class="grp"><span class="cap" aria-hidden="true">${t('view')}</span><div class="seg vw" role="group" aria-label=${t('view')}>
-            ${(['tree', 'circle', 'map'] as ViewMode[]).map((v) => html`<button class=${this._view === v ? 'on' : ''} aria-pressed=${this._view === v}
-              @click=${() => this._set({ view: v })}><ha-icon .icon=${VIEW_ICON[v]}></ha-icon>${t(v)}</button>`)}</div></div>`
-        : nothing}
+  // ---- top bar (1.9) --------------------------------------------------------------------------------------------
+  /** One row: search and the pull-downs on wide cards; network buttons and icons on a phone, where the views are tabs below. */
+  private _bar(t: Localize, views: NetView[], c: ViewCtx) {
+    const phone = this._phone;
+    const netSw = this._nets.length > 1 && !this._hidden('network_switch');
+    const search = !this._hidden('search');
+    const pull = (id: MenuId, val: unknown, cls = '') => this._pull(id, t, views, c, cls,
+      html`<small>${this._menuTitle(id, t)}</small><span class="val">${val}</span>${id === 'show' && this._filters ? html`<span class="cnt">${this._filters}</span>` : nothing}${icon('down')}`);
+    const net = () => pull('net', this._netName(t, this._mode), 'grow');
+    const field = () => html`<label class="fld">${icon('search')}<input class="search" type="search" .value=${this._q} placeholder=${t('search')} aria-label=${t('search')}
+      @input=${(e: Event) => (this._q = (e.target as HTMLInputElement).value)} @keydown=${(e: KeyboardEvent) => this._searchKey(e, views)}></label>`;
+    const more = this._pull('more', t, views, c, 'sq', html`${icon('more', phone ? 21 : 18)}${this._mark ? html`<i class="dot"></i>` : nothing}`);
+    const canShow = this._showItems.length > 0;
+    if (phone) {
+      const find = search && (this._find || !netSw);
+      return html`<div class="tb topbar">
+        ${find ? field() : !netSw ? html`<span class="sp"></span>` : this._nets.length > 2 || this._w < 350 ? net() : html`<div class="seg net" role="group" aria-label=${t('network')}>
+          ${this._modes.map((n) => html`<button class=${this._mode === n ? 'on' : ''} aria-pressed=${this._mode === n} @click=${() => this._pickNet(n)}>${this._netName(t, n)}</button>`)}</div>`}
+        ${search && netSw ? html`<button class="nb sq findbtn ${find ? 'open' : ''}" aria-label=${t(find ? 'close_search' : 'search')} aria-expanded=${find} @click=${() => this._toggleFind()}>${icon(find ? 'close' : 'search', 21)}</button>` : nothing}
+        ${canShow ? this._pull('show', t, views, c, 'sq', html`${icon('sliders', 21)}${this._filters ? html`<span class="cnt">${this._filters}</span>` : nothing}`) : nothing}
+        ${more}
+        ${this._fs ? html`<button class="nb sq fsbtn" aria-label=${t('close')} @click=${() => this._closeFs()}>${icon('close', 21)}</button>` : nothing}
+      </div>`;
+    }
+    const fsName = t(this._fs ? 'close' : 'full_screen');
+    return html`<div class="tb topbar">
+      ${search ? field() : nothing}
+      ${netSw ? net() : nothing}
+      ${this._hidden('view_switch') ? nothing : pull('view', html`${icon(this._view, 15)}${t(this._view)}`)}
+      ${canShow ? pull('show', this._showLabel(t, views)) : nothing}
       <span class="sp"></span>
-      ${last ? html`<span class="upd ${stale ? 'stale' : ''}">${t('updated', { time: this._timeFmt().format(last) })}</span>` : nothing}
-      <button class="icon" title=${t('refresh')} aria-label=${t('refresh')} @click=${() => this._load()}>⟳</button>
-      ${zig && !this._hidden('rescan')
-        ? html`<button class="pill" ?disabled=${this._rescanLeft !== 0} title=${this._z2m ? t('scan_tip') : nothing} @click=${() => this._rescan()}>${
-            this._rescanLeft > 0 ? t(this._z2m ? 'scan_wait' : 'rescan_wait', { time: `${mm}:${ss}` }) : this._rescanLeft < 0 ? t('rescan_failed')
-            : t(this._z2m ? 'scan' : 'rescan')}</button>`
-        : nothing}
-      ${this._shown.includes('zwave') && this.hass?.user?.is_admin !== false && this._state.zwave?.entryId && !this._hidden('rescan')
-        ? html`<button class="pill ${this._zw === 'confirm' ? 'on' : ''}" title=${t('zw_rebuild_tip')} ?disabled=${this._zw === 'started'} @click=${() => this._rebuild()}>${
-            this._zw === 'confirm' ? t('zw_rebuild_confirm') : this._zw === 'started' ? t('zw_rebuild_started') : this._zw === 'failed' ? t('rescan_failed') : t('zw_rebuild')}</button>`
-        : nothing}
-      ${this._phone ? html`<button class="pill ${this._floor || this._weak || this._q || this._area ? 'on' : ''}" @click=${() => { this._sheet = 'filters'; this._lgOpen = false; }}>${t('filters')}</button>` : nothing}
-      ${this._hidden('legend') ? nothing : html`<button class="pill lgbtn" aria-expanded=${this._lgOpen ? 'true' : 'false'} @click=${() => this._toggleLegend()}><ha-icon .icon=${'mdi:help-circle-outline'}></ha-icon>${t('legend')}</button>`}
-      ${this._hidden('full_screen') ? nothing : html`<button class="pill fsbtn" @click=${() => { if (this._fs) this._closeFs(); else this._fs = true; }}><ha-icon .icon=${this._fs ? 'mdi:close' : 'mdi:fullscreen'}></ha-icon>${t(this._fs ? 'close' : 'full_screen')}</button>`}
+      ${this._legendButton(t)}
+      ${this._hidden('full_screen') ? nothing : html`<button class="nb fsbtn" aria-label=${fsName} title=${fsName}
+        @click=${() => { this._menu = null; if (this._fs) this._closeFs(); else this._fs = true; }}>${icon(this._fs ? 'close' : 'full')}<span class="txt">${fsName}</span></button>`}
+      ${more}
     </div>`;
   }
 
-  private _filterButtons(t: Localize, views: NetView[]) {
-    const floors = floorsOf(views.map((v) => v.g));
-    const fc = floorColorFn(views.map((v) => v.g), this._config!);
-    return html`${this._hidden('search') ? nothing : html`<input class="search" type="search" .value=${this._q} placeholder=${t('search')} aria-label=${t('search')}
-        @input=${(e: Event) => (this._q = (e.target as HTMLInputElement).value)} @keydown=${(e: KeyboardEvent) => this._searchKey(e, views)}>`}
-      ${this._area ? html`<button class="pill on" aria-label=${t('area_clear')} @click=${() => (this._area = null)}>${this._areaName(views)} ✕</button>` : nothing}
-      ${this._hidden('floor_filter')
-        ? nothing
-        : html`<div class="seg floors">
-            <button class=${this._floor ? '' : 'on'} @click=${() => this._set({ floor: null })}>${t('all_floors')}</button>
-            ${floors.map((f) => html`<button class=${this._floor === f.id ? 'on' : ''} @click=${() => this._set({ floor: this._floor === f.id ? null : f.id })}>
-              <i class="fdot" style="background:${fc(f.id)}"></i>${f.name}</button>`)}</div>`}
-      ${this._hidden('weak_filter') ? nothing : html`<button class="pill ${this._weak ? 'on' : ''}" aria-pressed=${this._weak} @click=${() => this._set({ weak: !this._weak })}>${t('weak_only')}</button>`}
-      ${this._view === 'circle' && !this._hidden('backups')
-        ? html`<button class="pill ${this._backups ? 'on' : ''}" aria-pressed=${this._backups} @click=${() => this._set({ backups: !this._backups })}>${t('backups')}</button>`
-        : nothing}
-      ${this._view === 'tree' && !this._hidden('collapse')
-        ? html`<button class="pill" @click=${() => this._collapseAll(views)}>${this._collapsed.size ? t('expand_all') : t('collapse_all')}</button>`
-        : nothing}`;
+  /** A button and, on anything wider than a phone, its menu below it. */
+  private _pull(id: MenuId, t: Localize, views: NetView[], c: ViewCtx, cls: string, label: unknown) {
+    const open = this._menu === id;
+    const title = this._menuTitle(id, t);
+    return html`<div class="dd ${cls}" @focusout=${(e: FocusEvent) => { if (!this._phone && this._menu === id && e.relatedTarget && !(e.currentTarget as Element).contains(e.relatedTarget as Node)) this._menu = null; }}>
+      <button class="nb ${cls} ${open ? 'open' : ''}" data-menu=${id} aria-expanded=${open} aria-label=${cls === 'sq' ? title : nothing} title=${cls === 'sq' ? title : nothing}
+        @click=${() => this._toggleMenu(id)}>${label}</button>
+      ${open && !this._phone ? html`<div class="menu" data-for=${id} role="group" aria-label=${title} style="max-height:${Math.max(180, this._vh - 12)}px" @keydown=${this._menuKeys}>${this._menuBody(id, t, views, c)}</div>` : nothing}
+    </div>`;
   }
 
-  private _filterSheet(t: Localize, views: NetView[]) {
-    return html`<div class="info"><button class="x" aria-label=${t('close')} @click=${() => (this._sheet = 'none')}>✕</button>
-      <h4>${t('filters')}</h4><div class="tb wrap">${this._filterButtons(t, views)}</div>
-      ${this._floor || this._weak || this._q || this._area ? html`<button class="pill" @click=${() => this._clear()}>${t('clear_filters')}</button>` : nothing}</div>`;
+  private _menuTitle(id: MenuId, t: Localize) {
+    return t(({ net: 'network', view: 'view', show: 'show', more: 'more', details: 'details' } as const)[id]);
   }
+
+  private _menuBody(id: MenuId, t: Localize, views: NetView[], c: ViewCtx) {
+    const head = this._phone || id === 'details'
+      ? html`<div class="mhead"><h4>${this._menuTitle(id, t)}</h4><button class="x" aria-label=${t('close')} @click=${() => this._closeMenu()}>✕</button></div>` : nothing;
+    const body = id === 'net' ? this._modes.map((n) => this._choice(this._mode === n, NET_ICON[n], this._netName(t, n), nothing, () => this._pickNet(n)))
+      : id === 'view' ? VIEWS.map((v) => this._choice(this._view === v, icon(v, 18), t(v), t(`${v}_sub` as Key), () => this._set({ view: v })))
+      : id === 'show' ? this._showMenu(t, views, c)
+      : id === 'more' ? this._moreMenu(t)
+      : html`${this._hidden('notes') ? nothing : this._notesLine(t, false)}${renderInfo(views, { ...c, pin: null, hover: null })}`;
+    return html`${head}${body}`;
+  }
+
+  /** A row that picks one of several and closes the menu. */
+  private _choice(on: boolean, mark: unknown, label: string, sub: unknown, pick: () => void) {
+    return html`<button class="mr ${on ? 'on' : ''}" aria-pressed=${on} @click=${() => { pick(); this._still = true; this._closeMenu(); }}>${mark}<span class="g">${label}</span>${sub === nothing ? nothing : html`<em>${sub}</em>`}${on ? icon('check', 18) : nothing}</button>`;
+  }
+
+  private _switch(on: boolean, label: string, sub: unknown, toggle: () => void) {
+    return html`<button class="mr" role="switch" aria-checked=${on} @click=${toggle}><span class="g">${label}</span>${sub === nothing ? nothing : html`<em>${sub}</em>`}<i class="tg ${on ? 'on' : ''}"></i></button>`;
+  }
+
+  /** What Show offers in this view, after hide. */
+  private get _showItems() {
+    return [
+      this._hidden('floor_filter') ? '' : 'floors', this._hidden('weak_filter') ? '' : 'weak',
+      this._view === 'circle' && !this._hidden('backups') ? 'backups' : '', this._view === 'tree' && !this._hidden('collapse') ? 'collapse' : '',
+    ].filter(Boolean);
+  }
+
+  private _showMenu(t: Localize, views: NetView[], c: ViewCtx) {
+    const has = (k: string) => this._showItems.includes(k);
+    return html`${has('floors') ? html`<h5>${t('floor')}</h5>
+        ${this._choice(!this._floor, nothing, t('all_floors'), nothing, () => this._set({ floor: null }))}
+        ${floorsOf(views.map((v) => v.g)).map((f) => this._choice(this._floor === f.id, html`<i class="fdot" style="background:${c.floorColor(f.id)}"></i>`, f.name, nothing, () => this._set({ floor: f.id })))}` : nothing}
+      ${has('floors') && this._showItems.length > 1 ? html`<div class="hr"></div>` : nothing}
+      ${has('weak') ? this._switch(this._weak, t('weak_links'), views.reduce((n, v) => n + v.topo.stats.weakUplinks, 0), () => this._set({ weak: !this._weak })) : nothing}
+      ${has('backups') ? this._switch(this._backups, t('backup_links'), nothing, () => this._set({ backups: !this._backups })) : nothing}
+      ${has('collapse') ? html`<button class="mr" @click=${() => this._collapseAll(views)}><span class="g">${t(this._collapsed.size ? 'expand_all' : 'collapse_all')}</span></button>` : nothing}`;
+  }
+
+  /** Things rarely needed: refresh, scans, full screen on a phone, and the sample for a wrong map. */
+  private _moreMenu(t: Localize) {
+    const admin = this.hass?.user?.is_admin !== false, scans = admin && !this._hidden('rescan');
+    const last = this._lastLoad;
+    const left = this._rescanLeft, time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    const sample = this._hidden('notes') ? nothing : this._sampleBlock(t);
+    return html`<button class="mr" @click=${() => { this._load(); this._closeMenu(); }}>${icon('refresh', 18)}<span class="g">${t('refresh')}</span>${last ? html`<em class="upd ${this._old ? 'stale' : ''}">${t('updated', { time: this._timeFmt().format(last) })}</em>` : nothing}</button>
+      ${scans && this._shown.includes('zigbee')
+        ? html`<button class="mr" ?disabled=${left !== 0} title=${this._z2m ? t('scan_tip') : nothing} @click=${() => this._rescan()}>${icon('scan', 18)}<span class="g">${
+            left > 0 ? t(this._z2m ? 'scan_wait' : 'rescan_wait', { time }) : left < 0 ? t('rescan_failed') : t(this._z2m ? 'scan' : 'rescan_zigbee')}</span>${
+            left ? nothing : html`<em>${this._z2m ? t('few_min') : t('about_min', { n: Math.max(1, Math.round(this._config!.zigbee.rescan_delay / 60)) })}</em>`}</button>`
+        : nothing}
+      ${scans && this._shown.includes('zwave') && this._state.zwave?.entryId
+        ? html`<button class="mr ${this._zw === 'confirm' ? 'on' : ''}" title=${t('zw_rebuild_tip')} ?disabled=${this._zw === 'started'} @click=${() => this._rebuild()}>${icon('scan', 18)}<span class="g">${
+            this._zw === 'confirm' ? t('zw_rebuild_confirm') : this._zw === 'started' ? t('zw_rebuild_started') : this._zw === 'failed' ? t('rescan_failed') : t('zw_rebuild')}</span></button>`
+        : nothing}
+      ${this._phone && !this._fs && !this._hidden('full_screen')
+        ? html`<button class="mr" @click=${() => { this._menu = null; this._fs = true; }}>${icon('full', 18)}<span class="g">${t('full_screen')}</span></button>` : nothing}
+      ${sample === nothing ? nothing : html`<div class="hr"></div>${sample}`}`;
+  }
+
+  private _legendButton(t: Localize, cls = '') {
+    return this._hidden('legend') ? nothing : html`<button class="nb lgbtn ${cls}" aria-label=${t('legend')} title=${t('legend')} aria-expanded=${this._lgOpen} @click=${() => this._toggleLegend()}>${icon('help', cls ? 18 : 16)}<span class="txt">${t('legend')}</span></button>`;
+  }
+
+  private _tabs(t: Localize) {
+    return this._hidden('view_switch') ? nothing : html`<div class="vtabs" role="group" aria-label=${t('view')}>${VIEWS.map((v) => html`<button class=${this._view === v ? 'cur' : ''} aria-pressed=${this._view === v}
+      @click=${() => this._set({ view: v })}>${icon(v, 22)}<span>${t(v)}</span></button>`)}</div>`;
+  }
+
+  /** Only while something is filtered: what is on, each with its undo. */
+  private _chips(t: Localize, views: NetView[], c: ViewCtx) {
+    const q = this._phone && !this._find && this._q && this._nets.length > 1 && !this._hidden('network_switch') ? this._q : ''; // the field with the text is closed
+    if (!this._filters && !q) return nothing;
+    const chip = (name: string, undo: () => void, mark: unknown = nothing) => html`<button class="pill on" aria-label=${t('filter_off', { name })} @click=${undo}>${mark}<span>${name}</span>${icon('close', 13)}</button>`;
+    const floor = this._floor && floorsOf(views.map((v) => v.g)).find((f) => f.id === this._floor);
+    return html`<div class="tb chips">
+      ${this._floor ? chip(floor ? floor.name : this._floor, () => this._set({ floor: null }), floor ? html`<i class="fdot" style="background:${c.floorColor(floor.id)}"></i>` : nothing) : nothing}
+      ${this._area ? chip(this._areaName(views), () => (this._area = null)) : nothing}
+      ${this._weak ? chip(t('weak_links'), () => this._set({ weak: false })) : nothing}
+      ${q ? chip(`“${q}”`, () => (this._q = '')) : nothing}
+      <button class="pill" @click=${() => this._clear()}>${t('clear')}</button>
+      ${this._floor && !this._weak && !this._area && !this._q && !this._phone && this._view !== 'map' ? html`<span class="upd">${t('paler_floors')}</span>` : nothing}
+    </div>`;
+  }
+
+  /** One line where there is no side panel: what needs attention; tapping it opens the overview. */
+  private _status(t: Localize, views: NetView[]) {
+    if (!views.length) return nothing;
+    const sum = (k: 'weakUplinks' | 'offline' | 'hidden' | 'orphans') => views.reduce((n, v) => n + v.topo.stats[k], 0);
+    const weak = sum('weakUplinks'), offline = sum('offline');
+    const bits = [weak ? t('weak_count', { n: weak }) : '', offline ? t('offline_count', { n: offline }) : ''].filter(Boolean);
+    const ok = !bits.length && !sum('hidden') && !sum('orphans') && !views.some((v) => v.g.warnings.length) && !this._shown.some((n) => this._state[n]?.status === 'error');
+    return html`<button class="stat ${ok ? 'ok' : ''}" data-menu="details" aria-expanded=${this._menu === 'details'} @click=${() => this._toggleMenu('details')}>
+      ${icon(ok ? 'check' : 'warn', 17)}<b>${bits.join(' · ') || t(ok ? 'c_ok' : 'c_warn')}</b><span>${t('details')}</span>${icon('right', 17)}</button>`;
+  }
+
+  private get _modes(): Mode[] { return [...this._nets, 'both']; }
+  private _netName(t: Localize, n: Mode) { return n === 'both' && this._nets.length > 2 ? t('all') : t(n); }
+  private _pickNet(mode: Mode) { this._set({ mode }); this._pin = this._hover = null; }
+
+  /** Filters on: floor, area, weak links. */
+  private get _filters() { return [this._floor, this._area, this._weak].filter(Boolean).length; }
+  private _showLabel(t: Localize, views: NetView[]) {
+    if (this._floor) return floorsOf(views.map((v) => v.g)).find((f) => f.id === this._floor)?.name ?? this._floor;
+    return this._area ? this._areaName(views) : this._weak ? t('weak_links') : t('everything');
+  }
+
+  private get _lastLoad() {
+    const times = this._shown.map((n) => this._state[n]?.fetchedAt?.getTime()).filter((d): d is number => !!d);
+    return times.length ? new Date(Math.min(...times)) : null;
+  }
+  /** The data shown is older than three refreshes. */
+  private get _old() { const l = this._lastLoad; return !!l && Date.now() - l.getTime() > 3 * this._config!.refresh_interval * 1000; }
+  /** Marked on the ⋮ button while its menu is closed: a scan or rebuild is running, or the data is old. */
+  private get _mark() { return this._rescanLeft !== 0 || !!this._zw || this._old; }
+
+  private _toggleFind() {
+    this._find = !this._find;
+    this._menu = null;
+    if (!this._find) this._q = '';
+    this.updateComplete.then(() => (this.renderRoot.querySelector(this._find ? 'input.search' : '.findbtn') as HTMLElement | null)?.focus());
+  }
+
+  private _toggleMenu(id: MenuId) {
+    if (this._menu === id) return this._closeMenu();
+    this._menu = id;
+    this._lgOpen = false;
+    if (id === 'details') this._pin = this._hover = null;
+    this.updateComplete.then(() => {
+      const box = this.renderRoot.querySelector('[data-for]');
+      (box?.querySelector<HTMLElement>('.mr[aria-pressed="true"]') ?? box?.querySelector<HTMLElement>('.mr, .x'))?.focus({ preventScroll: true });
+    });
+  }
+
+  /** Closes the menu and gives focus back to its button. */
+  private _closeMenu() {
+    const id = this._menu;
+    this._menu = null;
+    if (id) this.updateComplete.then(() => (this.renderRoot.querySelector(`[data-menu="${id}"]`) as HTMLElement | null)?.focus({ preventScroll: true }));
+  }
+
+  private _menuKeys = (e: KeyboardEvent) => {
+    const rows = [...(e.currentTarget as Element).querySelectorAll<HTMLElement>('.mr:not([disabled])')];
+    const i = rows.indexOf(e.target as HTMLElement);
+    const to = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : null;
+    if (to === null || i < 0) return;
+    e.preventDefault();
+    rows[(to + rows.length) % rows.length].focus();
+  };
+
+  /** A press outside the menu closes it. On a phone the dimmed background does that, so the tap does not reach the map. */
+  private _onDocDown = (e: Event) => {
+    if (!this._menu || this._phone) return;
+    if (!e.composedPath().some((n) => n instanceof HTMLElement && (n.dataset.for || n.dataset.menu) && this.renderRoot.contains(n))) this._menu = null;
+  };
+  /** Escape when focus has left the card, for example because the focused row was disabled. */
+  private _onDocKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && this._menu && !e.defaultPrevented) this._closeMenu();
+  };
 
   private _areaName(views: NetView[]) {
     for (const v of views) for (const n of v.g.nodes.values()) if (n.area?.id === this._area) return n.area.name;
@@ -956,7 +1123,7 @@ export class MeshNetworkCard extends LitElement {
       if (!hit) continue;
       this._openBranch(v, hit);
       this._pin = hit;
-      if (this._phone) this._sheet = 'none';
+      if (this._phone) this._find = false;
       this.updateComplete.then(() => this.renderRoot.querySelector(`[data-id="${CSS.escape(hit)}"]`)?.scrollIntoView({ block: this._phone ? 'start' : 'nearest' }));
       return;
     }
@@ -974,47 +1141,6 @@ export class MeshNetworkCard extends LitElement {
     const s = new Set<string>();
     for (const v of views) for (const r of v.g.rootIds) for (const k of v.topo.kids.get(r) ?? []) if (v.topo.kids.get(k)?.length) s.add(k);
     this._collapsed = s;
-  }
-
-  /** Only without the side panel (narrow, or info hidden): the panel shows the same and more (1.8.2). */
-  private _summary(t: Localize, views: NetView[]) {
-    return html`<div class="sum">${views.map((v) => {
-      const s = v.topo.stats;
-      const bits = [
-        html`<b>${t('s_routers', { n: s.routers })} · ${t('s_ends', { n: s.ends })}</b>`,
-        html`${t(`s_direct_${v.net}` as Key, { n: s.direct })}`,
-        html`${t('s_deepest', { n: s.deepest })}`,
-        html`<span class=${s.weakUplinks ? 'warnc' : ''} title=${t('s_weak_tip')}>${t('s_weak', { n: s.weakUplinks })}${s.weakUplinks && s.weakRouterUplinks !== s.weakUplinks ? ` (${t('s_weak_routers', { n: s.weakRouterUplinks })})` : ''}</span>`,
-        s.offline ? html`<span class="err">${t('s_offline', { n: s.offline })}</span>` : null,
-        singlePoints(v, this._config!).size ? html`<span class="warnc" title=${t('s_spof_tip')}>${t('s_spof', { n: singlePoints(v, this._config!).size })}</span>` : null,
-        v.g.others?.length ? html`${t('s_others', { n: v.g.others.length })}` : null,
-        busyCount(v, this._config!) ? html`<span class="warnc" title=${t('s_busy_tip', { max: this._config![v.net].max_children })}>${t('s_busy', { n: busyCount(v, this._config!) })}</span>` : null,
-        html`${t('s_cross', { n: s.crossFloor, m: s.routers })}`,
-        s.hidden ? html`<span class="err">${t('s_hidden', { n: s.hidden })}</span>` : null,
-        s.orphans ? html`<span class="err">${t('s_orphans', { n: s.orphans })}</span>` : null,
-        s.unknownNeighbours ? html`${t('s_unknown', { n: s.unknownNeighbours })}` : null,
-      ].filter((b) => b !== null);
-      return html`<div class="sline">${views.length > 1 ? html`<span class="tag">${t(v.net)}</span>` : nothing}${bits.map((b, i) => html`${i ? ' · ' : ''}${b}`)}${v.g.warnings.map((w) => html` · <span class="warnc">${w}</span>`)}</div>`;
-    })}</div>`;
-  }
-
-  /** The colour strip. Not on wide cards, where the Legend button opens the same and more beside the map (1.8.3). */
-  private _legend(t: Localize, views: NetView[], c: ViewCtx) {
-    const floors = floorsOf(views.map((v) => v.g));
-    return html`<div class="legend">
-      ${views.map((v) => {
-        const s = scaleOf(v.net, this._config!);
-        const f = (r: number) => s.text(r);
-        const unit = v.net === 'zwave' ? ' dBm' : '';
-        return html`<span class="lg">${views.length > 1 ? html`<b>${t(v.net)}</b>` : nothing}
-        <span><i class="d good"></i>${t('q_good')} ${v.net === 'thread' ? '3' : v.net === 'zwave' ? `≥ ${f(s.good)}${unit}` : `${f(s.good)}+`}</span>
-        <span><i class="d fair"></i>${t('q_fair')} ${v.net === 'thread' ? '2' : `${f(s.weak)} … ${f(s.good - 1)}${unit}`}</span>
-        <span><i class="d poor"></i>${t('q_poor')} ${v.net === 'thread' ? '0–1' : `< ${f(s.weak)}${unit}`}</span></span>`;
-      })}
-      <span><i class="d off"></i>${t('offline')}</span>
-      ${views.length > 1 ? views.map((v) => html`<span><i class="d shape-${v.net === 'zigbee' ? 'z' : v.net === 'thread' ? 't' : 'w'}"></i>${t(v.net)}</span>`) : nothing}
-      ${this._phone ? nothing : floors.map((f) => html`<span><i class="d" style="background:${c.floorColor(f.id)}"></i>${f.name}</span>`)}
-    </div>`;
   }
 
   private _banners(t: Localize, nets = this._shown) {

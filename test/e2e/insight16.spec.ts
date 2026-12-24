@@ -1,7 +1,7 @@
 // 1.6: changed since yesterday, unstable devices, baseline in HA, low batteries, border-router note.
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { inCard, load, settled } from './helpers';
+import { inCard, load, pick, settled } from './helpers';
 
 const zig = { networks: ['zigbee'] };
 const side = (page: Page) => inCard(page, '.side');
@@ -49,7 +49,7 @@ test('changed since yesterday: a router that got worse and an end device with a 
   await expect(inCard(page, '.tree .row').filter({ hasText: p.router }).locator('.mk-chg')).toHaveCount(1);
   await list.filter({ hasText: p.end }).click();
   await expect(side(page)).toContainText(/New parent: .+ \(was .+\)/);
-  await inCard(page, '.seg button').filter({ hasText: 'Circle' }).click();
+  await pick(page, 'view', 'Circle');
   expect(await inCard(page, 'svg.circle .mk-chg').count()).toBeGreaterThan(0);
 });
 

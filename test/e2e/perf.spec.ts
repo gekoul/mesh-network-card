@@ -41,7 +41,9 @@ test('performance budget on a 300-node, ~1500-link graph (spec §10)', async ({ 
   // Re-layout: tree → circle, measured from the click to the painted frame.
   const relayout = await page.evaluate(async () => {
     const r = (window as any).el.shadowRoot;
-    const btn = [...r.querySelectorAll('.seg button')].find((b: any) => b.textContent.trim() === 'Circle') as HTMLElement;
+    r.querySelector('[data-menu="view"]').click();
+    await (window as any).el.updateComplete;
+    const btn = [...r.querySelectorAll('.mr')].find((b: any) => b.querySelector('.g').textContent.trim() === 'Circle') as HTMLElement;
     const t0 = performance.now();
     btn.click();
     await (window as any).el.updateComplete;

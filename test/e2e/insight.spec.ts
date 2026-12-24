@@ -1,6 +1,6 @@
 // 1.3 and 1.4: why weak, what if, single points of failure, router advice, area map, compact tile, device actions.
 import { expect, test } from '@playwright/test';
-import { inCard, load, settled } from './helpers';
+import { inCard, load, pick, settled } from './helpers';
 
 const zig = { networks: ['zigbee'] };
 const side = (page: import('@playwright/test').Page) => inCard(page, '.side');
@@ -34,7 +34,7 @@ test('what if: button in a router panel toggles, and the circle view marks it to
   await pinRow(page, 'Router 07');
   await side(page).locator('button.wi-btn').click();
   await expect(side(page).locator('section.wi')).toBeVisible();
-  await inCard(page, '.seg button').filter({ hasText: 'Circle' }).click();
+  await pick(page, 'view', 'Circle');
   await expect(inCard(page, 'svg.circle g.node.wi-fail')).toHaveCount(1);
 });
 
@@ -55,7 +55,7 @@ test('areas view: tiles per floor; a tile opens the tree filtered to it', async 
   expect(await inCard(page, 'button.tile').count()).toBeGreaterThan(10);
   const name = (await inCard(page, 'button.tile .tname').first().innerText()).trim();
   await inCard(page, 'button.tile').first().click();
-  await expect(inCard(page, '.seg button.on').filter({ hasText: 'Tree' })).toBeVisible();
+  await expect(inCard(page, '[data-menu="view"] .val')).toHaveText('Tree');
   await expect(inCard(page, '.pill.on').filter({ hasText: name })).toBeVisible();
   await inCard(page, '.pill.on').filter({ hasText: name }).click();
   await expect(inCard(page, '.pill.on').filter({ hasText: name })).toHaveCount(0);

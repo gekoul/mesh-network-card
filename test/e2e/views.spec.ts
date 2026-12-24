@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cardText, inCard, load, settled } from './helpers';
+import { cardText, inCard, load, menuRow, openMenu, pick, settled } from './helpers';
 
 test('tree: one row per reachable router, end devices as chips', async ({ page }) => {
   await load(page, { default_network: 'zigbee', default_view: 'tree' });
@@ -13,7 +13,7 @@ test('tree: collapse all hides sub-routers and shows counts', async ({ page }) =
   await load(page, { default_network: 'zigbee' });
   await settled(page);
   const before = await inCard(page, '.tree .row').count();
-  await inCard(page, 'button.pill').filter({ hasText: 'Collapse all' }).click();
+  await pick(page, 'show', 'Collapse all');
   expect(await inCard(page, '.tree .row').count()).toBeLessThan(before);
   await expect(inCard(page, '.meta.more').first()).toContainText('routers');
 });
@@ -45,7 +45,7 @@ test('weak only keeps matches plus their ancestors as context', async ({ page })
   await load(page, { default_network: 'zigbee' });
   await settled(page);
   const all = await inCard(page, '.tree .row').count();
-  await inCard(page, 'button.pill').filter({ hasText: 'Weak only' }).click();
+  await pick(page, 'show', 'Weak links only');
   const weak = await inCard(page, '.tree .row').count();
   expect(weak).toBeLessThan(all);
   expect(weak).toBeGreaterThan(0);
@@ -55,7 +55,7 @@ test('floor filter narrows the tree', async ({ page }) => {
   await load(page, { default_network: 'zigbee' });
   await settled(page);
   const all = await inCard(page, '.tree .row').count();
-  await inCard(page, '.seg.floors button').nth(1).click();
+  await (await openMenu(page, 'show')).locator('.mr:has(.fdot)').first().click();
   expect(await inCard(page, '.tree .row').count()).toBeLessThan(all);
 });
 
@@ -65,7 +65,7 @@ test('circle: routers on the ring, Thread as hexagons, backups toggle', async ({
   expect(await inCard(page, 'svg.circle g.node').count()).toBeGreaterThan(10);
   expect(await inCard(page, 'svg.circle g.node path.shape').count()).toBeGreaterThan(10);
   const before = await inCard(page, 'svg.circle path.backup').count();
-  await inCard(page, 'button.pill').filter({ hasText: 'Backups' }).click();
+  await pick(page, 'show', 'Backup links');
   expect(await inCard(page, 'svg.circle path.backup').count()).toBeGreaterThan(before);
   // 1.4.1: the fixture's three cached partition ids contradict the neighbour links: no split warning.
   expect(await cardText(page)).not.toContain('may be split');
@@ -89,7 +89,7 @@ test('both: tree shows two headed trees', async ({ page }) => {
 test('network switch changes the network shown', async ({ page }) => {
   await load(page, { default_network: 'zigbee' });
   await settled(page);
-  await inCard(page, '.seg button').filter({ hasText: /^Thread$/ }).click();
+  await pick(page, 'net', 'Thread');
   await expect(inCard(page, '.side')).toContainText('Direct to border router');
 });
 
@@ -119,8 +119,8 @@ test('a non-admin user gets the admin message and no admin calls', async ({ page
 test('rescan starts a ZHA scan and counts down', async ({ page }) => {
   await load(page, { default_network: 'zigbee' });
   await settled(page);
-  await inCard(page, 'button.pill').filter({ hasText: 'Rescan' }).click();
-  await expect(inCard(page, 'button.pill').filter({ hasText: /Rescan \d:\d\d/ })).toBeVisible();
+  await pick(page, 'more', 'Rescan Zigbee');
+  await expect(menuRow(page, /Rescan \d:\d\d/)).toBeVisible();
   expect(await page.evaluate(() => (window as any).calls.includes('zha/topology/update'))).toBe(true);
 });
 
@@ -128,10 +128,8 @@ test('phone: filters in a sheet, pinned node in a bottom sheet', async ({ page }
   await page.setViewportSize({ width: 420, height: 860 });
   await load(page, { default_network: 'zigbee' }, '&w=390&h=780');
   await settled(page);
-  await expect(inCard(page, '.tb.row2')).toHaveCount(0);
-  await inCard(page, 'button.pill').filter({ hasText: 'Filters' }).click();
-  await expect(inCard(page, '.sheet.filters')).toContainText('Weak only');
-  await inCard(page, '.sheet.filters .x').click();
+  await expect(await openMenu(page, 'show')).toContainText('Weak links only');
+  await inCard(page, '.sheet[data-for="show"] .x').click();
   await inCard(page, '.tree .row').nth(2).click();
   await expect(inCard(page, '.sheet .info.node')).toBeVisible();
 });

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { inCard, load, settled } from './helpers';
+import { inCard, load, pick, settled } from './helpers';
 
 // 1.8: layout auto. A narrow card shows a health summary, a wide one the full card.
 const auto = { layout: 'auto' };
@@ -160,7 +160,7 @@ test('phone: a device found with the search box stays visible above its details'
   await page.setViewportSize({ width: 390, height: 667 });
   await load(page, {}, '&w=390&h=667');
   await settled(page);
-  await inCard(page, '.fsbtn').click();
+  await pick(page, 'more', 'Full screen');
   const last = await inCard(page, 'dialog.fs .tree [data-id]').evaluateAll((r) => (r[r.length - 1] as HTMLElement).dataset.id!);
   await page.evaluate((i) => {
     const el = (window as any).el, v = el._views.find((x: any) => x.g.nodes.has(i));

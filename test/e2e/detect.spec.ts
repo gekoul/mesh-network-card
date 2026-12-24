@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { cardText, inCard, load, settled } from './helpers';
+import { cardText, inCard, load, openMenu, settled } from './helpers';
 
 // 1.1: the card finds its networks from the loaded integrations and explains what it cannot draw.
 
 const calls = (page: import('@playwright/test').Page) => page.evaluate(() => (window as any).calls as string[]);
-const netSwitch = (page: import('@playwright/test').Page) => inCard(page, '.seg[aria-label="Network"] button');
+const netSwitch = (page: import('@playwright/test').Page) => inCard(page, '[data-menu="net"]');
+const nets = async (page: import('@playwright/test').Page) => (await openMenu(page, 'net')).locator('.g');
 
 test('no supported integration: an explanation, not an error', async ({ page }) => {
   const errors = await load(page, {}, '&components=light,sun');
@@ -36,7 +37,7 @@ test('Thread without Matter is noted under the summary; Z-Wave gets a tab (1.4)'
   const notes = inCard(page, '.notes');
   await expect(notes).toContainText('Matter integration is not');
   await expect(notes).not.toContainText('planned');
-  await expect(netSwitch(page)).toHaveText(['Zigbee', 'Z-Wave', 'Both']);
+  await expect(await nets(page)).toHaveText(['Zigbee', 'Z-Wave', 'Both']);
 });
 
 test('hide: notes removes the notes line', async ({ page }) => {
@@ -58,7 +59,7 @@ test('a configured network with no devices still shows its error', async ({ page
   await settled(page);
   await page.waitForFunction(() => (window as any).el.shadowRoot.querySelector('.banner.err'));
   await expect(inCard(page, '.banner.err')).toHaveText('No Thread devices found.');
-  await expect(netSwitch(page)).toHaveText(['Zigbee', 'Thread', 'Both']);
+  await expect(await nets(page)).toHaveText(['Zigbee', 'Thread', 'Both']);
 });
 
 test('all detected integrations empty: the empty state lists them', async ({ page }) => {
@@ -72,13 +73,13 @@ test('an integration added while the card is open is picked up without a reload'
   await settled(page);
   expect(await netSwitch(page).count()).toBe(0);
   await page.evaluate(() => { const w = window as any; w.el.hass = { ...w.hass, config: { components: ['zha', 'matter'] } }; });
-  await expect(netSwitch(page)).toHaveText(['Zigbee', 'Thread', 'Both']);
+  await expect(await nets(page)).toHaveText(['Zigbee', 'Thread', 'Both']);
 });
 
 test('without a list of integrations every network is tried, as in 1.0', async ({ page }) => {
   await load(page, {}, '&nocomponents=1');
   await settled(page);
-  await expect(netSwitch(page)).toHaveText(['Zigbee', 'Thread', 'Both']);
+  await expect(await nets(page)).toHaveText(['Zigbee', 'Thread', 'Both']);
 });
 
 test('the editor says what it found', async ({ page }) => {

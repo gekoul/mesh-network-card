@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cardText, inCard, load, settled } from './helpers';
+import { cardText, inCard, load, menuRow, openMenu, pick, settled } from './helpers';
 
 // 1.4: Z-Wave and Zigbee2MQTT drawn, the Wi-Fi overlap hint and the 7-day link history.
 
@@ -37,11 +37,10 @@ test('Z-Wave: offline and missing statistics are said, and Siren 06 is not reach
 test('Z-Wave: rebuild routes asks first, then starts; a node rebuild confirms too', async ({ page }) => {
   await load(page, {}, '&components=zwave_js');
   await settled(page);
-  const btn = inCard(page, '.tb button.pill:has-text("Rebuild routes")');
-  await btn.click();
-  await expect(inCard(page, '.tb button.pill.on')).toHaveText('Rebuild all routes? Tap again');
+  await pick(page, 'more', 'Rebuild routes');
+  await expect(inCard(page, '[data-for="more"] .mr.on')).toHaveText('Rebuild all routes? Tap again');
   expect(await lastAction(page)).toBeUndefined();
-  await inCard(page, '.tb button.pill.on').click();
+  await inCard(page, '[data-for="more"] .mr.on').click();
   await expect.poll(() => lastAction(page)).toMatchObject({ type: 'zwave_js/begin_rebuilding_routes', entry_id: 'zw1' });
   await row(page, 'zwave:4').click();
   await inCard(page, '.acts button:has-text("Rebuild routes")').click();
@@ -67,7 +66,8 @@ test('Zigbee2MQTT: no map until a scan; the scan draws the mesh and is kept for 
   await settled(page);
   expect(await inCard(page, '.row').count()).toBeGreaterThan(30);
   expect(await lastAction(page)).toMatchObject({ domain: 'mqtt', service: 'publish', service_data: { topic: 'zigbee2mqtt/bridge/request/networkmap' } });
-  await expect(inCard(page, '.tb button.pill:has-text("Scan network")')).toBeVisible();
+  await openMenu(page, 'more');
+  await expect(menuRow(page, 'Scan network')).toBeVisible();
   await inCard(page, '.view').click({ position: { x: 5, y: 5 } });
   await expect(inCard(page, '.info.overview')).toContainText('Zigbee2MQTT');
   await expect(inCard(page, '.info.overview')).toContainText('20');
@@ -83,15 +83,17 @@ test('Zigbee2MQTT: the scan button counts down while the bridge works', async ({
   await load(page, {}, '&components=mqtt&states=binary_sensor.zigbee2mqtt_bridge_connection_state&z2mdelay=3000');
   await page.waitForSelector('mesh-network-card >> .banner.scan');
   await inCard(page, '.banner.scan button').click();
-  await expect(inCard(page, '.tb button.pill:has-text("Scanning")')).toBeVisible();
+  await openMenu(page, 'more');
+  await expect(menuRow(page, /Scanning/)).toBeDisabled();
   await settled(page);
-  await expect(inCard(page, '.tb button.pill:has-text("Scan network")')).toBeEnabled();
+  await expect(menuRow(page, 'Scan network')).toBeEnabled();
 });
 
 test('Z-Wave: the colour strip has its dBm scale', async ({ page }) => {
   await load(page, {}, '&components=zwave_js&w=800');
   await settled(page);
-  await expect(inCard(page, '.legend')).toContainText('good ≥ -75 dBm');
+  await inCard(page, '.lgbtn').click();
+  await expect(inCard(page, '.lgp')).toContainText('-75');
 });
 
 test('Wi-Fi overlap: the Zigbee channel against a Wi-Fi channel sensor, with clear channels', async ({ page }) => {

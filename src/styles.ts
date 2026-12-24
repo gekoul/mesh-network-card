@@ -8,30 +8,84 @@ export const styles = css`
   ha-card { display: flex; flex-direction: column; min-height: 420px; overflow: hidden; position: relative; color: var(--primary-text-color); font-size: 13px; }
   .top { padding: 10px 14px 8px; border-bottom: 1px solid var(--divider-color); display: flex; flex-direction: column; gap: 6px; }
   .tb { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .tb.wrap { margin: 8px 0; }
   .sp { flex: 1; }
   .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; }
   button { font: inherit; color: inherit; cursor: pointer; }
   .seg button, .pill { font-size: 12px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--divider-color); background: transparent; color: var(--secondary-text-color); display: inline-flex; align-items: center; gap: 5px; }
   .seg button.on, .pill.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
   .pill[disabled] { opacity: 0.6; cursor: default; }
-  /* 1.5: the network switch (filled, with node shapes) and the view switch (outlined, with icons), each labelled */
-  .grp { display: inline-flex; align-items: center; gap: 7px; }
-  .cap { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--secondary-text-color); }
-  .vsep { width: 1px; align-self: stretch; margin: 3px 4px; background: color-mix(in srgb, var(--primary-text-color) 22%, transparent); }
-  .seg.net { flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--primary-text-color) 7%, transparent); }
-  .seg.net button { border: none; border-radius: 9px; padding: 4px 12px; font-size: 13px; color: var(--primary-text-color); }
-  .seg.net button.on { background: var(--card-background-color, #fff); font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
-  .nshape { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .8; flex: none; }
-  .seg.vw { flex-wrap: nowrap; gap: 0; border: 1px solid color-mix(in srgb, var(--primary-text-color) 22%, transparent); border-radius: 8px; overflow: hidden; }
-  .seg.vw button { border: none; border-radius: 0; padding: 4px 10px; --mdc-icon-size: 15px; }
-  .seg.vw button + button { border-left: 1px solid color-mix(in srgb, var(--primary-text-color) 22%, transparent); }
-  .seg.vw button.on { background: color-mix(in srgb, var(--primary-color) 18%, transparent); color: var(--primary-text-color); }
-  ha-card.phone .cap, ha-card.phone .vsep { display: none; }
-  ha-card.phone .seg.vw button { padding: 4px 8px; }
+  /* 1.9: the top bar. Pull-downs on wide cards; on a phone network buttons, icons, sheets, and the views as tabs at the bottom. */
+  ha-card { --mesh-solid: linear-gradient(var(--card-background-color, transparent), var(--card-background-color, transparent)), var(--primary-background-color, #fff);
+    --mesh-line: color-mix(in srgb, var(--primary-text-color) 22%, transparent); --mesh-pick: color-mix(in srgb, var(--primary-color) 18%, transparent); }
+  .mi, .nshape { flex: none; }
+  .nshape { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .8; margin: 0 2px; }
+  .topbar { flex-wrap: nowrap; }
+  .nb { height: 32px; box-sizing: border-box; padding: 0 10px; border-radius: 10px; border: 1px solid var(--mesh-line); background: transparent; color: var(--primary-text-color); font-size: 13px;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; position: relative; }
+  .nb small { font-size: 12px; color: var(--secondary-text-color); }
+  .nb .val { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .nb.sq { width: 32px; padding: 0; justify-content: center; flex: none; }
+  .nb:hover, .mr:hover { background: color-mix(in srgb, var(--primary-text-color) 7%, transparent); }
+  .nb.open { border-color: var(--primary-color); background: var(--mesh-pick); }
+  .nb.open small, .mr.on em { color: var(--primary-text-color); }
+  .nb:focus-visible, .mr:focus-visible, .stat:focus-visible, .vtabs button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+  .cnt { min-width: 17px; height: 17px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; background: var(--primary-text-color); color: var(--primary-background-color, #fff); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+  .nb .dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--mesh-fair); }
+  .dd { position: relative; flex: none; }
+  .menu { position: absolute; z-index: 6; top: calc(100% + 6px); left: 0; width: max-content; min-width: 230px; max-width: 340px; box-sizing: border-box; padding: 8px; overflow-y: auto; border-radius: 14px;
+    border: 1px solid var(--divider-color); background: var(--mesh-solid); box-shadow: 0 10px 34px rgba(0, 0, 0, .35); color: var(--primary-text-color); }
+  .dd.sq .menu, .mid .dd .menu { left: auto; right: 0; }
+  .menu h5, .msheet h5 { margin: 6px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--secondary-text-color); }
+  .mr { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border: none; border-radius: 9px; background: transparent; color: var(--primary-text-color); font-size: 13.5px; text-align: left; }
+  .mr.on { background: var(--mesh-pick); }
+  .mr[disabled] { cursor: default; }
+  .mr .g { flex: 1; white-space: nowrap; }
+  .mr em { font-style: normal; font-size: 12.5px; color: var(--secondary-text-color); text-align: right; }
+  .tg { width: 34px; height: 20px; border-radius: 10px; background: color-mix(in srgb, var(--primary-text-color) 30%, transparent); position: relative; flex: none; }
+  .tg::after { content: ''; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .tg.on { background: var(--primary-color); } .tg.on::after { left: 16px; }
+  .hr { height: 1px; background: var(--divider-color); margin: 6px 10px; }
+  .menu .sample-wrap, .msheet .sample-wrap { padding: 6px 10px; }
+  .mhead { display: flex; align-items: center; min-height: 34px; position: relative; padding-left: 14px; }
+  .mhead h4 { margin: 0; font-size: 15px; font-weight: 600; color: var(--primary-text-color); }
+  [data-for="details"] > .notes { padding: 4px 14px 0; }
+  .chips .pill span { white-space: nowrap; }
+  .stat { width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 10px 0 12px; border: none; border-radius: 10px; font-size: 13px; text-align: left; color: var(--primary-text-color); background: color-mix(in srgb, var(--mesh-fair) 14%, transparent); }
+  .stat.ok { background: color-mix(in srgb, var(--mesh-good) 14%, transparent); }
+  .stat b { flex: 1; font-weight: 600; min-width: 0; }
+  .fld { display: flex; align-items: center; gap: 7px; height: 32px; box-sizing: border-box; padding: 0 10px; min-width: 104px; flex: 0 1 200px; border: 1px solid var(--mesh-line); border-radius: 10px; color: var(--secondary-text-color); }
+  .fld:focus-within { border-color: var(--primary-color); }
+  /* Between a phone and a card with the side panel: no captions, icon buttons. */
+  .mid .nb small, .mid .topbar .txt { display: none; }
+  .mid .topbar .lgbtn, .mid .topbar .fsbtn { width: 32px; padding: 0; justify-content: center; }
+  .phone .top { padding: 8px 12px; gap: 8px; }
+  .phone .topbar { gap: 4px; }
+  .phone .topbar .nb { height: 44px; font-size: 14px; }
+  .phone .topbar .nb.sq { width: 44px; border-color: transparent; }
+  .phone .topbar .dd.grow { flex: 1; min-width: 0; }
+  .phone .topbar .nb.grow { width: 100%; } .phone .nb.grow .val { flex: 1; }
+  .phone .topbar .nb.grow small { display: none; }
+  .phone .topbar .cnt { position: absolute; top: 3px; right: 1px; }
+  .phone .topbar .fld { flex: 1; height: 44px; } .phone .topbar input.search { font-size: 16px; }
+  .phone .stat { min-height: 44px; border-radius: 12px; font-size: 13.5px; }
+  .phone .chips .pill { min-height: 32px; }
+  .phone .seg.net { flex: 1; min-width: 0; flex-wrap: nowrap; gap: 2px; padding: 2px; border-radius: 12px; background: color-mix(in srgb, var(--primary-text-color) 7%, transparent); }
+  .phone .seg.net button { flex: 1 1 auto; justify-content: center; height: 40px; padding: 0 4px; border: none; border-radius: 10px; font-size: 13.5px; white-space: nowrap; color: var(--primary-text-color); }
+  .phone .seg.net button.on { background: var(--card-background-color, #fff); font-weight: 600; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+  .vtabs { flex: none; height: 62px; box-sizing: border-box; display: flex; border-top: 1px solid var(--divider-color); }
+  .vtabs button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: none; background: transparent; font-size: 12px; color: var(--secondary-text-color); }
+  .vtabs .cur { color: var(--primary-text-color); font-weight: 600; } .vtabs .cur .mi { color: var(--primary-color); }
+  .lgbtn.float { position: absolute; right: 12px; bottom: 12px; z-index: 2; height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; background: var(--mesh-solid); box-shadow: 0 2px 10px rgba(0, 0, 0, .2); }
+  /* The last rows can be scrolled clear of the floating Legend button. */
+  .phone.haslg .treewrap, .phone.haslg .amap { padding-bottom: 68px; }
+  .scrim { position: absolute; inset: 0; z-index: 4; background: rgba(0, 0, 0, .4); }
+  .msheet { padding: 8px 12px 16px; max-height: 78%; border-radius: 18px 18px 0 0; }
+  .msheet .mr { min-height: 46px; font-size: 15px; }
+  .msheet .mhead { min-height: 44px; padding-left: 10px; } .msheet .mhead h4 { font-size: 17px; }
+  .msheet .mhead .x { top: 0; right: 0; width: 44px; height: 44px; font-size: 16px; }
+  .msheet[data-for="details"] { padding: 8px 0 16px; } .msheet[data-for="details"] .mhead { padding-left: 14px; }
   /* 1.2: search, busy routers, load bar, search hits */
-  input.search { font: inherit; font-size: 12px; padding: 4px 11px; min-width: 150px; flex: 0 1 220px; border-radius: 999px; border: 1px solid var(--divider-color); background: transparent; color: var(--primary-text-color); outline: none; }
-  input.search:focus { border-color: var(--primary-color); }
+  input.search { font: inherit; font-size: 13px; width: 100%; min-width: 0; padding: 0; border: none; background: transparent; color: var(--primary-text-color); outline: none; }
   input.search::placeholder { color: var(--secondary-text-color); }
   .busy { margin-left: 6px; font-size: 10.5px; padding: 0 6px; border-radius: 999px; color: var(--primary-text-color); background: color-mix(in srgb, var(--mesh-fair) 22%, transparent); border: 1px solid color-mix(in srgb, var(--mesh-fair) 55%, transparent); white-space: nowrap; }
   .loadbar { height: 5px; margin: 3px 0 4px; border-radius: 3px; background: var(--divider-color); overflow: hidden; }
@@ -99,14 +153,9 @@ export const styles = css`
   .tile.hasoff { border-style: solid solid solid solid; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--mesh-poor) 60%, transparent); }
   .tile .tname { font-weight: 600; font-size: 13px; }
   .tile .tline { font-size: 11.5px; color: var(--secondary-text-color); }
-  .icon { border: none; background: transparent; font-size: 16px; color: var(--secondary-text-color); padding: 2px 6px; border-radius: 50%; }
-  .icon:hover { background: var(--secondary-background-color); }
   .upd { font-size: 12px; color: var(--secondary-text-color); }
   .upd.stale { color: var(--primary-text-color); font-weight: 600; box-shadow: inset 0 -2px 0 var(--mesh-fair); }
   .fdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-  .sum { font-size: 12.5px; color: var(--secondary-text-color); line-height: 1.5; }
-  .sum b { color: var(--primary-text-color); font-weight: 500; }
-  .sline .tag { font-weight: 600; color: var(--primary-text-color); margin-right: 6px; }
   .notes { font-size: 12px; color: var(--secondary-text-color); line-height: 1.5; }
   .sample { font-size: 12px; color: var(--secondary-text-color); line-height: 1.5; display: grid; gap: 6px; }
   .emptystate .sample { margin: 0 0 12px; font-size: 13px; }
@@ -123,10 +172,6 @@ export const styles = css`
   /* Warnings: text colour stays readable in light themes; the quality colour marks it. */
   .warnc { color: var(--primary-text-color); box-shadow: inset 0 -2px 0 var(--mesh-fair); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--secondary-text-color); align-items: center; }
-  .legend span { display: inline-flex; align-items: center; gap: 5px; }
-  .legend .lg { gap: 10px; }
-  .legend .lg b { color: var(--primary-text-color); font-weight: 500; }
   .d { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
   .d.good { background: var(--mesh-good); } .d.fair { background: var(--mesh-fair); } .d.poor { background: var(--mesh-poor); }
   .d.off { border: 1.5px dashed var(--mesh-poor); width: 7px; height: 7px; }
@@ -267,8 +312,6 @@ export const styles = css`
   ha-card.phone .chips { padding-left: calc(var(--depth) * var(--ind, 18px) + 50px); }
 
   /* 1.7: full screen, in the browser's top layer (above Home Assistant's header and sidebar) */
-  .fsbtn, .lgbtn { --mdc-icon-size: 16px; color: var(--primary-text-color); }
-  .fsbtn { border-color: var(--primary-color); }
   dialog.fs { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: none; box-sizing: border-box;
     padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     background: var(--primary-background-color, #fafafa); color: var(--primary-text-color); overflow: hidden; overscroll-behavior: contain; }

@@ -1,28 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { inCard, load, settled } from './helpers';
+import { inCard, load, openMenu, settled } from './helpers';
 
-// 1.5: the network switch and the view switch are labelled groups that look different; the overview opens with counts.
+// 1.5: the overview opens with counts. The switches became pull-downs in 1.9 (topbar19.spec.ts).
 
-test('network and view switches are separate, labelled groups', async ({ page }) => {
+test('two networks say "Both", three say "All", each with its shape', async ({ page }) => {
   await load(page, {}, '&components=zha,matter,zwave_js');
   await settled(page);
-  await expect(inCard(page, '.grp .cap')).toHaveText(['Network', 'View']);
-  await expect(inCard(page, '.seg.net button')).toHaveText(['Zigbee', 'Thread', 'Z-Wave', 'All']);
-  await expect(inCard(page, '.seg.vw button')).toHaveText(['Tree', 'Circle', 'Areas']);
-  expect(await inCard(page, '.seg.net button svg.nshape').count()).toBe(4);
-  expect(await inCard(page, '.vsep').count()).toBe(1);
-  const style = (sel: string) => inCard(page, sel).evaluate((e) => getComputedStyle(e).borderRadius);
-  expect(await style('.seg.net')).not.toBe(await style('.seg.vw'));
-});
-
-test('two networks keep "Both"; hidden switches drop their label and the divider', async ({ page }) => {
+  let menu = await openMenu(page, 'net');
+  await expect(menu.locator('.g')).toHaveText(['Zigbee', 'Thread', 'Z-Wave', 'All']);
+  await expect(menu.locator('svg.nshape')).toHaveCount(4);
   await load(page, {}, '&components=zha,matter');
   await settled(page);
-  await expect(inCard(page, '.seg.net button').last()).toHaveText('Both');
-  await load(page, { hide: ['view_switch'] }, '&components=zha,matter');
-  await settled(page);
-  await expect(inCard(page, '.grp .cap')).toHaveText(['Network']);
-  expect(await inCard(page, '.vsep').count()).toBe(0);
+  menu = await openMenu(page, 'net');
+  await expect(menu.locator('.g').last()).toHaveText('Both');
 });
 
 test('the overview opens each network with routers, end devices, weak and offline', async ({ page }) => {
