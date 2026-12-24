@@ -46,6 +46,7 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
   const parts = net?.partitions ?? [];
   const st = v.topo.stats;
   const tile = (n: number, key: Key, cls = '') => html`<div class=${n ? cls : ''}><b>${n}</b><span>${c.t(key)}</span></div>`;
+  const wifiNote = c.wifiNote[v.net] ? html`<div class="note ch-note">${c.wifiNote[v.net]}</div>` : nothing;
   return html`<section>
     ${titled ? html`<h4>${c.t(v.net)}</h4>` : nothing}
     <div class="stats">
@@ -65,12 +66,12 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
     ${v.net === 'zigbee' && (net?.channel != null || net?.source)
       ? html`<div class="k">${c.t('network')}</div>
           ${net?.source ? html`<div class="kv"><span>${c.t('source')}</span><b>${net.source === 'zigbee2mqtt' ? c.t('zigbee2mqtt') : 'ZHA'}</b></div>` : nothing}
-          ${net?.channel != null ? html`<div class="kv"><span>${c.t('channel')}</span><b>${net.channel}</b></div>` : nothing}`
+          ${net?.channel != null ? html`<div class="kv"><span>${c.t('channel')}</span><b>${net.channel}</b></div>` : nothing}${wifiNote}`
       : nothing}
     ${v.net === 'thread'
       ? html`<div class="k">${c.t('network')}</div>
           ${net?.name ? html`<div class="kv"><span>${c.t('net_name')}</span><b>${net.name}</b></div>` : nothing}
-          ${net?.channel != null ? html`<div class="kv"><span>${c.t('channel')}</span><b>${net.channel}</b></div>` : nothing}
+          ${net?.channel != null ? html`<div class="kv"><span>${c.t('channel')}</span><b>${net.channel}</b></div>` : nothing}${wifiNote}
           <div class="kv"><span>${c.t('border_routers')}</span><b>${v.g.rootIds.length}</b></div>
           ${v.g.rootIds.length === 1 && !c.cfg.hide.includes('border_router_note') ? html`<div class="note br-note">${c.t('br_note')}</div>` : nothing}
           ${parts.length > 1

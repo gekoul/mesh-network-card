@@ -65,6 +65,8 @@ export interface ViewCtx extends ViewState {
   onArea: (id: string | null) => void;
   /** Changes since the last earlier day and unstable devices, per network (1.6). */
   trend: Partial<Record<Network, { day: number | null; items: Change[]; unstable: { id: string; n: number }[] }>>;
+  /** Wi-Fi overlap note per network (1.4), for the Network block of the panel (1.8.3). */
+  wifiNote: Partial<Record<Network, string>>;
   /** Battery of a device (1.6), memoised per render. */
   bat: (deviceId?: string) => Battery | null;
   /** Before/after baseline (1.6): null data = cannot be stored here, or not an administrator. */
