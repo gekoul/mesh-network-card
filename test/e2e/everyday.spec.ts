@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { inCard, load, settled } from './helpers';
 
-const offline = async (page: import('@playwright/test').Page) => Number((await inCard(page, '.sum').innerText()).match(/(\d+) offline/)![1]);
+const offline = async (page: import('@playwright/test').Page) => Number(await inCard(page, '.side .stats b').last().innerText());
 const setRouter16 = (page: import('@playwright/test').Page, up: boolean) => page.evaluate(async (up) => {
   const z = await fetch('/test/fixtures/zha-house-a.json').then((r) => r.json());
   (window as any).setAvailable(z.find((x: any) => (x.user_given_name || x.name) === 'Router 16').device_reg_id, up);
@@ -54,7 +54,7 @@ test('search: matches dim the rest, Enter selects the first match, Escape clears
 test('router load: busy mark, summary count and load bar', async ({ page }) => {
   await load(page, { networks: ['zigbee'], zigbee: { max_children: 3 } });
   await settled(page);
-  await expect(inCard(page, '.sum')).toContainText(/\d+ at end-device limit/);
+  await expect(inCard(page, '.side .kv').filter({ hasText: 'At end-device limit' }).locator('b')).toHaveText(/^\d+$/);
   const row = inCard(page, '.row:has(.busy)').first();
   await expect(row.locator('.busy')).toHaveText('3/3');
   await row.click();

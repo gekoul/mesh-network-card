@@ -8,7 +8,7 @@ import { linkKey, type MeshNode } from '../model';
 import { linkHistory } from '../history';
 import { parentTimeline } from '../parents';
 import type { Network } from '../types';
-import { childCount, childLimit, dayName, isBusy, minLqi, pathToRoot, qOf, QCOL, QINK, rawText, type NetView, type ViewCtx } from './common';
+import { busyCount, childCount, childLimit, dayName, isBusy, minLqi, pathToRoot, qOf, QCOL, QINK, rawText, type NetView, type ViewCtx } from './common';
 
 /** How long an offline node has been gone, or '' when unknown. */
 export function offFor(n: MeshNode, c: Pick<ViewCtx, 'lang'>): string {
@@ -55,6 +55,8 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
     ${changedList(v, c)}
     ${unstableList(v, c)}
     ${batteryList(v, c)}
+    ${strandedList(v, c)}
+    ${routeFacts(v, c)}
     <div class="k">${c.t('uplinks_by_floor')}</div>
     ${matrix.map(([k, n]) => {
       const [a, b] = k.split('→');
@@ -86,15 +88,33 @@ function overview(v: NetView, c: ViewCtx, titled: boolean) {
   </section>`;
 }
 
-/** A list of devices that pin on tap, at most 8 rows (1.6). */
-function pinList(cls: string, rows: { id: string; label: string; right: string; title?: string }[], c: ViewCtx) {
-  const max = 8;
+/** A list of devices that pin on tap, at most 8 rows unless told otherwise (1.6). */
+function pinList(cls: string, rows: { id: string; label: string; right: string; title?: string }[], c: ViewCtx, max = 8) {
   return html`${rows.slice(0, max).map((r) => html`<div class="kv link ${cls}" role="button" tabindex="0" title=${r.title ?? nothing} @click=${() => c.onPin(r.id)}
       @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.onPin(r.id); } }}><span>${r.label}</span><b>${r.right}</b></div>`)}
     ${rows.length > max ? html`<div class="sub">${c.t('more_n', { n: rows.length - max })}</div>` : nothing}`;
 }
 
 const labelOf = (v: NetView, id: string | null) => (id ? v.g.nodes.get(id)?.label ?? id : '–');
+
+/** End devices without a parent and routers without a route, by name (1.8.2). The circle does not draw the former. */
+function strandedList(v: NetView, c: ViewCtx) {
+  const rows = (ids: string[]) => ids.map((id) => v.g.nodes.get(id)!).map((n) => ({ id: n.id, label: n.label, right: n.available ? n.area?.name ?? '' : c.t('offline') }));
+  const part = (key: Key, ids: string[]) => (ids.length ? html`<div class="k">${c.t(key)} (${ids.length})</div>${pinList('noparent', rows(ids), c, 20)}` : nothing);
+  return html`${part('no_parent', [...v.topo.orphans])}${part('no_route', [...v.topo.hidden])}`;
+}
+
+/** The facts of the summary rows that no other block shows (1.8.2). */
+function routeFacts(v: NetView, c: ViewCtx) {
+  const s = v.topo.stats, busy = busyCount(v, c.cfg);
+  const kv = (label: string, value: unknown, tip?: string) => html`<div class="kv" title=${tip ?? nothing}><span>${label}</span><b>${value}</b></div>`;
+  return html`<div class="k">${c.t('routes')}</div>
+    ${kv(c.t(`f_direct_${v.net}` as Key), s.direct)}
+    ${kv(c.t('f_deepest'), c.t('hops_n', { n: s.deepest }))}
+    ${kv(c.t('f_cross'), c.t('f_of', { n: s.crossFloor, m: s.routers }))}
+    ${busy ? kv(c.t('f_busy'), busy, c.t('s_busy_tip', { max: c.cfg[v.net].max_children })) : nothing}
+    ${s.unknownNeighbours ? kv(c.t('f_unknown'), s.unknownNeighbours) : nothing}`;
+}
 
 /** Changed since the last earlier day (1.6). */
 function changedList(v: NetView, c: ViewCtx) {

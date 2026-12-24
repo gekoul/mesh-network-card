@@ -137,7 +137,7 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. For a Thread router that is not in Matter: the address in its panel, or the full one. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary`, `info`, `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample button), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button; with `layout: auto` the card then stays full when narrow, as the summary needs it). |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary` (the rows of facts at the top; shown only without the side panel), `info`, `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample button), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button; with `layout: auto` the card then stays full when narrow, as the summary needs it). |
 | `battery_low` | `20` | Battery level (%) at or below which a device is marked and listed as low. |
 | `stability.min_changes` | `3` | Parent changes seen in 7 days from which an end device or Z-Wave node is listed as unstable. |
 | `wifi_channels` | `[]` | Your 2.4 GHz Wi-Fi channels (1–14), for the overlap hint. The card also reads sensors named `sensor.*wifi_channel` or `sensor.*wi_fi_channel`, as ESPHome devices have. |
@@ -177,7 +177,7 @@ example a notification. In the actions, `{{ device_name }}` is the device's name
 Z-Wave and Zigbee2MQTT were built against test networks: Aida's Home, where the card is developed, has neither. If the map of
 yours looks wrong, you can help in a minute:
 
-1. With an administrator account, open **Map looks wrong? Send an anonymised sample** under the summary.
+1. With an administrator account, open **Map looks wrong? Send an anonymised sample** at the top of the card.
 2. Press **Download Z-Wave sample** or **Download Zigbee2MQTT sample**. For Zigbee2MQTT the card asks the bridge for a network
    map, which scans the mesh and can take a few minutes.
 3. Open a [Network sample](https://github.com/gekoul/mesh-network-card/issues/new?template=network-sample.yml) issue and attach
