@@ -134,9 +134,12 @@ export const styles = css`
   .d.shape-t { border: 1.5px solid var(--secondary-text-color); border-radius: 2px; transform: rotate(45deg); width: 6px; height: 6px; }
   .d.shape-w { border: 1.5px solid var(--secondary-text-color); border-radius: 2px; width: 7px; height: 7px; }
 
-  .main { flex: 1; min-height: 0; display: flex; }
+  .main { flex: 1; min-height: 0; display: flex; position: relative; }
   .view { flex: 1; min-width: 0; position: relative; overflow: hidden; }
   .view.tree { overflow-y: auto; }
+  /* Phone, details open over the tree (1.8.1): room to scroll the last rows above them, and a strip that stays free for the row. */
+  .view.tree.under::after { content: ''; display: block; height: 100%; }
+  .main > .sheet { max-height: min(calc(100% - 64px), 520px); }
   .side { width: 316px; flex: none; overflow-y: auto; padding: 10px 10px 10px 2px; box-sizing: border-box; }
   /* Panels over the map are solid: some themes have a see-through card colour, so it is laid over the page colour (1.8). */
   .overlay { position: absolute; left: 12px; bottom: 12px; width: min(360px, calc(100% - 24px)); max-height: 55%; overflow-y: auto; z-index: 3;

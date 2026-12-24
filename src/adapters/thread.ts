@@ -87,6 +87,23 @@ async function pool<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): 
   return out;
 }
 
+/** How long one device may take to answer matter/node_diagnostics, and all of them together (1.8.1). Some devices take a minute. */
+const NODE_MS = 5000, ALL_NODES_MS = 10000;
+/** The diagnostics download comes from what Home Assistant already holds, the border router from its own add-on: both are quick. */
+const DOWNLOAD_MS = 15000, OTBR_MS = 10000;
+
+/** The Thread interface's extended address (hex) in General Diagnostics (0/51/0; type 4 = Thread): what node_diagnostics reports. */
+function threadAddress(attrs: Record<string, unknown> | undefined): string | undefined {
+  const list = attrs?.['0/51/0'];
+  const hw = (Array.isArray(list) ? (list as Record<string, unknown>[]) : []).find((i) => i && Number(i['7'] ?? 4) === 4)?.['4'];
+  try {
+    const bytes = typeof hw === 'string' ? atob(hw) : '';
+    return bytes.length === 8 ? [...bytes].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('') : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function fetchThread(hass: HomeAssistant, cfg: Pick<CardConfig, 'thread'>, timeoutMs = 30000): Promise<ThreadRaw> {
   try {
     const entries = await withTimeout(hass.callWS<{ entry_id: string; state: string }[]>({ type: 'config_entries/get', domain: 'matter' }), timeoutMs, 'config_entries/get');
@@ -94,19 +111,22 @@ export async function fetchThread(hass: HomeAssistant, cfg: Pick<CardConfig, 'th
     if (!entry) throw new AdapterError('not_loaded', 'Matter integration not found');
     const [devs, otbr, entities] = await Promise.all([
       withTimeout(hass.callWS<DeviceRegistryEntry[]>({ type: 'config/device_registry/list' }), timeoutMs, 'config/device_registry/list'),
-      hass.callWS<Record<string, { extended_address?: string }>>({ type: 'otbr/info' }).catch(() => null),
+      withTimeout(hass.callWS<Record<string, { extended_address?: string }>>({ type: 'otbr/info' }), OTBR_MS, 'otbr/info').catch(() => null),
       Promise.resolve(hass.entities ? Object.values(hass.entities) : []),
     ]);
     const mdevs = selectMatterDevices(Array.isArray(devs) ? devs : [], entry.entry_id);
     const nodes: Record<string, ThreadNodeRaw | null> = {};
+    const until = Date.now() + ALL_NODES_MS;
     await pool(mdevs, cfg.thread.concurrency, async (d) => {
+      // Without node_diagnostics the download still has the state, role, tables and address, so a slow device costs no detail.
+      const ms = Math.min(NODE_MS, until - Date.now());
       const [nd, dg] = await Promise.all([
-        hass.callWS<{ available?: boolean; mac_address?: string; node_type?: string; network_type?: string }>({ type: 'matter/node_diagnostics', device_id: d.id }).catch(() => null),
-        hass.callApi ? hass.callApi<any>('GET', `diagnostics/config_entry/${entry.entry_id}/device/${d.id}`).catch(() => null) : Promise.resolve(null),
+        ms <= 0 ? null : withTimeout(hass.callWS<{ available?: boolean; mac_address?: string; node_type?: string; network_type?: string }>({ type: 'matter/node_diagnostics', device_id: d.id }), ms, 'matter/node_diagnostics').catch(() => null),
+        hass.callApi ? withTimeout(hass.callApi<any>('GET', `diagnostics/config_entry/${entry.entry_id}/device/${d.id}`), DOWNLOAD_MS, 'diagnostics').catch(() => null) : null,
       ]);
       const node = dg?.data?.node ?? dg?.data?.data?.node;
       if (!nd && !node) { nodes[d.id] = null; return; }
-      nodes[d.id] = { available: nd?.available ?? node?.available ?? false, attributes: node?.attributes ?? {}, macAddress: nd?.mac_address, nodeType: nd?.node_type ?? null, networkType: nd?.network_type ?? null };
+      nodes[d.id] = { available: nd?.available ?? node?.available ?? false, attributes: node?.attributes ?? {}, macAddress: nd?.mac_address ?? threadAddress(node?.attributes), nodeType: nd?.node_type ?? null, networkType: nd?.network_type ?? null };
     });
     let brs = otbr ? Object.values(otbr).map((b) => b.extended_address).filter((x): x is string => !!x) : [];
     if (!brs.length && cfg.thread.border_router_extaddr) brs = ([] as string[]).concat(cfg.thread.border_router_extaddr);
