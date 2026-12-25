@@ -375,6 +375,7 @@
   "zoom_in": "Zoom in",
   "zoom_out": "Zoom out",
   "zoom_fit": "Whole map",
+  "wheel_hint": "Use Ctrl + wheel to zoom",
   "no_route_to": "No route known",
   "lg_thin": "Thin grey: backup link",
   "col_root": "Root"

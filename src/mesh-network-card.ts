@@ -81,6 +81,7 @@ export class MeshNetworkCard extends LitElement {
     _act: { state: true },
     _popup: { state: true },
     _fs: { state: true },
+    _wheelHint: { state: true },
     _lgOpen: { state: true },
     _narrow: { state: true },
     _zw: { state: true },
@@ -108,6 +109,10 @@ export class MeshNetworkCard extends LitElement {
   private _links = true;
   /** 1.10: enlargement of the Web view; 1 = the whole map. */
   private _zoom = 1;
+  /** When the wheel last zoomed: until it rests, it does not go on to scroll the page. */
+  private _wheelAt = -Infinity;
+  private _wheelHint = false;
+  private _wheelHintTimer?: ReturnType<typeof setTimeout>;
   private _drag?: { x: number; y: number; left: number; top: number; moved: boolean };
   private _pinch?: { d: number; zoom: number };
   private _collapsed = new Set<string>();
@@ -234,6 +239,8 @@ export class MeshNetworkCard extends LitElement {
     this._ro?.disconnect();
     this._roView = null;
     this._io?.disconnect();
+    clearTimeout(this._wheelHintTimer);
+    this._wheelHint = false;
     clearInterval(this._timer);
     clearInterval(this._rescanTimer);
     this._timer = this._rescanTimer = undefined;
@@ -801,6 +808,7 @@ export class MeshNetworkCard extends LitElement {
           ${this._body(views, c, t)}
         </div>
         ${this._view === 'web' && views.length ? this._zoomer(t) : nothing}
+        ${this._wheelHint && this._view === 'web' ? html`<div class="wheelhint" aria-hidden="true">${t('wheel_hint')}</div>` : nothing}
         ${sidePanel ? html`<aside class="side">${lg ?? renderInfo(views, c)}</aside>` : nothing}
         ${under ? sheet : nothing}
         ${this._phone ? this._legendButton(t, 'float') : nothing}
@@ -1217,13 +1225,33 @@ export class MeshNetworkCard extends LitElement {
     this.updateComplete.then(() => { v.scrollLeft = px * z - cx; v.scrollTop = py * z - cy; });
   }
 
-  /** Ctrl and the wheel, or a pinch on a touchpad. The wheel alone still scrolls the page. */
+  /** Is there anything around the card for the wheel to scroll? A few pixels do not count. */
+  private _pageScrolls(): boolean {
+    if (this._fs || this._popup) return false;
+    for (let n: Node | null = this; n; n = (n as Element).assignedSlot ?? n.parentNode ?? (n as ShadowRoot).host ?? null) {
+      if (!(n instanceof Element) || n.scrollHeight <= n.clientHeight + 16) continue;
+      const o = getComputedStyle(n).overflowY;
+      if (n === document.scrollingElement ? o !== 'hidden' && o !== 'clip' : o === 'auto' || o === 'scroll') return true;
+    }
+    return false;
+  }
+
+  /** The wheel zooms the Web view. With the whole map in view on a page that scrolls it needs Ctrl, or nobody could scroll past the card. */
   private _onWheel = {
     passive: false,
     handleEvent: (e: WheelEvent) => {
-      if (this._view !== 'web' || !(e.ctrlKey || e.metaKey)) return;
+      if (this._view !== 'web' || !e.deltaY) return;
+      if (!(e.ctrlKey || e.metaKey || this._zoom > 1 || e.timeStamp - this._wheelAt < 300) && this._pageScrolls()) {
+        clearTimeout(this._wheelHintTimer);
+        this._wheelHint = true;
+        this._wheelHintTimer = setTimeout(() => (this._wheelHint = false), 1500);
+        return;
+      }
       e.preventDefault();
-      this._zoomTo(this._zoom * Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) / 400), e.clientX, e.clientY);
+      this._wheelAt = e.timeStamp;
+      this._wheelHint = false;
+      const px = e.deltaY * (e.deltaMode ? 33 : 1); // Firefox may count in lines
+      this._zoomTo(this._zoom * Math.exp(-Math.max(-120, Math.min(120, px)) / 400), e.clientX, e.clientY);
     },
   };
 

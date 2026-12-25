@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.2 (2026-12-25)
+
+### Web view: the mouse wheel zooms
+- **Once you have zoomed in, the wheel zooms in and out** around the mouse pointer. It used to move the map up and down. To move the
+  map, drag it.
+- **In full screen, and on a dashboard with nothing to scroll**, the wheel zooms from the first turn.
+- **On a dashboard that scrolls**, the wheel still scrolls the page while the whole map is in view, so you can get past the card. A
+  short hint shows that Ctrl + wheel zooms.
+- Zooming out stops at the whole map. The page scrolls only after the wheel has rested for a moment.
+- On a touchpad, two fingers up or down also zoom once the map is zoomed in.
+
 ## 1.10.1 (2026-12-25)
 
 ### Web view: route lines no longer cross
