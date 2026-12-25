@@ -49,6 +49,12 @@ const SHOTS = [
   { file: 'phone-tree-light', ...phone, theme: 'ha-light', cfg: { default_network: 'zigbee' }, extra: '&components=zha,matter', act: (l) => l('.tree .row').nth(4).click() },
   { file: 'phone-thread-circle-dark', ...phone, theme: 'ha-dark', cfg: { default_network: 'thread', default_view: 'circle' }, extra: '&components=zha,matter' },
   { file: 'phone-all-tree-light', ...phone, theme: 'ha-light', cfg: {}, extra: '&components=zha,matter' },
+  { file: 'phone-web-dark', ...phone, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'web' }, extra: '&components=zha,matter' },
+  { file: 'phone-web-zoom-dark', ...phone, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'web' }, extra: '&components=zha,matter', act: async (l) => {
+    await l('[data-z="in"]').click(); await l('[data-z="in"]').click();
+    await l('.view').evaluate((v) => { const c = v.querySelector('.node.root').getBoundingClientRect(), b = v.getBoundingClientRect(); v.scrollLeft += c.x - b.x - b.width / 2; v.scrollTop += c.y - b.y - b.height / 2; });
+  } },
+  { file: 'phone-columns-light', ...phone, theme: 'ha-light', cfg: { default_network: 'zigbee', default_view: 'columns' }, extra: '&components=zha,matter' },
 ];
 try {
   await Promise.all(SHOTS.map(async (s) => {

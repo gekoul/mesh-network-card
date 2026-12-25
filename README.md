@@ -7,10 +7,7 @@ mesh networks in one place.
 
 <img src="images/dark-all-circle.png" alt="All networks in Home Assistant's dark theme: Zigbee routers on the outer ring, Thread routers as hexagons on the middle ring, Z-Wave nodes as squares on the inner ring, the network overview with its counts on the right" width="720">
 
-- Five views: **Tree**, **Columns** (one per hop), **Circle** (by floor), **Web** and **Areas** (room by room).
-- **Web** and **Columns** show every device and every connection: the routes in use in colour, all other links in thin grey. Select a
-  device to light up its own. In Web, devices that hear each other well sit close together and keep their place between visits; zoom
-  with the buttons, Ctrl and the mouse wheel, or two fingers.
+- [Five views](#views): **Tree**, **Columns**, **Circle**, **Web** and **Areas**. Web and Columns show every device and every connection.
 - Each router's real uplink: from the coordinator's route table on Zigbee, from each node's own route table on Thread, and from
   each node's last working route on Z-Wave (with the route before it as a backup). Inferred links are marked.
 - Link quality on one colour scale per network, with the raw LQI or RSSI always shown, and the last 7 days of each uplink as a
@@ -53,6 +50,54 @@ mesh networks in one place.
 Z-Wave and Zigbee2MQTT are new in 1.4 and were built against test networks, not yet live ones. If either looks wrong on yours,
 see [Report a wrong map](#report-a-wrong-map). What comes next is decided by votes: see [Ideas and suggestions](#ideas-and-suggestions).
 
+## Views
+
+Pick one from the **View** menu, or from the tabs at the bottom on a phone.
+
+| View | What it shows | Use it to |
+| --- | --- | --- |
+| **Tree** | Every route as a list, step by step | read names, link values and battery marks |
+| **Columns** | Every device and link, one column per hop | follow a route, and see how deep the network goes |
+| **Circle** | All routers around a ring, by floor | see which links go from one floor to another |
+| **Web** | Every device and link, good neighbours close together | see the shape of the mesh and its weak spots |
+| **Areas** | Your rooms, coloured by their best link | find the rooms with poor coverage |
+
+### Web
+
+<img src="images/dark-web.png" alt="Dark theme, Zigbee web: devices that hear each other well sit close together, routes coloured by quality, all other links thin and grey, five devices without a connection along the bottom" width="720">
+
+Devices that hear each other well pull together, so clusters stand out, and so do devices that hang on by a single link.
+
+- **Devices keep their place.** The layout is kept in your browser, so a new scan does not rearrange the map. A new device appears
+  next to the ones it hears. **Rearrange**, in the **Show** menu, works out all the places again.
+- **Zoom and move.** Use the buttons, Ctrl and the mouse wheel, or two fingers, and drag to move around. Names that do not fit at
+  first appear as you zoom in.
+- Devices without any connection wait in a row along the bottom.
+
+### Columns
+
+<img src="images/light-columns.png" alt="Light theme, Zigbee columns: the coordinator on the left, one column per hop, the selected router's own links and route in colour and the rest pale" width="720">
+
+The coordinator or border router is on the left, then everything one hop away, then two, and so on. Every name is level and on its
+own line. Read a route from right to left: each device is joined to the one that carries its messages. Devices without a known route
+are listed below the columns.
+
+### In both
+
+- **The coloured lines are the routes in use:** green is good, amber is fair, red with an exclamation mark is poor, and dashed is
+  estimated, or the device is offline.
+- **The thin grey lines are all the other links** the devices report, very weak ones included. The stronger the link, the clearer the
+  line. **Backup links**, in the **Show** menu, switches them off.
+- **Select a device** (or point at it) to light up its own links and its route, coloured by quality. Everything else fades.
+- Floors, weak links, search, what-if and before and after work as in the other views.
+- With several networks at once, Web gives each its own area and Columns puts them one below the other.
+
+To open the card in one of them, set `default_view: web` or `default_view: columns`.
+
+| Web on a phone | Web, zoomed in | Columns on a phone |
+| --- | --- | --- |
+| <img src="images/phone-web-dark.png" alt="Phone, dark theme: Zigbee web with the zoom buttons at the bottom left and five view tabs" width="230"> | <img src="images/phone-web-zoom-dark.png" alt="Phone, dark theme: the web enlarged around the coordinator, with more names" width="230"> | <img src="images/phone-columns-light.png" alt="Phone, light theme: the first columns, the rest a swipe to the left" width="230"> |
+
 ## Screenshots
 
 *Rendered from the sanitised test fixtures (generic names; Z-Wave is a synthetic network), in Home Assistant's default themes.*
@@ -60,14 +105,6 @@ see [Report a wrong map](#report-a-wrong-map). What comes next is decided by vot
 | Light theme · Zigbee tree, a router selected |
 | --- |
 | <img src="images/light-zigbee-tree.png" alt="Light theme, Zigbee tree with end devices under each router, uplink quality on the right, a selected router's path, link reports and backups in the side panel" width="720"> |
-
-| Dark theme · Web: every device and every link |
-| --- |
-| <img src="images/dark-web.png" alt="Dark theme, Zigbee web: devices that hear each other well sit close together, routes coloured by quality, all other links thin and grey, five devices without a connection along the bottom" width="720"> |
-
-| Light theme · Columns, a router selected |
-| --- |
-| <img src="images/light-columns.png" alt="Light theme, Zigbee columns: the coordinator on the left, one column per hop, the selected router's own links and route in colour and the rest pale" width="720"> |
 
 | Dark theme · what changed since yesterday, unstable devices, low batteries |
 | --- |
