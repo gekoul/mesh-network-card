@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { inCard, load, settled } from './helpers';
+import { inCard, load, openMenu, settled } from './helpers';
 
 // 1.1.1, changed in 1.4: Z-Wave and Zigbee2MQTT are drawn now; the anonymised sample stays, folded away, to report a
 // map that looks wrong.
@@ -13,6 +13,7 @@ async function download(page: Page, label: string) {
       else click.call(this);
     };
   });
+  await openMenu(page, 'more');
   await inCard(page, 'details.sample-wrap').evaluate((d) => ((d as HTMLDetailsElement).open = true));
   await inCard(page, `.sample button:has-text("${label}")`).click();
   await page.waitForFunction(() => (window as any).saved, null, { timeout: 15000 });
@@ -40,6 +41,7 @@ test('Z-Wave: the sample keeps routes and drops names and the home id', async ({
 test('Zigbee2MQTT: the sample is the network map with IEEE addresses replaced', async ({ page }) => {
   await load(page, {}, '&components=mqtt&states=binary_sensor.zigbee2mqtt_bridge_connection_state&z2mcache=0');
   await page.waitForSelector('mesh-network-card >> .banner.scan');
+  await openMenu(page, 'more');
   await inCard(page, 'details.sample-wrap > summary').click();
   await expect(inCard(page, '.sample')).toContainText('scans the mesh');
   const { json } = await download(page, 'Download Zigbee2MQTT sample');
@@ -51,7 +53,8 @@ test('Zigbee2MQTT: the sample is the network map with IEEE addresses replaced', 
 
 test('a failed collection says why', async ({ page }) => {
   await load(page, {}, '&components=zwave_js&samplefail=1');
-  await page.waitForFunction(() => (window as any).el?.shadowRoot?.querySelector('details.sample-wrap'));
+  await settled(page);
+  await openMenu(page, 'more');
   await inCard(page, 'details.sample-wrap > summary').click();
   await inCard(page, '.sample button').click();
   await expect(inCard(page, '.smp-state')).toHaveText('Could not collect the sample (Unauthorized).');
@@ -60,6 +63,7 @@ test('a failed collection says why', async ({ page }) => {
 test('non-admins are told an administrator can do it; no button', async ({ page }) => {
   await load(page, {}, '&components=zwave_js&admin=0');
   await settled(page);
+  await openMenu(page, 'more');
   await inCard(page, 'details.sample-wrap > summary').click();
   await expect(inCard(page, '.sample')).toHaveText('An administrator can download an anonymised sample of Z-Wave here to report a wrong map.');
   expect(await inCard(page, '.sample button').count()).toBe(0);
@@ -68,8 +72,10 @@ test('non-admins are told an administrator can do it; no button', async ({ page 
 test('no sample offer for ZHA and Thread, or when notes are hidden', async ({ page }) => {
   await load(page, {}, '&components=zha,matter');
   await settled(page);
+  await openMenu(page, 'more');
   expect(await inCard(page, 'details.sample-wrap').count()).toBe(0);
   await load(page, { hide: ['notes'] }, '&components=zha,zwave_js');
   await settled(page);
+  await openMenu(page, 'more');
   expect(await inCard(page, 'details.sample-wrap').count()).toBe(0);
 });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { inCard, load, settled } from './helpers';
+import { inCard, load, openMenu, settled } from './helpers';
 
 // 1.8.2: with the side panel on screen, the summary rows are gone and the panel has everything they said.
 const zig = { networks: ['zigbee'], default_view: 'circle' };
@@ -36,16 +36,17 @@ test('the freed space goes to the circle', async ({ page }) => {
   await settled(page);
   const gap = await page.evaluate(() => {
     const r = (window as any).el.shadowRoot;
-    return r.querySelector('.row2').getBoundingClientRect().top - r.querySelector('.top .tb').getBoundingClientRect().bottom;
+    return r.querySelector('.main').getBoundingClientRect().top - r.querySelector('.topbar').getBoundingClientRect().bottom;
   });
   expect(gap).toBeLessThan(16);
 });
 
-test('without the side panel the summary rows stay: narrow, or the panel hidden', async ({ page }) => {
+// 1.9: the rows are gone there too; one status line opens the same overview.
+test('without the side panel the details have the same facts: narrow, or the panel hidden', async ({ page }) => {
   for (const [cfg, extra] of [[zig, '&w=800'], [zig, '&w=390&h=700'], [{ ...zig, hide: ['info'] }, '']] as const) {
     await load(page, cfg, extra);
     await settled(page);
-    await expect(inCard(page, '.sum')).toContainText('without parent');
+    await expect(await openMenu(page, 'details')).toContainText(/No parent \(\d+\)/);
   }
 });
 
@@ -78,13 +79,13 @@ test('wide: no colour strip, the Legend button explains the colours', async ({ p
   await expect(inCard(page, '.side .lgp')).toContainText('150+');
 });
 
-test('without the side panel the Wi-Fi note and the colour strip stay above the map', async ({ page }) => {
+test('without the side panel the Wi-Fi note is in the details, not above the map', async ({ page }) => {
   await load(page, {}, wifi + '&w=800');
   await settled(page);
-  await expect(inCard(page, '.notes')).toContainText('overlaps Wi-Fi channel 3');
-  await expect(inCard(page, '.top .legend')).toContainText('150+');
-  // A wide card with the panel hidden has the Legend button, but nowhere else for the note.
-  await load(page, { hide: ['info'] }, wifi);
+  await expect(inCard(page, '.notes, .legend')).toHaveCount(0);
+  await expect(await openMenu(page, 'details')).toContainText('overlaps Wi-Fi channel 3');
+  // Without the status line there is nothing to open: the note is above the map again.
+  await load(page, { hide: ['info', 'summary'] }, wifi);
   await settled(page);
   await expect(inCard(page, '.notes')).toContainText('overlaps Wi-Fi channel 3');
   await expect(inCard(page, '.top .legend')).toHaveCount(0);

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.9.0 (2026-12-24)
+
+### A new top bar
+- **One row of controls instead of three.** **Network**, **View** and **Show** are pull-downs that say what is chosen now, and the
+  View menu says what each view is for. The map gets the freed space.
+- **Show** holds everything that narrows the map: floors, weak links only (with their count), backup links in the circle and
+  Collapse all in the tree. While a filter is on, a second row shows it, with one tap to undo it.
+- **The ⋮ menu** holds what you rarely need: Refresh with the time of the last update, Rescan or Scan network, Rebuild routes for
+  Z-Wave, and the sample for a wrong map. A dot on it means that a scan is running or that the data is old.
+
+### On a phone
+- **Tree, Circle and Areas are tabs at the bottom**, in reach of your thumb.
+- **One line instead of the block of text above the map:** how many weak links and offline devices there are. Tap it for all the
+  details, with the Wi-Fi note.
+- Search, Show and ⋮ are buttons next to the networks; Show opens from the bottom. The Legend button floats above the tabs. Full
+  screen is in the ⋮ menu.
+- Cards between a phone and a wide card (600 to 899 px) get the same line, with the pull-downs.
+
+Your settings keep working, including every `hide` option. The rows of facts, the notes and the colour strip that narrow cards had
+above the map are in **Details** and **Legend** now.
+
 ## 1.8.3 (2026-12-24)
 
 ### More room for the map, part two

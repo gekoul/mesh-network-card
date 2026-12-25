@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cardText, inCard, load, settled } from './helpers';
+import { cardText, inCard, load, openMenu, settled } from './helpers';
 
 test('loads both networks with no page errors', async ({ page }) => {
   const errors = await load(page, { default_network: 'zigbee' });
@@ -30,6 +30,7 @@ test('an invalid config is reported, not swallowed', async ({ page }) => {
 test('detects the networks from the loaded integrations', async ({ page }) => {
   await load(page, {}, '&components=zha');
   await settled(page);
-  await expect(inCard(page, '.seg[role=group]').first().locator('button')).toHaveText(['Tree', 'Circle', 'Areas']);
+  await expect(inCard(page, '[data-menu="net"]')).toHaveCount(0); // one network: nothing to switch
+  await expect((await openMenu(page, 'view')).locator('.g')).toHaveText(['Tree', 'Circle', 'Areas']);
   expect(await page.evaluate(() => (window as any).calls.includes('config_entries/get'))).toBe(false);
 });
