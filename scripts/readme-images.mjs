@@ -42,6 +42,8 @@ const wide = { w: 1280, h: 800, scale: 1.5 }, phone = { w: 422, h: 832, scale: 2
 const SHOTS = [
   { file: 'dark-all-circle', ...wide, theme: 'ha-dark', cfg: { default_view: 'circle' }, extra: all },
   { file: 'light-zigbee-tree', ...wide, theme: 'ha-light', cfg: { default_network: 'zigbee' }, extra: all, act: (l) => l('.tree .row').nth(3).click() },
+  { file: 'dark-web', ...wide, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'web' }, extra: all },
+  { file: 'light-columns', ...wide, theme: 'ha-light', cfg: { default_network: 'zigbee', default_view: 'columns' }, extra: all, act: (l) => l('svg.columns .node.router').first().click() },
   { file: 'dark-changes', ...wide, scale: 1, theme: 'ha-dark', cfg: { networks: ['zigbee'] }, extra: '', seed: true },
   { file: 'dark-show-menu', ...wide, theme: 'ha-dark', cfg: { default_view: 'circle' }, extra: all, act: (l) => l('[data-menu="show"]').click() },
   { file: 'phone-tree-light', ...phone, theme: 'ha-light', cfg: { default_network: 'zigbee' }, extra: '&components=zha,matter', act: (l) => l('.tree .row').nth(4).click() },
@@ -54,7 +56,7 @@ try {
     const l = (sel) => page.locator(`mesh-network-card ${sel}`);
     const open = async (more = '') => {
       await page.goto(`http://localhost:${PORT}/test/harness.html?cfg=${encodeURIComponent(JSON.stringify(s.cfg))}&theme=${s.theme}&w=${s.w}&h=${s.h - 32}${s.extra}${more}`);
-      await page.waitForFunction(() => { const r = window.el?.shadowRoot; return r && !r.querySelector('.banner.muted') && r.querySelector('.row, svg.circle .node'); });
+      await page.waitForFunction(() => { const r = window.el?.shadowRoot; return r && !r.querySelector('.banner.muted') && r.querySelector('.row, svg.mesh .node'); });
     };
     await open();
     if (s.seed) { await page.evaluate(yesterday); await open('&keephistory=1'); await page.evaluate(batteries); }

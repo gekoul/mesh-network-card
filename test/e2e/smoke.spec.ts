@@ -31,6 +31,6 @@ test('detects the networks from the loaded integrations', async ({ page }) => {
   await load(page, {}, '&components=zha');
   await settled(page);
   await expect(inCard(page, '[data-menu="net"]')).toHaveCount(0); // one network: nothing to switch
-  await expect((await openMenu(page, 'view')).locator('.g')).toHaveText(['Tree', 'Circle', 'Areas']);
+  await expect((await openMenu(page, 'view')).locator('.g')).toHaveText(['Tree', 'Columns', 'Circle', 'Web', 'Areas']);
   expect(await page.evaluate(() => (window as any).calls.includes('config_entries/get'))).toBe(false);
 });

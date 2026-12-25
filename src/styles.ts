@@ -115,11 +115,11 @@ export const styles = css`
   .chip.wi-cut { border: 1.5px solid var(--mesh-poor); background: color-mix(in srgb, var(--mesh-poor) 14%, transparent); }
   .chip.wi-move, .chip.wi-rejoin { border: 1.5px solid var(--mesh-fair); background: color-mix(in srgb, var(--mesh-fair) 12%, transparent); }
   .chip.wi-rejoin { border-style: dashed; }
-  svg.circle g.node.wi-fail .shape { stroke-dasharray: 2 2; }
-  svg.circle g.node.wi-cut .shape { fill: var(--mesh-poor); }
-  svg.circle g.node.wi-move .shape { fill: var(--mesh-fair); }
-  svg.circle .dot.wi-cut { stroke: var(--mesh-poor); stroke-width: 2.5; }
-  svg.circle .dot.wi-move, svg.circle .dot.wi-rejoin { stroke: var(--mesh-fair); stroke-width: 2.5; }
+  svg.mesh g.node.wi-fail .shape { stroke-dasharray: 2 2; }
+  svg.mesh g.node.wi-cut .shape { fill: var(--mesh-poor); }
+  svg.mesh g.node.wi-move .shape { fill: var(--mesh-fair); }
+  svg.mesh .dot.wi-cut { stroke: var(--mesh-poor); stroke-width: 2.5; }
+  svg.mesh .dot.wi-move, svg.mesh .dot.wi-rejoin { stroke: var(--mesh-fair); stroke-width: 2.5; }
   .info .adv { padding: 5px 0; cursor: pointer; border-bottom: 1px solid var(--divider-color); }
   .info .adv:hover b, .info .adv:focus-visible b { color: var(--primary-color); }
   .info .hint { margin-top: 4px; font-size: 11.5px; }
@@ -230,11 +230,11 @@ export const styles = css`
   .mk-up { color: color-mix(in srgb, var(--mesh-good) var(--mesh-ink, 55%), var(--primary-text-color, #888)); }
   .mk-moved { color: var(--primary-text-color); }
   ha-icon.mk-bat { --mdc-icon-size: 14px; margin-left: 4px; color: color-mix(in srgb, var(--mesh-fair) var(--mesh-ink, 55%), var(--primary-text-color, #888)); vertical-align: -2px; }
-  svg.circle text.mk { font-size: 10px; fill: currentColor; pointer-events: none; }
-  svg.circle .dot.mk-chg, svg.circle .dot.mk-bat { stroke: var(--mesh-fair); stroke-width: 1.6; }
-  svg.circle .dot.mk-down { stroke: var(--mesh-poor); stroke-width: 1.6; }
-  svg.circle .dot.mk-up { stroke: var(--mesh-good); stroke-width: 1.6; }
-  svg.circle .dot.mk-moved { stroke: var(--primary-text-color); stroke-width: 1.2; }
+  svg.mesh text.mk { font-size: 10px; fill: currentColor; pointer-events: none; }
+  svg.mesh .dot.mk-chg, svg.mesh .dot.mk-bat { stroke: var(--mesh-fair); stroke-width: 1.6; }
+  svg.mesh .dot.mk-down { stroke: var(--mesh-poor); stroke-width: 1.6; }
+  svg.mesh .dot.mk-up { stroke: var(--mesh-good); stroke-width: 1.6; }
+  svg.mesh .dot.mk-moved { stroke: var(--primary-text-color); stroke-width: 1.2; }
   .info .note { margin-top: 6px; font-size: 12px; color: var(--primary-text-color); border-left: 3px solid var(--mesh-fair); padding-left: 7px; line-height: 1.45; }
   .info .timeline b { font-weight: 500; text-align: right; }
   .info .chgline { color: var(--primary-text-color); }
@@ -304,6 +304,29 @@ export const styles = css`
   .node.off .shape { stroke-dasharray: 3 2; }
   .node.focus .shape, .node:focus-visible .shape { stroke-width: 3; }
   .halo { fill: none; stroke: var(--primary-color); stroke-width: 2; }
+  /* 1.10: Web and Columns. Routes carry the colour; the other links stay thin and grey until their device is selected. */
+  .view.web, .view.columns { overflow: auto; } .view.columns { overscroll-behavior: contain; }
+  .view.web { touch-action: pan-x pan-y; scrollbar-width: none; } .view.web.zoomed { cursor: grab; overscroll-behavior: contain; }
+  svg.web { display: block; position: absolute; left: 0; top: 0; user-select: none; } svg.columns { display: block; }
+  svg.web .uplink, svg.columns .uplink { stroke-width: 2.2; opacity: .9; } svg.web .uplink.hot, svg.columns .uplink.hot { stroke-width: 3.2; opacity: 1; }
+  svg.web .backup, svg.columns .backup { stroke: var(--secondary-text-color); stroke-width: 1; stroke-dasharray: none; opacity: 1; }
+  svg.web .backup.hot, svg.columns .backup.hot { stroke-width: 1.8; }
+  svg.web .dim, svg.columns .dim { opacity: .12; } svg.web :is(.node, .label).dim, svg.columns :is(.node, .label).dim { opacity: .3; }
+  svg.web .label { font-size: 10.5px; } svg.columns .label { font-size: 11.5px; }
+  svg.web .label, svg.columns .label { pointer-events: auto; paint-order: stroke; stroke: var(--card-background-color, transparent); stroke-width: 2px; stroke-linejoin: round; cursor: pointer; }
+  :host([light]) svg.web .backup:not(.hot, .dim), :host([light]) svg.columns .backup:not(.hot, .dim) { opacity: .55; }
+  .node .hit { fill: transparent; stroke: none; }
+  .node.end .shape { fill: var(--stroke); stroke: none; } .node.end.off .shape { fill: none; stroke: var(--mesh-poor); stroke-width: 1.4; }
+  .node.end.mk-chg .shape, .node.end.mk-bat .shape { stroke: var(--mesh-fair); stroke-width: 2; } .node.end.mk-down .shape { stroke: var(--mesh-poor); stroke-width: 2; }
+  .node.end.mk-up .shape { stroke: var(--mesh-good); stroke-width: 2; } .node.end.mk-moved .shape { stroke: var(--primary-text-color); stroke-width: 1.4; }
+  .netname { font-size: 12px; font-weight: 600; fill: var(--secondary-text-color); }
+  .colwrap { position: relative; } .phone.haslg .colwrap { padding-bottom: 68px; }
+  .colhead { position: sticky; top: 0; z-index: 1; height: 26px; background: var(--mesh-solid); border-bottom: 1px solid var(--divider-color); }
+  .colhead span { position: absolute; top: 5px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--secondary-text-color); } .colhead span::first-letter { text-transform: uppercase; }
+  .zoomer { position: absolute; left: 12px; bottom: 12px; z-index: 2; display: flex; flex-direction: column-reverse; gap: 6px; }
+  .zoomer .nb { background: var(--mesh-solid); box-shadow: 0 2px 10px rgba(0, 0, 0, .2); } .zoomer .nb[disabled] { opacity: .55; cursor: default; }
+  .phone .zoomer { flex-direction: row; } .phone .zoomer .nb { width: 44px; height: 44px; border-radius: 14px; }
+  .lgline.thin { stroke: var(--secondary-text-color); stroke-width: 1.2; }
   .dim { opacity: .14; }
   .floorarc.dim, .floorname.dim { opacity: .25; }
 

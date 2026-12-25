@@ -7,7 +7,10 @@ mesh networks in one place.
 
 <img src="images/dark-all-circle.png" alt="All networks in Home Assistant's dark theme: Zigbee routers on the outer ring, Thread routers as hexagons on the middle ring, Z-Wave nodes as squares on the inner ring, the network overview with its counts on the right" width="720">
 
-- **Tree**, **circle** and **areas** views, by floor and area.
+- Five views: **Tree**, **Columns** (one per hop), **Circle** (by floor), **Web** and **Areas** (room by room).
+- **Web** and **Columns** show every device and every connection: the routes in use in colour, all other links in thin grey. Select a
+  device to light up its own. In Web, devices that hear each other well sit close together and keep their place between visits; zoom
+  with the buttons, Ctrl and the mouse wheel, or two fingers.
 - Each router's real uplink: from the coordinator's route table on Zigbee, from each node's own route table on Thread, and from
   each node's last working route on Z-Wave (with the route before it as a backup). Inferred links are marked.
 - Link quality on one colour scale per network, with the raw LQI or RSSI always shown, and the last 7 days of each uplink as a
@@ -37,9 +40,9 @@ mesh networks in one place.
 - A warning when the Thread network may be split: online nodes with no link into the border router's partition.
 - Thread routers that are not Matter devices, such as an ESPHome router: drawn from what their neighbours report, with an estimated
   or unknown uplink, because the card cannot read their own links.
-- **All** networks at once: one ring per network on the same floor sectors, Zigbee outside (circles), Thread inside it
+- **All** networks at once. In the circle: one ring per network on the same floor sectors, Zigbee outside (circles), Thread inside it
   (hexagons), Z-Wave innermost (squares). With two networks the switch says **Both**.
-- One row of controls: search, **Network** (Zigbee, Thread, Z-Wave, All), **View** (Tree, Circle, Areas) and **Show** (floors, weak
+- One row of controls: search, **Network** (Zigbee, Thread, Z-Wave, All), **View** and **Show** (floors, weak
   links, backup links). Filters that are on appear below it, each with its undo. Refresh and the scans are in the **⋮** menu.
 - A side panel that opens each network with its routers, end devices, weak uplinks and offline devices. Where there is no room for
   it, one line counts the weak links and offline devices, and **Details** opens the same.
@@ -57,6 +60,14 @@ see [Report a wrong map](#report-a-wrong-map). What comes next is decided by vot
 | Light theme · Zigbee tree, a router selected |
 | --- |
 | <img src="images/light-zigbee-tree.png" alt="Light theme, Zigbee tree with end devices under each router, uplink quality on the right, a selected router's path, link reports and backups in the side panel" width="720"> |
+
+| Dark theme · Web: every device and every link |
+| --- |
+| <img src="images/dark-web.png" alt="Dark theme, Zigbee web: devices that hear each other well sit close together, routes coloured by quality, all other links thin and grey, five devices without a connection along the bottom" width="720"> |
+
+| Light theme · Columns, a router selected |
+| --- |
+| <img src="images/light-columns.png" alt="Light theme, Zigbee columns: the coordinator on the left, one column per hop, the selected router's own links and route in colour and the rest pale" width="720"> |
 
 | Dark theme · what changed since yesterday, unstable devices, low batteries |
 | --- |
@@ -132,13 +143,13 @@ height: fill
 | --- | --- | --- |
 | `networks` | found automatically | Any of `zigbee`, `thread`, `zwave`. Leave it out to let the card find them (recommended). When you set it, networks with no devices show a message instead of being hidden. |
 | `default_network` | `all` if two or more | Network shown first: `zigbee`, `thread`, `zwave`, or `all` for every network at once. `both`, the name before 1.5.1, still works and means the same. |
-| `default_view` | `tree` | `tree`, `circle` or `map` (the areas view). |
+| `default_view` | `tree` | `tree`, `columns`, `circle`, `web` or `map` (the areas view). |
 | `layout` | `full` | `auto`: a short summary when the card is narrower than 600 px, the full card when it is wider; new cards added from the card picker have it. `full`: always the full card. `compact`: a small health tile that opens the full card when tapped. |
 | `tap_path` | none | With `layout: compact`, open this dashboard path (such as `/lovelace/mesh`) instead of a popup. |
 | `height` | `fill` | `fill` (the rest of the screen, for panel views), `auto`, or a CSS length such as `600px`. |
 | `refresh_interval` | `300` | Seconds between reloads while the card is visible (minimum 60). |
 | `remember_state` | `true` | Remember the network, view and filters per dashboard in this browser. |
-| `show_backups` | `false` | Start with backup links shown. |
+| `show_backups` | `false` | Start with backup links shown in the circle. |
 | `backups_on_hover` | `3` | Backup links drawn when a node is focused. |
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. For a Thread router that is not in Matter: the address in its panel, or the full one. |
@@ -150,19 +161,19 @@ height: fill
 | `language` | user's | `en` or `el`. |
 | `zigbee.good_lqi` | `150` | LQI from which a link is good. |
 | `zigbee.weak_lqi` | `80` | LQI below which a link is weak. |
-| `zigbee.min_lqi` | `40` | Backup links below this LQI are not drawn. |
+| `zigbee.min_lqi` | `40` | Backup links below this LQI are not drawn in the tree and the circle. |
 | `zigbee.rescan_delay` | `120` | Seconds to wait after **Rescan** before reloading. |
 | `zigbee.max_children` | `16` | End devices a router takes before it is marked as at its limit. Check your routers' data sheets: many take fewer. |
 | `zigbee.source` | `auto` | `zha`, `zigbee2mqtt`, or `auto`: ZHA if it is loaded, otherwise Zigbee2MQTT. |
 | `zigbee.z2m_topic` | found | Zigbee2MQTT base topic, if it is not `zigbee2mqtt` and the card does not find it. |
-| `thread.min_lqi` | `1` | Backup links below this link quality (0–3) are not drawn. |
+| `thread.min_lqi` | `1` | Backup links below this link quality (0–3) are not drawn in the tree and the circle. |
 | `thread.max_children` | `10` | End devices a Thread router takes before it is marked as at its limit (OpenThread's default). |
 | `thread.border_router_name` | `Border router` | Name shown for the border router. |
 | `thread.border_router_area` | none | Area id that places the border router on a floor. |
 | `thread.border_router_extaddr` | detected | The border router's extended address, if it is not detected. |
 | `zwave.good_rssi` | `-75` | RSSI (dBm) from which a link is good. |
 | `zwave.weak_rssi` | `-88` | RSSI (dBm) below which a link is weak. |
-| `zwave.min_rssi` | `-95` | Backup routes below this RSSI are not drawn. |
+| `zwave.min_rssi` | `-95` | Backup routes below this RSSI are not drawn in the tree and the circle. |
 | `zwave.max_children` | `16` | Nodes behind a repeater before it is marked as busy. |
 | `zwave.concurrency` | `4` | Nodes asked for their statistics at the same time while loading. |
 

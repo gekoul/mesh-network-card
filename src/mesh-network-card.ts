@@ -1,5 +1,5 @@
 import { LitElement, html, nothing, svg, type PropertyValues } from 'lit';
-import { normaliseConfig } from './config';
+import { normaliseConfig, VIEWS } from './config';
 import { EDITOR_TAG } from './editor';
 import { candidates, componentsKey, detect, type Detection } from './detect';
 import { runAction, type ActionKind, type ActState } from './actions';
@@ -22,10 +22,12 @@ import { styles } from './styles';
 import type { CardConfig, HideKey, HomeAssistant, Network, ViewMode } from './types';
 import { renderCircle } from './views/circle';
 import { busyCount, filtering, floorColorFn, floorsOf, fold, found, pathToRoot, type NetView, type ViewCtx } from './views/common';
-import { icon } from './views/icons';
+import { renderColumns, renderWeb } from './views/graph-draw';
+import { icon, type IconName } from './views/icons';
 import { renderInfo } from './views/info';
 import { renderLegend } from './views/legend';
 import { renderMap } from './views/map';
+import { clearPlaces } from './views/places';
 import { narrowNext, renderSummary, type Attention } from './views/summary';
 import { renderTree, treeRows } from './views/tree';
 
@@ -40,13 +42,14 @@ const NET_ICON: Record<string, ReturnType<typeof html>> = {
   zwave: shape(svg`<rect x="2" y="2" width="8" height="8" rx="1"/>`),
   both: shape(svg`<circle cx="6" cy="6" r="4.3"/><circle cx="6" cy="6" r="1.6"/>`),
 };
-const VIEWS: ViewMode[] = ['tree', 'circle', 'map'];
 export const TAG = 'mesh-network-card';
 
 type Mode = Network | 'both';
 /** The pull-downs of the top bar (1.9); on a phone they open as sheets. 'details' is the overview where there is no side panel. */
 type MenuId = 'net' | 'view' | 'show' | 'more' | 'details';
-interface Saved { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean }
+interface Saved { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean; links?: boolean }
+/** The Web view can be enlarged this much. */
+const MAX_ZOOM = 6;
 
 export class MeshNetworkCard extends LitElement {
   static override properties = {
@@ -61,6 +64,8 @@ export class MeshNetworkCard extends LitElement {
     _floor: { state: true },
     _weak: { state: true },
     _backups: { state: true },
+    _links: { state: true },
+    _zoom: { state: true },
     _collapsed: { state: true },
     _w: { state: true },
     _vw: { state: true },
@@ -99,6 +104,12 @@ export class MeshNetworkCard extends LitElement {
   private _floor: string | null = null;
   private _weak = false;
   private _backups = false;
+  /** 1.10: Web and Columns draw the links that are not a route. */
+  private _links = true;
+  /** 1.10: enlargement of the Web view; 1 = the whole map. */
+  private _zoom = 1;
+  private _drag?: { x: number; y: number; left: number; top: number; moved: boolean };
+  private _pinch?: { d: number; zoom: number };
   private _collapsed = new Set<string>();
   private _w = 0;
   private _vw = 0;
@@ -177,10 +188,11 @@ export class MeshNetworkCard extends LitElement {
     this._backups = config.show_backups;
     const s = this._restore();
     // Saved state is untrusted input (another version, or edited by hand): take only well-formed values.
-    if (s.view === 'tree' || s.view === 'circle' || s.view === 'map') this._view = s.view;
+    if (s.view && VIEWS.includes(s.view)) this._view = s.view;
     if (s.floor === null || typeof s.floor === 'string') this._floor = s.floor;
     if (typeof s.weak === 'boolean') this._weak = s.weak;
     if (typeof s.backups === 'boolean') this._backups = s.backups;
+    if (typeof s.links === 'boolean') this._links = s.links;
     this._savedMode = s.mode === 'zigbee' || s.mode === 'thread' || s.mode === 'zwave' || s.mode === 'both' ? s.mode : undefined;
     this._started = false;
   }
@@ -462,18 +474,19 @@ export class MeshNetworkCard extends LitElement {
   private _save() {
     if (!this._config?.remember_state) return;
     try {
-      const s: Saved = { mode: this._mode, view: this._view, floor: this._floor, weak: this._weak, backups: this._backups };
+      const s: Saved = { mode: this._mode, view: this._view, floor: this._floor, weak: this._weak, backups: this._backups, links: this._links };
       localStorage.setItem(this._storeKey, JSON.stringify(s));
     } catch {
       /* storage unavailable */
     }
   }
-  private _set(p: { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean }) {
+  private _set(p: { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean; links?: boolean }) {
     if (p.mode !== undefined) this._mode = this._want = p.mode;
     if (p.view !== undefined) this._view = p.view;
     if (p.floor !== undefined) this._floor = p.floor;
     if (p.weak !== undefined) this._weak = p.weak;
     if (p.backups !== undefined) this._backups = p.backups;
+    if (p.links !== undefined) this._links = p.links;
     this._save();
   }
 
@@ -510,7 +523,7 @@ export class MeshNetworkCard extends LitElement {
   private _ctx(t: Localize, views: NetView[]): ViewCtx {
     return {
       t, cfg: this._config!, phone: this._phone, lang: this.hass?.locale?.language || this.hass?.language || 'en',
-      hover: this._hover, pin: this._pin, floor: this._floor, weakOnly: this._weak, showBackups: this._backups, collapsed: this._collapsed,
+      hover: this._hover, pin: this._pin, floor: this._floor, weakOnly: this._weak, showBackups: this._backups, links: this._links, zoom: this._zoom, collapsed: this._collapsed,
       query: fold(this._q),
       area: this._area,
       whatIf: this._whatIfResult(views),
@@ -782,10 +795,12 @@ export class MeshNetworkCard extends LitElement {
         ${!this._hidden('notes') && (panel || this._hidden('summary')) ? this._notesLine(t, !panel) : nothing}
       </div>
       <div class="main">
-        <div class="view ${this._view} ${under ? 'under' : ''}" @click=${() => (this._pin = null)}>
+        <div class="view ${this._view} ${under ? 'under' : ''} ${this._zoom > 1 ? 'zoomed' : ''}" @click=${() => { if (this._drag?.moved) this._drag = undefined; else this._pin = null; }}
+          @wheel=${this._onWheel} @pointerdown=${this._onGrab} @pointermove=${this._onDrag} @touchstart=${this._onPinch} @touchmove=${this._onPinch} @touchend=${this._onPinch}>
           ${this._banners(t)}
           ${this._body(views, c, t)}
         </div>
+        ${this._view === 'web' && views.length ? this._zoomer(t) : nothing}
         ${sidePanel ? html`<aside class="side">${lg ?? renderInfo(views, c)}</aside>` : nothing}
         ${under ? sheet : nothing}
         ${this._phone ? this._legendButton(t, 'float') : nothing}
@@ -965,6 +980,7 @@ export class MeshNetworkCard extends LitElement {
     return [
       this._hidden('floor_filter') ? '' : 'floors', this._hidden('weak_filter') ? '' : 'weak',
       this._view === 'circle' && !this._hidden('backups') ? 'backups' : '', this._view === 'tree' && !this._hidden('collapse') ? 'collapse' : '',
+      (this._view === 'web' || this._view === 'columns') && !this._hidden('backups') ? 'links' : '', this._view === 'web' ? 'rearrange' : '',
     ].filter(Boolean);
   }
 
@@ -976,6 +992,8 @@ export class MeshNetworkCard extends LitElement {
       ${has('floors') && this._showItems.length > 1 ? html`<div class="hr"></div>` : nothing}
       ${has('weak') ? this._switch(this._weak, t('weak_links'), views.reduce((n, v) => n + v.topo.stats.weakUplinks, 0), () => this._set({ weak: !this._weak })) : nothing}
       ${has('backups') ? this._switch(this._backups, t('backup_links'), nothing, () => this._set({ backups: !this._backups })) : nothing}
+      ${has('links') ? this._switch(this._links, t('backup_links'), nothing, () => this._set({ links: !this._links })) : nothing}
+      ${has('rearrange') ? html`<button class="mr" @click=${() => { clearPlaces(this._shown); this._zoom = 1; this._closeMenu(); }}><span class="g">${t('rearrange')}</span></button>` : nothing}
       ${has('collapse') ? html`<button class="mr" @click=${() => this._collapseAll(views)}><span class="g">${t(this._collapsed.size ? 'expand_all' : 'collapse_all')}</span></button>` : nothing}`;
   }
 
@@ -1165,9 +1183,10 @@ export class MeshNetworkCard extends LitElement {
   private _body(views: NetView[], c: ViewCtx, t: Localize) {
     if (!views.length) return nothing;
     if (this._view === 'map') return renderMap(views, c);
-    if (this._view === 'circle') {
-      const any = !(c.floor || c.weakOnly || c.query || c.area) || views.some((v) => treeRows(v, c).length > 0);
-      return html`${renderCircle(views, c, this._vw, this._vh)}${any ? nothing : this._noMatch(t)}`;
+    if (this._view !== 'tree') {
+      const any = !filtering(c) || views.some((v) => treeRows(v, c).length > 0);
+      const draw = { circle: renderCircle, web: renderWeb, columns: renderColumns }[this._view];
+      return html`${draw(views, c, this._vw, this._vh)}${any ? nothing : this._noMatch(t)}`;
     }
     return html`<div class="treewrap"><svg class="arcs"></svg>${views.map((v) => renderTree(v, c, views.length > 1 ? t(v.net) : undefined))}</div>`;
   }
@@ -1175,6 +1194,66 @@ export class MeshNetworkCard extends LitElement {
   private _noMatch(t: Localize) {
     return html`<div class="empty floating">${t('no_match')} <button class="pill" @click=${() => this._clear()}>${t('clear_filters')}</button></div>`;
   }
+
+  // ---- zoom of the Web view (1.10) --------------------------------------------------------------------------------
+  private _zoomer(t: Localize) {
+    const b = (z: string, name: string, ic: IconName, off: boolean, go: () => void) => html`<button class="nb sq" data-z=${z} aria-label=${name} title=${name} ?disabled=${off} @click=${go}>${icon(ic, 18)}</button>`;
+    return html`<div class="zoomer" role="group">
+      ${b('in', t('zoom_in'), 'plus', this._zoom >= MAX_ZOOM, () => this._zoomTo(this._zoom * 1.5))}
+      ${b('out', t('zoom_out'), 'minus', this._zoom <= 1, () => this._zoomTo(this._zoom / 1.5))}
+      ${this._zoom > 1 ? b('fit', t('zoom_fit'), 'full', false, () => this._zoomTo(1)) : nothing}
+    </div>`;
+  }
+
+  /** Enlarges the map, keeping the point at x, y of the window (the middle without them) where it is. */
+  private _zoomTo(to: number, x?: number, y?: number) {
+    const v = this.renderRoot.querySelector('.view') as HTMLElement | null;
+    const z = Math.min(MAX_ZOOM, Math.max(1, to)), old = this._zoom;
+    if (!v || z === old) return;
+    const r = v.getBoundingClientRect();
+    const cx = x === undefined ? r.width / 2 : x - r.left, cy = y === undefined ? r.height / 2 : y - r.top;
+    const px = (v.scrollLeft + cx) / old, py = (v.scrollTop + cy) / old;
+    this._zoom = z;
+    this.updateComplete.then(() => { v.scrollLeft = px * z - cx; v.scrollTop = py * z - cy; });
+  }
+
+  /** Ctrl and the wheel, or a pinch on a touchpad. The wheel alone still scrolls the page. */
+  private _onWheel = {
+    passive: false,
+    handleEvent: (e: WheelEvent) => {
+      if (this._view !== 'web' || !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      this._zoomTo(this._zoom * Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) / 400), e.clientX, e.clientY);
+    },
+  };
+
+  private _onPinch = {
+    passive: false,
+    handleEvent: (e: TouchEvent) => {
+      if (this._view !== 'web') return;
+      const [a, b] = e.touches;
+      if (e.type === 'touchend' || !a || !b) { this._pinch = undefined; return; }
+      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+      if (e.type === 'touchstart' || !this._pinch) { this._pinch = { d, zoom: this._zoom }; return; }
+      e.preventDefault();
+      this._zoomTo((this._pinch.zoom * d) / this._pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    },
+  };
+
+  /** Dragging with the mouse moves the enlarged map; on a touch screen the browser does that. */
+  private _onGrab = (e: PointerEvent) => {
+    const v = e.currentTarget as HTMLElement;
+    this._drag = this._view === 'web' && this._zoom > 1 && e.pointerType === 'mouse' && e.button === 0 ? { x: e.clientX, y: e.clientY, left: v.scrollLeft, top: v.scrollTop, moved: false } : undefined;
+  };
+  private _onDrag = (e: PointerEvent) => {
+    const g = this._drag;
+    if (!g || !(e.buttons & 1)) return;
+    const v = e.currentTarget as HTMLElement, dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (!g.moved && Math.hypot(dx, dy) < 5) return;
+    if (!g.moved) { g.moved = true; v.setPointerCapture(e.pointerId); }
+    v.scrollLeft = g.left - dx;
+    v.scrollTop = g.top - dy;
+  };
 
   /** Tree backups: up to backups_on_hover arcs from the focused row, drawn after layout. */
   private _drawTreeArcs() {
@@ -1222,7 +1301,7 @@ if (!w.customCards.some((c) => c.type === TAG)) {
   w.customCards.push({
     type: TAG,
     name: 'Mesh Network Card',
-    description: 'Zigbee (ZHA or Zigbee2MQTT), Thread and Z-Wave mesh: tree, circle and area views, routes, link quality and backups',
+    description: 'Zigbee (ZHA or Zigbee2MQTT), Thread and Z-Wave mesh: tree, columns, circle, web and area views, routes, link quality and backups',
     preview: false,
     documentationURL: 'https://github.com/gekoul/mesh-network-card',
   });

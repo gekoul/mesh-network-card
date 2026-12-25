@@ -39,8 +39,8 @@ test.describe('wide', () => {
     await expect(btn).toHaveAttribute('aria-expanded', 'false');
     const menu = await openMenu(page, 'view');
     await expect(btn).toHaveAttribute('aria-expanded', 'true');
-    await expect(menu.locator('.g')).toHaveText(['Tree', 'Circle', 'Areas']);
-    await expect(menu.locator('em')).toHaveText(['every route, step by step', 'the whole network', 'room by room']);
+    await expect(menu.locator('.g')).toHaveText(['Tree', 'Columns', 'Circle', 'Web', 'Areas']);
+    await expect(menu.locator('em')).toHaveText(['every route, step by step', 'every link, by hops', 'the whole network', 'devices that hear each other', 'room by room']);
     await expect(menu.locator('.mr[aria-pressed="true"] .g')).toHaveText('Circle');
     await menuRow(page, 'Tree').click();
     await expect(inCard(page, '[data-for]')).toHaveCount(0);
@@ -67,14 +67,14 @@ test.describe('wide', () => {
     await page.keyboard.press('Enter');
     await expect(menuRow(page, 'Tree')).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(menuRow(page, 'Circle')).toBeFocused();
+    await expect(menuRow(page, 'Columns')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(inCard(page, '[data-for]')).toHaveCount(0);
     await expect(btn).toBeFocused();
     await page.keyboard.press('Enter');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
-    await expect(inCard(page, 'svg.circle')).toBeVisible();
+    await expect(inCard(page, 'svg.columns')).toBeVisible();
   });
 
   test('a click elsewhere closes the menu; opening another replaces it', async ({ page }) => {
@@ -178,8 +178,8 @@ test.describe('phone', () => {
     await load(page, { default_view: 'circle' }, phone);
     await settled(page);
     const tabs = inCard(page, '.vtabs button');
-    await expect(tabs).toHaveText(['Tree', 'Circle', 'Areas']);
-    await expect(tabs.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(tabs).toHaveText(['Tree', 'Columns', 'Circle', 'Web', 'Areas']);
+    await expect(tabs.nth(2)).toHaveAttribute('aria-pressed', 'true');
     await expect(inCard(page, '.topbar .seg.net button')).toHaveText(['Zigbee', 'Thread', 'Both']);
     await expect(inCard(page, '[data-menu="view"], [data-menu="net"], .sum, .notes, .legend')).toHaveCount(0);
     expect(await inCard(page, '.top').evaluate((e) => (e as HTMLElement).offsetHeight)).toBeLessThan(125);

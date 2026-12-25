@@ -366,5 +366,16 @@
   "about_min_one": "about {n} min",
   "filter_off": "{name}: remove filter",
   "s_busy_tip": "Routers at their end-device limit ({max}; max_children)",
-  "offline_count": "{n} offline"
+  "offline_count": "{n} offline",
+  "web": "Web",
+  "columns": "Columns",
+  "web_sub": "devices that hear each other",
+  "columns_sub": "every link, by hops",
+  "rearrange": "Rearrange",
+  "zoom_in": "Zoom in",
+  "zoom_out": "Zoom out",
+  "zoom_fit": "Whole map",
+  "no_route_to": "No route known",
+  "lg_thin": "Thin grey: backup link",
+  "col_root": "Root"
 }

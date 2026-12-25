@@ -1,6 +1,6 @@
 // Visual editor (spec §7): ha-form selectors. Labels and floor colours stay YAML-only in v1.
 import { html, LitElement, type TemplateResult } from 'lit';
-import { DEFAULTS, HIDE_KEYS, NETWORKS } from './config';
+import { DEFAULTS, HIDE_KEYS, NETWORKS, VIEWS } from './config';
 import { detect, type Detection } from './detect';
 import { localizer, type Key, type Localize } from './localize';
 import type { HomeAssistant } from './types';
@@ -63,7 +63,7 @@ export function editorSchema(t: Localize, detected: string[]) {
       name: '',
       schema: [
         { name: 'default_network', selector: { select: { mode: 'dropdown', options: [...opts(t, nets), ...(nets.length > 1 ? [{ value: 'all', label: t(nets.length > 2 ? 'all' : 'both') }] : [])] } } },
-        { name: 'default_view', selector: { select: { mode: 'dropdown', options: opts(t, ['tree', 'circle', 'map']) } } },
+        { name: 'default_view', selector: { select: { mode: 'dropdown', options: opts(t, VIEWS) } } },
         { name: 'layout', selector: { select: { mode: 'dropdown', options: opts(t, ['auto', 'full', 'compact'], 'lay_') } } },
         { name: 'tap_path', selector: { text: {} } },
         { name: 'height', selector: { text: {} } },
