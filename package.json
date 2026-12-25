@@ -1,6 +1,6 @@
 {
   "name": "mesh-network-card",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "description": "Zigbee (ZHA or Zigbee2MQTT), Thread and Z-Wave mesh network card for Home Assistant: tree, columns, circle, web and areas views, routes, link quality and backups",
   "type": "module",
   "license": "MIT",

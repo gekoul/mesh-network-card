@@ -68,8 +68,10 @@ Pick one from the **View** menu, or from the tabs at the bottom on a phone.
 
 Devices that hear each other well pull together, so clusters stand out, and so do devices that hang on by a single link.
 
-- **Devices keep their place.** The layout is kept in your browser, so a new scan does not rearrange the map. A new device appears
-  next to the ones it hears. **Rearrange**, in the **Show** menu, works out all the places again.
+- **Route lines never cross.** Every router has its own devices around it, so you can follow any device back to the coordinator. The
+  thin grey backup links do cross; switch them off with **Backup links** in the **Show** menu.
+- **Devices keep their place.** The layout is kept in your browser, so a new scan does not rearrange the map. A new
+  device, or one that changed its route, goes next to its parent. **Rearrange**, in the **Show** menu, works out all the places again.
 - **Zoom and move.** Use the buttons, Ctrl and the mouse wheel, or two fingers, and drag to move around. Names that do not fit at
   first appear as you zoom in.
 - Devices without any connection wait in a row along the bottom.
