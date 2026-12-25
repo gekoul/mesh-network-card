@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.10.0 (2026-12-25)
+
+### Two new views with every device and every connection
+- **Web:** devices that hear each other well sit close together, so you see the shape of the mesh: its clusters, and the devices
+  that hang on by one link.
+  - Each device keeps its place in this browser, so a new scan does not rearrange the map. **Rearrange** in the Show menu works the
+    places out again.
+  - Zoom with the buttons, with Ctrl and the mouse wheel, or with two fingers, and drag to move around. More names appear as you
+    zoom in.
+- **Columns:** one column per hop, from the coordinator on the left, with every name level and readable. Follow a route from right
+  to left. Devices without a known route are listed below.
+- In both, the route each device uses is coloured by its quality, and all other links are thin grey lines, very weak ones included.
+  Select a device to light up its own links and its route.
+- **Backup links** in the Show menu switches the grey lines off. Floors, weak links, search, what-if and before and after work as in the
+  other views.
+- With several networks, Web gives each its own area and Columns puts them one below the other.
+
+The View menu and the tabs on a phone now have five views: Tree, Columns, Circle, Web and Areas. To start with a new one, set
+`default_view` to `web` or `columns`, or pick it in the visual editor.
+
 ## 1.9.0 (2026-12-24)
 
 ### A new top bar

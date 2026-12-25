@@ -41,6 +41,10 @@ export interface ViewState {
   floor: string | null;
   weakOnly: boolean;
   showBackups: boolean;
+  /** Web and Columns (1.10): draw the links that are not a route. */
+  links: boolean;
+  /** Web (1.10): 1 = the whole map fits. */
+  zoom: number;
   collapsed: Set<string>;
   /** Search text, folded with fold() (1.2); empty for none. */
   query: string;

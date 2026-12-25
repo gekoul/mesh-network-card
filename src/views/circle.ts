@@ -124,7 +124,7 @@ export function renderCircle(views: NetView[], c: ViewCtx, W: number, H: number)
     }
   });
 
-  return html`<svg class="circle" width=${W} height=${H} viewBox="0 0 ${W} ${H}" @click=${() => c.onPin(null)}>
+  return html`<svg class="mesh circle" width=${W} height=${H} viewBox="0 0 ${W} ${H}" @click=${() => c.onPin(null)}>
     <g class="base">${base}</g>
     ${rings.map((R) => svg`<g class="ring"><g>${R.backups}</g><g>${R.uplinks}</g><g>${R.dots}</g><g>${R.labels}</g>
       <g>${repeat(R.nodes, (x) => x[0], (x) => x[1])}</g></g>`)}
