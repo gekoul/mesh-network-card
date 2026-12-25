@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.10.1 (2026-12-25)
+
+### Web view: route lines no longer cross
+- **The coloured lines, the routes in use, never cross each other**, so you can follow any device back to the coordinator. Each
+  router has its own devices around it, and lines keep clear of devices they do not belong to.
+- **It stays that way.** When a scan finds that a device changed its route, only that device and the ones behind it move, next to
+  their new parent. The rest keep their place. A new device appears next to its parent.
+- The map is laid out again once, the first time you open Web after this update.
+- The thin grey backup links still cross: every router hears many others, and no layout can avoid that. **Backup links** in the Show
+  menu switches them off.
+- Names at the edge of a phone are no longer cut off, and devices stay clear of the zoom buttons.
+
 ## 1.10.0 (2026-12-25)
 
 ### Two new views with every device and every connection

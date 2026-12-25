@@ -94,24 +94,57 @@ for (const view of ['web', 'columns'])
 test.describe('web only', () => {
   const at = (page: Page) => page.evaluate(() => Object.fromEntries([...(window as any).el.shadowRoot.querySelectorAll('svg.web .node')].map((n: any) => [n.dataset.id, n.getAttribute('transform')])));
 
-  test('devices are in the same place after a reload with other link values, until Rearrange', async ({ page }) => {
+  /** Draws the map, reloads it with other link values, and returns the connected devices whose place changed. */
+  const reload = async (page: Page, lqi: (n: number) => number) => {
     await load(page, zig('web'));
     await settled(page);
     const before = await at(page);
     await page.route('**/test/fixtures/zha-house-a.json', async (r) => {
       const j = await (await r.fetch()).json();
-      for (const d of j) for (const n of d.neighbors ?? []) n.lqi = String(255 - Number(n.lqi));
+      for (const d of j) for (const n of d.neighbors ?? []) n.lqi = String(lqi(Number(n.lqi)));
       await r.fulfill({ json: j });
     });
     await load(page, zig('web'), '&keephistory=1');
     await settled(page);
-    const connected = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mesh-network-card:places:v1')!).zigbee));
-    const after = await at(page);
+    const connected = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mesh-network-card:places:v2')!).zigbee));
     expect(connected.length).toBeGreaterThan(50);
-    expect(connected.filter((id) => after[id] !== before[id])).toEqual([]);
+    const after = await at(page);
+    return { after, share: connected.filter((id) => after[id] !== before[id]).length / connected.length };
+  };
+
+  test('devices are in the same place after a reload with other link values', async ({ page }) => {
+    expect((await reload(page, (n) => Math.max(1, n - 1))).share).toBe(0);
+  });
+
+  test('when many routes change most devices stay, until Rearrange', async ({ page }) => {
+    const { after, share } = await reload(page, (n) => 255 - n);
+    expect(share).toBeGreaterThan(0);
+    expect(share).toBeLessThan(0.5);
     await pick(page, 'show', 'Rearrange');
     expect(await at(page)).not.toEqual(after);
   });
+
+  for (const [name, extra] of [['wide', ''], ['phone', phone], ['small', '&w=632&h=460']] as const)
+    test(`1.10.1: no route line crosses another, all names inside the map (${name})`, async ({ page }) => {
+      await load(page, zig('web'), extra);
+      await settled(page);
+      const r = await page.evaluate(() => {
+        const svg = (window as any).el.shadowRoot.querySelector('svg.web');
+        const L: number[][] = [...svg.querySelectorAll('.uplink')].map((e: any) => e.getAttribute('d').match(/[\d.-]+/g).map(Number));
+        const side = (a: number, b: number, c: number, d: number, e: number, f: number) => Math.sign((c - a) * (f - b) - (d - b) * (e - a));
+        const same = (a: number, b: number, c: number, d: number) => Math.hypot(a - c, b - d) < 0.3;
+        let cross = 0;
+        L.forEach(([a, b, c, d], i) => L.slice(i + 1).forEach(([e, f, g, h]) => {
+          if (same(a, b, e, f) || same(a, b, g, h) || same(c, d, e, f) || same(c, d, g, h)) return;
+          if (side(a, b, c, d, e, f) !== side(a, b, c, d, g, h) && side(e, f, g, h, a, b) !== side(e, f, g, h, c, d)) cross++;
+        }));
+        const m = svg.getBoundingClientRect();
+        const cut = [...svg.querySelectorAll('.label')].filter((t: any) => { const b = t.getBoundingClientRect(); return b.left < m.left - 2 || b.right > m.right + 2; }).map((t: any) => t.textContent);
+        return { lines: L.length, cross, cut };
+      });
+      expect(r.lines).toBeGreaterThan(50);
+      expect(r).toMatchObject({ cross: 0, cut: [] });
+    });
 
   test('zoom: buttons enlarge the map, more names fit, fit goes back', async ({ page }) => {
     await load(page, zig('web'), phone);

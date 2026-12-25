@@ -70,10 +70,13 @@ function node(v: NetView, id: string, p: XY, order: string[], c: ViewCtx, f: Foc
     ${end ? nothing : marks.filter((m) => m.cls !== 'mk-bat').slice(0, 1).map((m) => svg`<text class="mk ${m.cls}" x=${r} y=${-r} aria-hidden="true">${m.sym}<title>${m.title}</title></text>`)}</g>`;
 }
 
+/** The middle of a name under a dot at x: at the edge of the map it moves in rather than being cut off. */
+const nameX = (x: number, name: string, width: number) => { const half = name.length * 2.9 + 2; return Math.max(half, Math.min(width - half, x)); };
+
 /** The name, under its dot or to its right. Apart from the dot, whose spoken name is the full one: this may be shortened. */
-function label(v: NetView, id: string, p: XY, name: string, side: boolean, c: ViewCtx, f: Focus): SVGTemplateResult {
+function label(v: NetView, id: string, p: XY, name: string, side: boolean, c: ViewCtx, f: Focus, width = Infinity): SVGTemplateResult {
   const n = v.g.nodes.get(id)!, r = radius(n.role);
-  return svg`<text class="label ${n.available ? '' : 'offtxt'} ${f.dimNode(v, id) ? 'dim' : ''} ${f.id === id ? 'focus' : ''}" x=${F(side ? p.x + r + 5 : p.x)} y=${F(side ? p.y : p.y + r + 9)} text-anchor=${side ? 'start' : 'middle'}
+  return svg`<text class="label ${n.available ? '' : 'offtxt'} ${f.dimNode(v, id) ? 'dim' : ''} ${f.id === id ? 'focus' : ''}" x=${F(side ? p.x + r + 5 : nameX(p.x, name, width))} y=${F(side ? p.y : p.y + r + 9)} text-anchor=${side ? 'start' : 'middle'}
     aria-hidden="true" @mouseenter=${() => c.onHover(id)} @mouseleave=${() => c.onHover(null)} @click=${(e: Event) => { e.stopPropagation(); c.onPin(c.pin === id ? null : id); }}>${name}</text>`;
 }
 
@@ -103,14 +106,14 @@ export function renderWeb(views: NetView[], c: ViewCtx, W: number, H: number) {
     const T = treeOf(v);
     const ids = [...T.order, ...T.loose];
     const text = new Map(ids.map((id) => [id, truncateMid(v.g.nodes.get(id)!.label, z > 1.5 ? 24 : 16)]));
-    const named = labelsThatFit(ids.map((id) => ({ id, ...at.get(id)!, w: text.get(id)!.length * 5.7, r: radius(v.g.nodes.get(id)!.role), must: f.id === id })));
+    const named = labelsThatFit(ids.map((id) => ({ id, ...at.get(id)!, nameX: nameX(at.get(id)!.x, text.get(id)!, W * z), w: text.get(id)!.length * 5.7, r: radius(v.g.nodes.get(id)!.role), must: f.id === id })));
     return svg`<g class="ring">
       ${many ? svg`<text class="netname" x=${(b.x + 12) * z} y=${(b.y + 15) * z}>${c.t(v.net)}</text>` : nothing}
       <g>${edgesOf(v).filter((e) => e.route || c.links || f.hot.has(e)).map((e) => {
         const p = at.get(e.a)!, q = at.get(e.b)!;
         return edge(v, e, `M${F(p.x)} ${F(p.y)}L${F(q.x)} ${F(q.y)}`, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, c, f);
       })}</g>
-      <g>${repeat(ids.filter((id) => named.has(id)), (id) => id, (id) => label(v, id, at.get(id)!, text.get(id)!, false, c, f))}</g>
+      <g>${repeat(ids.filter((id) => named.has(id)), (id) => id, (id) => label(v, id, at.get(id)!, text.get(id)!, false, c, f, W * z))}</g>
       <g>${repeat(ids, (id) => id, (id) => node(v, id, at.get(id)!, order, c, f))}</g></g>`;
   });
   return html`<svg class="mesh web" width=${W * z} height=${H * z} viewBox="0 0 ${W * z} ${H * z}">${groups}</svg>`;
