@@ -306,7 +306,7 @@ export const styles = css`
   .halo { fill: none; stroke: var(--primary-color); stroke-width: 2; }
   /* 1.10: Web and Columns. Routes carry the colour; the other links stay thin and grey until their device is selected. */
   .view.web, .view.columns { overflow: auto; } .view.columns { overscroll-behavior: contain; }
-  .view.web { touch-action: pan-x pan-y; scrollbar-width: none; } .view.web.zoomed { cursor: grab; overscroll-behavior: contain; }
+  .view.web { touch-action: pan-x pan-y; scrollbar-width: none; } .view.web.zoomed { cursor: grab; overscroll-behavior: contain; } .view.web.zoomed:active { cursor: grabbing; }
   svg.web { display: block; position: absolute; left: 0; top: 0; user-select: none; } svg.columns { display: block; }
   svg.web .uplink, svg.columns .uplink { stroke-width: 2.2; opacity: .9; } svg.web .uplink.hot, svg.columns .uplink.hot { stroke-width: 3.2; opacity: 1; }
   svg.web .backup, svg.columns .backup { stroke: var(--secondary-text-color); stroke-width: 1; stroke-dasharray: none; opacity: 1; }
@@ -325,6 +325,8 @@ export const styles = css`
   .colhead span { position: absolute; top: 5px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--secondary-text-color); } .colhead span::first-letter { text-transform: uppercase; }
   .zoomer { position: absolute; left: 12px; bottom: 12px; z-index: 2; display: flex; flex-direction: column-reverse; gap: 6px; }
   .zoomer .nb { background: var(--mesh-solid); box-shadow: 0 2px 10px rgba(0, 0, 0, .2); } .zoomer .nb[disabled] { opacity: .55; cursor: default; }
+  .wheelhint { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 2; pointer-events: none; white-space: nowrap; padding: 7px 14px; border-radius: 16px; font-size: 13px;
+    background: var(--mesh-solid); color: var(--primary-text-color); border: 1px solid var(--divider-color); box-shadow: 0 2px 10px rgba(0, 0, 0, .2); }
   .phone .zoomer { flex-direction: row; } .phone .zoomer .nb { width: 44px; height: 44px; border-radius: 14px; }
   .lgline.thin { stroke: var(--secondary-text-color); stroke-width: 1.2; }
   .dim { opacity: .14; }

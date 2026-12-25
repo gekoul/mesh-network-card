@@ -72,8 +72,8 @@ Devices that hear each other well pull together, so clusters stand out, and so d
   thin grey backup links do cross; switch them off with **Backup links** in the **Show** menu.
 - **Devices keep their place.** The layout is kept in your browser, so a new scan does not rearrange the map. A new
   device, or one that changed its route, goes next to its parent. **Rearrange**, in the **Show** menu, works out all the places again.
-- **Zoom and move.** Use the buttons, Ctrl and the mouse wheel, or two fingers, and drag to move around. Names that do not fit at
-  first appear as you zoom in.
+- **Zoom and move.** Turn the mouse wheel, use the buttons or two fingers, and drag to move around. Names that do not fit at first
+  appear as you zoom in. On a dashboard that scrolls, start with Ctrl + wheel or the buttons: until then the wheel scrolls the page.
 - Devices without any connection wait in a row along the bottom.
 
 ### Columns
