@@ -286,7 +286,7 @@ test('status line: all good, and a warning when something else is wrong', async 
   await expect(inCard(page, '.stat.ok')).toHaveCount(0);
 });
 
-for (const lang of ['en', 'el'])
+for (const lang of ['en', 'de', 'el'])
   for (const w of [320, 360, 390, 599, 600, 700, 899, 900, 1160])
     test(`everything fits in one row: ${lang}, card ${w} px`, async ({ page }) => {
       await load(page, { default_view: 'circle' }, `&w=${w + 32}&h=780&lang=${lang}`); // the harness pads the card by 16 px on each side
