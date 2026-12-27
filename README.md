@@ -258,6 +258,11 @@ Bugs go to [issues](https://github.com/gekoul/mesh-network-card/issues/new/choos
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Contributors
+
+- [George Koulogiannis (@gekoul)](https://github.com/gekoul) maintains the card.
+- [@chrisch4n](https://github.com/chrisch4n) contributed the German translation in [PR #38](https://github.com/gekoul/mesh-network-card/pull/38).
+
 ## License
 
 [MIT](LICENSE)
