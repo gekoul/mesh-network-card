@@ -8,7 +8,7 @@ Open a **Compatibility report** issue (Issues → New issue). See [COMPATIBILITY
 
 ## Add or improve a language
 
-The card speaks English and Greek. Each language is one file in `src/translations/`.
+The card speaks English, German and Greek. Each language is one file in `src/translations/`.
 
 1. Copy `src/translations/en.json` to `src/translations/<code>.json`, where `<code>` is the two-letter code Home Assistant uses.
 2. Translate the values, not the keys. Keep every `{placeholder}` exactly as it is.

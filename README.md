@@ -43,7 +43,7 @@ mesh networks in one place.
   links, backup links). Filters that are on appear below it, each with its undo. Refresh and the scans are in the **⋮** menu.
 - A side panel that opens each network with its routers, end devices, weak uplinks and offline devices. Where there is no room for
   it, one line counts the weak links and offline devices, and **Details** opens the same.
-- Follows your theme, light and dark. Phone layout with the views as tabs at the bottom, and sheets. Keyboard navigation. English and Greek.
+- Follows your theme, light and dark. Phone layout with the views as tabs at the bottom, and sheets. Keyboard navigation. English, German and Greek.
 - Finds your networks by itself from the integrations you have loaded, and says what it needs when it finds none.
 - Visual editor.
 
@@ -197,7 +197,7 @@ height: fill
 | `battery_low` | `20` | Battery level (%) at or below which a device is marked and listed as low. |
 | `stability.min_changes` | `3` | Parent changes seen in 7 days from which an end device or Z-Wave node is listed as unstable. |
 | `wifi_channels` | `[]` | Your 2.4 GHz Wi-Fi channels (1–14), for the overlap hint. The card also reads sensors named `sensor.*wifi_channel` or `sensor.*wi_fi_channel`, as ESPHome devices have. |
-| `language` | user's | `en` or `el`. |
+| `language` | user's | `en`, `de` or `el`. |
 | `zigbee.good_lqi` | `150` | LQI from which a link is good. |
 | `zigbee.weak_lqi` | `80` | LQI below which a link is weak. |
 | `zigbee.min_lqi` | `40` | Backup links below this LQI are not drawn in the tree and the circle. |
