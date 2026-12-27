@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.0 (2026-12-27)
+
+### The card speaks German
+- **German translation**, next to English and Greek. The card uses the language of your Home Assistant profile, so there is nothing to
+  set. Thanks to @chrisch4n for [contributing it](https://github.com/gekoul/mesh-network-card/pull/38).
+- Does a text sound wrong, or is your language missing? [CONTRIBUTING](https://github.com/gekoul/mesh-network-card/blob/main/CONTRIBUTING.md)
+  shows how to change or add one.
+
 ## 1.10.2 (2026-12-25)
 
 ### Web view: the mouse wheel zooms
