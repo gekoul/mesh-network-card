@@ -33,7 +33,7 @@ describe('normaliseConfig', () => {
     expect(() => normaliseConfig(null)).toThrow();
     expect(() => normaliseConfig({ networks: ['wifi'] })).toThrow(/Unknown network/);
     expect(() => normaliseConfig({ networks: [] })).toThrow(/empty/);
-    expect(() => normaliseConfig({ default_view: 'map' })).toThrow(/default_view/);
+    expect(() => normaliseConfig({ default_view: 'grid' })).toThrow(/default_view/);
     expect(() => normaliseConfig({ networks: ['zigbee'], default_network: 'thread' })).toThrow(/not in networks/);
     expect(() => normaliseConfig({ zigbee: 5 })).toThrow(/mapping/);
   });
@@ -41,5 +41,13 @@ describe('normaliseConfig', () => {
   it('accepts a single network as a string and removes duplicates', () => {
     expect(normaliseConfig({ networks: 'thread' }).config.networks).toEqual(['thread']);
     expect(normaliseConfig({ networks: ['zigbee', 'zigbee'] }).config.networks).toEqual(['zigbee']);
+  });
+
+  it("keeps floor colours that are CSS colours and drops anything else (they go into a style attribute)", () => {
+    const { config, warnings } = normaliseConfig({
+      floor_colors: { a: "#4a90d9", b: "rgb(10, 20, 30)", c: "var(--accent-color)", d: "teal", e: "red; background:url(https://x)", f: 12 },
+    });
+    expect(config.floor_colors).toEqual({ a: "#4a90d9", b: "rgb(10, 20, 30)", c: "var(--accent-color)", d: "teal" });
+    expect(warnings.filter((w) => w.startsWith("floor_colors"))).toHaveLength(2);
   });
 });

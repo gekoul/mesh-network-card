@@ -1,12 +1,12 @@
 name: Compatibility report
-description: Tell us how the card works with your coordinator, border router or Zigbee stack
+description: Tell us how the card works with your coordinator, border router, controller or Zigbee stack
 labels: [compatibility]
 body:
   - type: dropdown
     id: network
     attributes:
       label: Network
-      options: [Zigbee (ZHA), Zigbee2MQTT, Thread (Matter)]
+      options: [Zigbee (ZHA), Zigbee2MQTT, Thread (Matter), Z-Wave (Z-Wave JS)]
     validations: { required: true }
   - type: input
     id: hardware

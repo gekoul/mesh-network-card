@@ -1,0 +1,54 @@
+blueprint:
+  name: Mesh device offline
+  description: >-
+    Runs your actions when a Zigbee, Thread or Z-Wave device has been unavailable for a while.
+    Pick one entity per device you care about (a light, a sensor, a switch). Available in the actions:
+    `device_name` (the device's name), `minutes` (the wait you chose) and `trigger.entity_id`.
+    From the Mesh Network Card (https://github.com/gekoul/mesh-network-card).
+  domain: automation
+  author: gekoul
+  source_url: https://github.com/gekoul/mesh-network-card/blob/main/blueprints/automation/mesh-device-offline.yaml
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    watched:
+      name: Devices to watch
+      description: One entity per device. When it becomes unavailable, the device is treated as offline.
+      selector:
+        entity:
+          multiple: true
+    minutes:
+      name: Offline for
+      description: How long the entity must stay unavailable before the actions run.
+      default: 15
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+          mode: box
+    actions:
+      name: Actions
+      description: What to do, for example send a notification that uses {{ device_name }}.
+      default: []
+      selector:
+        action: {}
+
+mode: parallel
+max_exceeded: silent
+
+variables:
+  minutes: !input minutes
+  device_name: >-
+    {{ device_attr(device_id(trigger.entity_id), 'name_by_user')
+       or device_attr(device_id(trigger.entity_id), 'name')
+       or trigger.entity_id }}
+
+triggers:
+  - trigger: state
+    entity_id: !input watched
+    to: unavailable
+    for:
+      minutes: !input minutes
+
+actions: !input actions

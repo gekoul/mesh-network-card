@@ -1,31 +1,171 @@
 <!doctype html><html><head><meta charset="utf-8"><title>mesh-network-card harness</title>
-<style>body{margin:0;background:#1c1c1e;font-family:sans-serif;color:#eee}#w{padding:16px}ha-card{display:block}</style>
+<style>
+body{margin:0;font-family:Roboto,"Segoe UI",sans-serif}
+/* Home Assistant default themes (frontend defaults); "dark"/"light" are aliases. */
+body.ha-dark,body.dark{--primary-background-color:#111111;--primary-text-color:#e1e1e1;--secondary-text-color:#9b9b9b;--disabled-text-color:#6f6f6f;--divider-color:rgba(225,225,225,.12);--card-background-color:#1c1c1c;--secondary-background-color:#282828;--primary-color:#03a9f4;--text-primary-color:#fff;--success-color:#43a047;--warning-color:#ffa600;--error-color:#db4437}
+body.ha-light,body.light{--primary-background-color:#fafafa;--primary-text-color:#212121;--secondary-text-color:#727272;--disabled-text-color:#bdbdbd;--divider-color:rgba(0,0,0,.12);--card-background-color:#fff;--secondary-background-color:#e5e5e5;--primary-color:#03a9f4;--text-primary-color:#fff;--success-color:#43a047;--warning-color:#ffa600;--error-color:#db4437}
+/* "tint": a light theme with pastel quality colours and a see-through card over a blue-lavender background, as Frosted Glass Light. */
+body.tint{--primary-background-color:#b0b4de;--primary-text-color:rgba(19,21,54,.98);--secondary-text-color:rgba(19,21,54,.8);--disabled-text-color:#6f7090;--divider-color:rgba(19,21,54,.12);--card-background-color:transparent;--secondary-background-color:rgba(255,255,255,.25);--primary-color:#5a5fd0;--text-primary-color:#fff;--success-color:#76d698;--warning-color:#ffdb75;--error-color:#ea7287}
+body{background:var(--lovelace-background,var(--background-image,var(--primary-background-color)));min-height:100vh}
+#w{padding:16px;box-sizing:border-box}
+/* As HA draws ha-card. */
+ha-card{display:block;background:var(--ha-card-background,var(--card-background-color));backdrop-filter:var(--ha-card-backdrop-filter,none);-webkit-backdrop-filter:var(--ha-card-backdrop-filter,none);border-radius:var(--ha-card-border-radius,12px);border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color));box-shadow:var(--ha-card-box-shadow,none);color:var(--primary-text-color)}
+</style>
 <script>
 // Stand-ins for Home Assistant elements.
 customElements.define('ha-card', class extends HTMLElement {});
+customElements.define('ha-icon', class extends HTMLElement {
+  set icon(v) { this.setAttribute('data-icon', v); }
+  connectedCallback() { this.style.cssText = 'display:inline-block;width:var(--mdc-icon-size,14px);height:var(--mdc-icon-size,14px);border-radius:50%;background:currentColor;opacity:.35;transform:scale(.55)'; }
+});
 </script>
 <script type="module" src="../dist/mesh-network-card.js"></script>
 </head><body><div id="w"></div>
 <script type="module">
-// Query: ?cfg=<json card config>&lang=<code>&w=<width px>. Fixtures are wired into callWS in phase 3.
+// Query: ?cfg=<json>&lang=<code>&w=<px>&h=<px>&theme=dark|light&admin=0&fail=zigbee|thread&slow=zigbee|thread&components=zha,matter
+//        &empty=zigbee,thread (integration loaded, no devices)&states=<entity ids>&nocomponents=1 (hass.config without components)
 const q = new URLSearchParams(location.search);
+const theme = q.get('theme') || 'dark';
+document.body.className = theme;
+// Frosted Glass: variables extracted by scripts/gallery.mjs into .local/themes/<fg|fgl>.json.
+if (theme === 'fg' || theme === 'fgl') {
+  const vars = await fetch(`/.local/themes/${theme}.json`).then((r) => r.json());
+  for (const [k, v] of Object.entries(vars)) document.body.style.setProperty(`--${k}`, v);
+}
 const cfg = JSON.parse(q.get('cfg') || '{}');
+const get = (f) => fetch('/test/fixtures/' + f).then((r) => r.json());
+const [zha, thread, reg, zw] = await Promise.all([get('zha-house-a.json'), get('thread-house-a.json'), get('registry-house-a.json'), get('zwave-synthetic.json')]);
+// ?external=1|2: a small Thread network with one or two routers that are not Matter devices (issue #24, synthetic).
+if (q.get('external')) {
+  const addr = (h) => Number(BigInt('0x' + h)), b64 = (h) => btoa(h.match(/../g).map((x) => String.fromCharCode(parseInt(x, 16))).join(''));
+  const parents = [[thread.otbr.extended_address, 29], ['b1c2d3e4f5061722', 5], ['c1c2d3e4f5061733', 9]];
+  thread.devices = []; thread.nodes = [];
+  for (let i = 1; i <= 6; i++) {
+    const [ext, rid] = parents[i <= 3 ? 0 : q.get('external') === '2' && i === 6 ? 2 : 1];
+    thread.devices.push({ id: 'ext-dev-' + i, name: 'Sensor 0' + i, name_by_user: null, identifiers: [['matter', 'deviceid_0-' + i.toString(16) + '-MatterNodeDevice']], config_entries: [thread.matter_entry_id], area_id: reg.areas[i].area_id });
+    thread.nodes.push({ node_id: i, available: true, attributes: { '0/51/0': [{ 4: b64('d00000000000000' + i) }], '0/53/0': 15, '0/53/1': 2, '0/53/9': i === 1 ? 1175058232 : 631091711, '0/53/13': 29,
+      '0/53/7': [{ 0: addr(ext), 2: rid << 10, 5: i === 6 ? 2 : 3, 6: -60, 11: true, 13: false }], '0/53/8': [] } });
+  }
+}
+const nodeOf = (dev) => thread.nodes.find((n) => n.node_id === parseInt(dev.identifiers[0][1].split('-')[1], 16));
+const hex = (b64) => [...atob(b64)].map((c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
+const fail = q.get('fail') || '';
+const empty = (q.get('empty') || '').split(',');
+// slow=<net>: that network's first call waits until the test calls window.release().
+const slow = q.get('slow') || '';
+const gate = new Promise((r) => (window.release = r));
 window.calls = [];
+// HA's system-wide frontend store (1.6 baseline). ?nobaseline=1: an HA without it (older than 2025.12).
+window.sysdata = window.sysdata || {};
+// Z-Wave JS: a synthetic network (test/fixtures/zwave-synthetic.json). Zigbee2MQTT: the ZHA fixture written as Z2M's
+// raw network map would report it (each neighbour entry a link from the neighbour to the reporting device).
+const x = (ieee) => '0x' + ieee.replace(/:/g, '');
+const num = (v) => (typeof v === 'number' ? v : parseInt(String(v), 16));
+const REL = ['Parent', 'Child', 'Sibling', 'None', 'PreviousChild'];
+const z2mMap = { data: { type: 'raw', routes: true, value: {
+  nodes: zha.map((d) => ({ ieeeAddr: x(d.ieee), friendlyName: d.user_given_name || d.name, type: d.device_type, networkAddress: num(d.nwk), modelID: d.model, lastSeen: Date.now() - 60000 })),
+  links: zha.flatMap((d) => (d.neighbors || []).map((nb, i) => ({ source: { ieeeAddr: x(nb.ieee) }, target: { ieeeAddr: x(d.ieee), networkAddress: num(d.nwk) },
+    linkquality: Number(nb.lqi), lqi: Number(nb.lqi), depth: Number(nb.depth || 0), relationship: Math.max(0, REL.indexOf(nb.relationship)),
+    routes: i === 0 ? (d.routes || []).map((r) => ({ destinationAddress: num(r.dest_nwk), nextHop: num(r.next_hop), status: r.route_status === 'Active' ? 'ACTIVE' : 'INACTIVE' })) : [] }))),
+} }, status: 'ok' };
+const subs = new Set();
+const emit = (pred, m, ms = 20) => setTimeout(() => { for (const s of subs) if (pred(s.msg)) s.cb(m); }, ms);
 window.hass = {
   language: q.get('lang') || 'en',
   locale: { language: q.get('lang') || 'en' },
   user: { is_admin: q.get('admin') !== '0' },
-  states: {},
-  async callWS(msg) { window.calls.push(['ws', msg.type, msg]); return []; },
+  config: q.get('nocomponents') ? {} : { components: (q.get('components') ?? 'zha,matter').split(',').filter(Boolean) },
+  states: Object.fromEntries((q.get('states') || '').split(',').filter(Boolean).map((id) => [id, { entity_id: id, state: 'on', attributes: {} }])),
+  themes: { darkMode: !['light', 'ha-light', 'tint', 'fgl'].includes(theme) },
+  async callWS(msg) {
+    window.calls.push(msg.type);
+    switch (msg.type) {
+      case 'zha/devices': { if (slow === 'zigbee') await gate; if (fail === 'zigbee') throw { code: 'unknown_command', message: 'Unknown command.' }; if (empty.includes('zigbee')) return []; const d = structuredClone(zha); window.tZha = performance.now(); return d; }
+      case 'zha/topology/update': return null;
+      case 'frontend/get_system_data': if (q.get('nobaseline')) throw { code: 'unknown_command', message: 'Unknown command.' }; return { value: window.sysdata[msg.key] ?? null };
+      case 'frontend/set_system_data':
+        if (q.get('nobaseline')) throw { code: 'unknown_command', message: 'Unknown command.' };
+        if (q.get('admin') === '0') throw { code: 'unauthorized', message: 'Unauthorized' };
+        window.sysdata[msg.key] = structuredClone(msg.value); return null;
+      case 'zha/network/settings': return { settings: { network_info: { channel: Number(q.get('zchannel') || 15) } } };
+      case 'zwave_js/rebuild_node_routes': window.lastAction = msg; return true;
+      case 'zwave_js/begin_rebuilding_routes': window.lastAction = msg; return true;
+      case 'matter/ping_node': window.lastAction = msg; return { 'fd00::1': true, 'fe80::1': false };
+      case 'matter/interview_node': window.lastAction = msg; return null;
+      case 'config/area_registry/list': return reg.areas;
+      case 'config/floor_registry/list': return reg.floors;
+      case 'config_entries/get': if (msg.domain === 'zwave_js') return [{ entry_id: 'zw1', state: 'loaded' }]; if (fail === 'thread') return []; return [{ entry_id: thread.matter_entry_id, state: 'loaded' }];
+      case 'config/device_registry/list': return [...(empty.includes('thread') ? [] : thread.devices), ...zw.devices];
+      case 'zwave_js/network_status': return structuredClone(zw.status);
+      case 'call_service':
+        window.lastAction = msg;
+        if (msg.domain === 'mqtt' && msg.service_data.topic === 'zigbee2mqtt/bridge/request/networkmap')
+          emit((m) => m.topic === 'zigbee2mqtt/bridge/response/networkmap', { topic: 'zigbee2mqtt/bridge/response/networkmap', payload: JSON.stringify(z2mMap) }, Number(q.get('z2mdelay') || 20));
+        return null;
+      case 'otbr/info': if (slow === 'thread') await gate; return { otbr: { extended_address: thread.otbr.extended_address, channel: thread.otbr.channel } };
+      case 'matter/node_diagnostics': {
+        const d = thread.devices.find((x) => x.id === msg.device_id), n = d && nodeOf(d);
+        if (!n) throw { code: 'not_found', message: 'not found' };
+        const role = n.attributes['0/53/1'];
+        return { available: n.available, mac_address: hex(n.attributes['0/51/0'][0]['4']), node_type: role === 2 ? 'sleepy_end_device' : role === 3 ? 'end_device' : 'routing_end_device' };
+      }
+      default: throw { code: 'unknown_command', message: 'Unknown command ' + msg.type };
+    }
+  },
+  connection: {
+    async subscribeMessage(cb, msg) {
+      window.calls.push('sub ' + msg.type);
+      if (msg.type === 'zha/devices/reconfigure') { window.lastAction = msg; return () => {}; }
+      if (q.get('samplefail')) throw { code: 'unauthorized', message: 'Unauthorized' };
+      const s = { cb, msg };
+      subs.add(s);
+      if (msg.type === 'zwave_js/subscribe_node_statistics') setTimeout(() => cb({ event: 'statistics updated', source: 'node', commands_tx: 10, rssi: -60, ...zw.stats[msg.device_id] }), 10);
+      if (msg.type === 'zwave_js/subscribe_controller_statistics') setTimeout(() => cb({ event: 'statistics updated', source: 'controller', messages_tx: 5 }), 10);
+      if (msg.type === 'mqtt/subscribe' && msg.topic === '+/bridge/info') setTimeout(() => cb({ topic: 'zigbee2mqtt/bridge/info', payload: JSON.stringify({ version: '2.6.0', coordinator: { type: 'EmberZNet', ieee_address: x(zha[0].ieee) }, network: { channel: 20, pan_id: 1234 } }) }), 10);
+      return () => subs.delete(s);
+    },
+  },
+  async callApi(method, path) {
+    window.calls.push('api ' + path);
+    const id = path.split('/').pop(), d = thread.devices.find((x) => x.id === id), n = d && nodeOf(d);
+    if (!n) throw { status_code: 404 };
+    return { data: { node: { node_id: n.node_id, available: n.available, attributes: n.attributes } } };
+  },
+};
+// Entity registry and states from the fixtures, as HA has them (1.2 live availability). ?nolive=1 leaves them out.
+if (!q.get('nolive')) {
+  const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const ents = {}, states = { ...window.hass.states };
+  const put = (eid, dev, up, h) => { ents[eid] = { entity_id: eid, device_id: dev }; states[eid] = { entity_id: eid, state: up ? (eid.startsWith('update.') ? 'off' : 'on') : 'unavailable', attributes: {}, last_changed: ago(up ? 1 : h) }; };
+  zha.forEach((d, i) => (d.entities || []).forEach((e) => put(e.entity_id, d.device_reg_id, d.available, 24 * (1 + (i % 5)))));
+  // ZHA's identify buttons on routers, and one firmware update waiting (Router 07), for the device actions (1.4).
+  zha.filter((d) => d.device_type === 'Router' && d.entities?.length).forEach((d) => put(d.entities[0].entity_id.replace(/^\w+\./, 'button.') + '_identify', d.device_reg_id, d.available, 1));
+  const r7 = zha.find((d) => (d.user_given_name || '').endsWith('Router 07'));
+  if (r7) { put('update.router_07_firmware', r7.device_reg_id, true, 1); states['update.router_07_firmware'].state = 'on'; }
+  thread.devices.forEach((d, i) => { const n = nodeOf(d); if (n) put('sensor.thread_' + d.id.slice(0, 8), d.id, n.available, 6 + i); });
+  window.hass.entities = ents;
+  window.hass.states = states;
+}
+// ?wifi=3: an ESPHome-style Wi-Fi channel sensor (1.4 overlap hint).
+if (q.get('wifi')) window.hass.states['sensor.espsomfy1_wi_fi_channel'] = { entity_id: 'sensor.espsomfy1_wi_fi_channel', state: q.get('wifi'), attributes: { friendly_name: 'ESPSomfy1 Wi-Fi channel' } };
+// ?z2mcache=1: a Zigbee2MQTT map already scanned (as the card stores it); otherwise the card starts with none.
+if (!q.get('z2mcache')) Object.keys(localStorage).filter((k) => k.startsWith('mesh-network-card:z2m:')).forEach((k) => localStorage.removeItem(k));
+if (!q.get('keephistory')) { localStorage.removeItem('mesh-network-card:history:v1'); localStorage.removeItem('mesh-network-card:parents:v1'); localStorage.removeItem('mesh-network-card:places:v2'); }
+// A device's entities turn unavailable (up=false) or come back, as a state_changed event would do in HA.
+window.setAvailable = (deviceId, up) => {
+  const states = { ...window.hass.states };
+  for (const e of Object.values(window.hass.entities || {})) if (e.device_id === deviceId) states[e.entity_id] = { ...states[e.entity_id], state: up ? 'on' : 'unavailable', last_changed: new Date().toISOString() };
+  window.hass = { ...window.hass, states };
+  window.el.hass = window.hass;
 };
 await customElements.whenDefined('mesh-network-card');
 const el = document.createElement('mesh-network-card');
 window.el = el;
-try { el.setConfig({ type: 'custom:mesh-network-card', ...cfg }); }
+try { el.setConfig({ type: 'custom:mesh-network-card', remember_state: false, height: (q.get('h') || 900) + 'px', ...cfg }); }
 catch (e) { window.configError = String(e.message || e); }
 el.hass = window.hass;
 const w = document.getElementById('w');
-w.style.width = (q.get('w') || 1200) + 'px';
+w.style.width = (q.get('w') || 1280) + 'px';
 w.appendChild(el);
 </script>
 </body></html>

@@ -1,0 +1,399 @@
+{
+ "entry_id": "zw1",
+ "devices": [
+  {
+   "id": "zw-dev-1",
+   "identifiers": [
+    [
+     "zwave_js",
+     "4000000001-1"
+    ]
+   ],
+   "config_entries": [
+    "zw1"
+   ],
+   "area_id": "room_01",
+   "manufacturer": "Zooz",
+   "model": "ZST39 LR",
+   "name": "Z-Wave controller",
+   "name_by_user": null
+  },
+  {
+   "id": "zw-dev-2",
+   "identifiers": [
+    [
+     "zwave_js",
+     "4000000001-2"
+    ],
+    [
+     "zwave_js",
+     "4000000001-2-0"
+    ]
+   ],
+   "config_entries": [
+    "zw1"
+   ],
+   "area_id": "room_02",
+   "manufacturer": "Zooz",
+   "model": "ZEN04",
+   "name": "Group 01 - Plug 02",
+   "name_by_user": "Group 01 - Plug 02"
+  },
+  {
+   "id": "zw-dev-3",
+   "identifiers": [
+    [
+     "zwave_js",
+     "4000000001-3"
+    ],
+    [
+     "zwave_js",
+     "4000000001-3-0"
+    ]
+   ],
+   "config_entries": [
+    "zw1"
+   ],
+   "area_id": "room_05",
+   "manufacturer": "Zooz",
+   "model": "ZEN77",
+   "name": "Group 02 - Dimmer 03",
+   "name_by_user": "Group 02 - Dimmer 03"
+  },
+  {
+   "id": "zw-dev-4",
+   "identifiers": [
+    [
+     "zwave_js",
+     "4000000001-4"
+    ],
+    [
+     "zwave_js",
+     "4000000001-4-0"
+    ]
+   ],
+   "config_entries": [
+    "zw1"
+   ],
+   "area_id": "room_03",
+   "manufacturer": "Aeotec",
+   "model": "WallMote",
+   "name": "Group 01 - Switch 04",
+   "name_by_user": "Group 01 - Switch 04"
+  },
+  {
+   "id": "zw-dev-5",
+   "identifiers": [
+    [
+     "zwave_js",
+     "4000000001-5"
+    ],
+    [
+     "zwave_js",
+     "4000000001-5-0"
+    ]
+   ],
+   "config_entries": [
+    "zw1"
+   ],
+   "area_id": "room_03",
+   "manufacturer": "Aeotec",
+   "model": "Door/Window Sensor 7",
+   "name": "Group 01 - Door 05",
+   "name_by_user": "Group 01 - Door 05"
+  },
+  {
+   "id": "zw-dev-6",
+   "identifiers": [
+    [
+     "zwave_js",
+     "4000000001-6"
+    ],
+    [
+     "zwave_js",
+     "4000000001-6-0"
+    ]
+   ],
+   "config_entries": [
+    "zw1"
+   ],
+   "area_id": "room_07",
+   "manufacturer": "Aeotec",
+   "model": "Siren 6",
+   "name": "Group 03 - Siren 06",
+   "name_by_user": "Group 03 - Siren 06"
+  },
+  {
+   "id": "zw-dev-7",
+   "identifiers": [
+    [
+     "zwave_js",
+     "4000000001-7"
+    ],
+    [
+     "zwave_js",
+     "4000000001-7-0"
+    ]
+   ],
+   "config_entries": [
+    "zw1"
+   ],
+   "area_id": "room_05",
+   "manufacturer": "Zooz",
+   "model": "ZSE18",
+   "name": "Group 02 - Motion 07",
+   "name_by_user": "Group 02 - Motion 07"
+  },
+  {
+   "id": "zw-dev-8",
+   "identifiers": [
+    [
+     "zwave_js",
+     "4000000001-8"
+    ],
+    [
+     "zwave_js",
+     "4000000001-8-0"
+    ]
+   ],
+   "config_entries": [
+    "zw1"
+   ],
+   "area_id": "room_02",
+   "manufacturer": "Eurotronic",
+   "model": "Spirit",
+   "name": "Group 01 - Thermostat 08",
+   "name_by_user": "Group 01 - Thermostat 08"
+  },
+  {
+   "id": "zw-dev-300",
+   "identifiers": [
+    [
+     "zwave_js",
+     "4000000001-300"
+    ],
+    [
+     "zwave_js",
+     "4000000001-300-0"
+    ]
+   ],
+   "config_entries": [
+    "zw1"
+   ],
+   "area_id": "room_08",
+   "manufacturer": "Yale",
+   "model": "YRD450 LR",
+   "name": "Group 03 - Lock 300",
+   "name_by_user": "Group 03 - Lock 300"
+  }
+ ],
+ "status": {
+  "client": {
+   "ws_server_url": "ws://zwave:3000",
+   "driver_version": "15.0.0",
+   "server_version": "3.0.0"
+  },
+  "controller": {
+   "home_id": 4000000001,
+   "own_node_id": 1,
+   "sdk_version": "7.22.1",
+   "supports_long_range": true,
+   "is_primary": true,
+   "is_suc": true,
+   "status": 0,
+   "nodes": [
+    {
+     "node_id": 1,
+     "is_controller_node": true,
+     "is_routing": true,
+     "status": 4,
+     "ready": true,
+     "is_secure": true,
+     "zwave_plus_version": 2,
+     "highest_security_class": 1
+    },
+    {
+     "node_id": 2,
+     "is_controller_node": false,
+     "is_routing": true,
+     "status": 4,
+     "ready": true,
+     "is_secure": true,
+     "zwave_plus_version": 2,
+     "highest_security_class": 1
+    },
+    {
+     "node_id": 3,
+     "is_controller_node": false,
+     "is_routing": true,
+     "status": 4,
+     "ready": true,
+     "is_secure": true,
+     "zwave_plus_version": 2,
+     "highest_security_class": 1
+    },
+    {
+     "node_id": 4,
+     "is_controller_node": false,
+     "is_routing": true,
+     "status": 4,
+     "ready": true,
+     "is_secure": true,
+     "zwave_plus_version": 2,
+     "highest_security_class": 1
+    },
+    {
+     "node_id": 5,
+     "is_controller_node": false,
+     "is_routing": false,
+     "status": 1,
+     "ready": true,
+     "is_secure": true,
+     "zwave_plus_version": 2,
+     "highest_security_class": 1
+    },
+    {
+     "node_id": 6,
+     "is_controller_node": false,
+     "is_routing": true,
+     "status": 3,
+     "ready": true,
+     "is_secure": true,
+     "zwave_plus_version": 2,
+     "highest_security_class": 1
+    },
+    {
+     "node_id": 7,
+     "is_controller_node": false,
+     "is_routing": false,
+     "status": 1,
+     "ready": true,
+     "is_secure": true,
+     "zwave_plus_version": 2,
+     "highest_security_class": 1
+    },
+    {
+     "node_id": 8,
+     "is_controller_node": false,
+     "is_routing": false,
+     "status": 4,
+     "ready": true,
+     "is_secure": true,
+     "zwave_plus_version": 2,
+     "highest_security_class": 1
+    },
+    {
+     "node_id": 300,
+     "is_controller_node": false,
+     "is_routing": false,
+     "status": 4,
+     "ready": true,
+     "is_secure": true,
+     "zwave_plus_version": 2,
+     "highest_security_class": 1
+    }
+   ]
+  }
+ },
+ "stats": {
+  "zw-dev-2": {
+   "rssi": -57,
+   "lwr": {
+    "protocol_data_rate": 3,
+    "rssi": -58,
+    "repeater_rssi": [],
+    "repeaters": [],
+    "route_failed_between": null
+   }
+  },
+  "zw-dev-3": {
+   "rssi": -80,
+   "lwr": {
+    "protocol_data_rate": 3,
+    "rssi": -82,
+    "repeater_rssi": [],
+    "repeaters": [],
+    "route_failed_between": null
+   },
+   "nlwr": {
+    "protocol_data_rate": 3,
+    "rssi": -60,
+    "repeater_rssi": [
+     -70
+    ],
+    "repeaters": [
+     "zw-dev-2"
+    ],
+    "route_failed_between": null
+   }
+  },
+  "zw-dev-4": {
+   "rssi": -61,
+   "lwr": {
+    "protocol_data_rate": 2,
+    "rssi": -60,
+    "repeater_rssi": [
+     -79
+    ],
+    "repeaters": [
+     "zw-dev-2"
+    ],
+    "route_failed_between": null
+   }
+  },
+  "zw-dev-5": {
+   "rssi": 127,
+   "lwr": {
+    "protocol_data_rate": 2,
+    "rssi": -61,
+    "repeater_rssi": [
+     -70,
+     -91
+    ],
+    "repeaters": [
+     "zw-dev-2",
+     "zw-dev-4"
+    ],
+    "route_failed_between": null
+   }
+  },
+  "zw-dev-6": null,
+  "zw-dev-7": {
+   "rssi": -85,
+   "lwr": {
+    "protocol_data_rate": 2,
+    "rssi": -81,
+    "repeater_rssi": [
+     -92
+    ],
+    "repeaters": [
+     "zw-dev-3"
+    ],
+    "route_failed_between": [
+     "zw-dev-3",
+     "zw-dev-7"
+    ]
+   }
+  },
+  "zw-dev-8": {
+   "rssi": -66,
+   "lwr": {
+    "protocol_data_rate": 3,
+    "rssi": -66,
+    "repeater_rssi": [],
+    "repeaters": [],
+    "route_failed_between": null
+   }
+  },
+  "zw-dev-300": {
+   "rssi": -95,
+   "lwr": {
+    "protocol_data_rate": 4,
+    "rssi": -95,
+    "repeater_rssi": [],
+    "repeaters": [],
+    "route_failed_between": null
+   }
+  }
+ }
+}

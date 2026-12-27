@@ -1,7 +1,7 @@
 # Mesh Network Card (Claude Code context)
 
-Public HACS card `custom:mesh-network-card`: Zigbee (ZHA) and Thread (Matter) mesh topology in one card, TypeScript + Lit,
-built with Rollup to `dist/mesh-network-card.js`. It replaces three private cards of the maintainer's own Home Assistant
+Public HACS card `custom:mesh-network-card`: Zigbee (ZHA or Zigbee2MQTT), Thread (Matter) and Z-Wave (Z-Wave JS) mesh topology
+in one card, TypeScript + Lit, built with Rollup to `dist/mesh-network-card.js`. It replaces three private cards of the maintainer's own Home Assistant
 (zigbee-mesh-map-card 3.0.0, zigbee-mesh-circle-card, thread-mesh-circle-card 1.0.1). The design spec and the phase plan live in
 the maintainer's private Home Assistant repository; this file carries what work here needs.
 
