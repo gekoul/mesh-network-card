@@ -74,7 +74,7 @@ window.hass = {
   language: q.get('lang') || 'en',
   locale: { language: q.get('lang') || 'en' },
   user: { is_admin: q.get('admin') !== '0' },
-  config: q.get('nocomponents') ? {} : { components: (q.get('components') ?? 'zha,matter').split(',').filter(Boolean) },
+  config: q.get('nocomponents') ? {} : { language: q.get('syslang') || undefined, components: (q.get('components') ?? 'zha,matter').split(',').filter(Boolean) },
   states: Object.fromEntries((q.get('states') || '').split(',').filter(Boolean).map((id) => [id, { entity_id: id, state: 'on', attributes: {} }])),
   themes: { darkMode: !['light', 'ha-light', 'tint', 'fgl'].includes(theme) },
   async callWS(msg) {

@@ -13,7 +13,7 @@ test('loads both networks with no page errors', async ({ page }) => {
 test('speaks Greek when Home Assistant does', async ({ page }) => {
   await load(page, { default_network: 'zigbee' }, '&lang=el');
   await settled(page);
-  expect(await cardText(page)).toContain('δρομολογητές');
+  expect(await cardText(page)).toContain('Διαδρομές');
 });
 
 test('registers in the card picker', async ({ page }) => {

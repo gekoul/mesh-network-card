@@ -43,7 +43,7 @@ mesh networks in one place.
   links, backup links). Filters that are on appear below it, each with its undo. Refresh and the scans are in the **⋮** menu.
 - A side panel that opens each network with its routers, end devices, weak uplinks and offline devices. Where there is no room for
   it, one line counts the weak links and offline devices, and **Details** opens the same.
-- Follows your theme, light and dark. Phone layout with the views as tabs at the bottom, and sheets. Keyboard navigation. English, German and Greek.
+- Follows your theme, light and dark. Phone layout with the views as tabs at the bottom, and sheets. Keyboard navigation. In nine languages: English, Dutch, French, German, Greek, Italian, Portuguese, Spanish and Swedish.
 - Finds your networks by itself from the integrations you have loaded, and says what it needs when it finds none.
 - Visual editor.
 
@@ -156,6 +156,9 @@ Or by hand: add `https://github.com/gekoul/mesh-network-card` as a custom reposi
 
 Download `mesh-network-card.js` from the [latest release](https://github.com/gekoul/mesh-network-card/releases/latest), copy it to `/config/www/`, and add it under **Settings → Dashboards → Resources** as `/local/mesh-network-card.js` (JavaScript module).
 
+For a language other than English, also copy its file from the same release, such as `mesh-network-card-de.json`, to the same folder, and
+replace it with every update. Without the file the card shows English. HACS and the Marketplace install all languages for you.
+
 ## Configuration
 
 The card has a visual editor. In YAML, the smallest config is:
@@ -197,7 +200,7 @@ height: fill
 | `battery_low` | `20` | Battery level (%) at or below which a device is marked and listed as low. |
 | `stability.min_changes` | `3` | Parent changes seen in 7 days from which an end device or Z-Wave node is listed as unstable. |
 | `wifi_channels` | `[]` | Your 2.4 GHz Wi-Fi channels (1–14), for the overlap hint. The card also reads sensors named `sensor.*wifi_channel` or `sensor.*wi_fi_channel`, as ESPHome devices have. |
-| `language` | user's | `en`, `de` or `el`. |
+| `language` | automatic | `en`, `de`, `el`, `es`, `fr`, `it`, `nl`, `pt` or `sv`. Without it the card follows the language of each user's Home Assistant profile, then Home Assistant's own language, then English. In the visual editor: **Language**. |
 | `zigbee.good_lqi` | `150` | LQI from which a link is good. |
 | `zigbee.weak_lqi` | `80` | LQI below which a link is weak. |
 | `zigbee.min_lqi` | `40` | Backup links below this LQI are not drawn in the tree and the circle. |
@@ -257,6 +260,15 @@ Bugs go to [issues](https://github.com/gekoul/mesh-network-card/issues/new/choos
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Languages
+
+The card shows the language of your Home Assistant profile (your name at the bottom left → **Language**), so each user sees their own.
+To fix one language for a card, choose it under **Language** in the visual editor. A browser downloads only the language it needs.
+
+Technical words such as uplink, hop, router and parent stay in English in the newer translations. All translations except English
+were written with the help of AI: if a text sounds wrong in your language, corrections are very welcome, see
+[CONTRIBUTING.md](CONTRIBUTING.md#add-or-improve-a-language).
 
 ## Contributors
 

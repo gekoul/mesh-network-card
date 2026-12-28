@@ -73,7 +73,7 @@ export interface HomeAssistant {
   language?: string;
   locale?: { language?: string };
   user?: { is_admin?: boolean };
-  config?: { components?: string[] };
+  config?: { components?: string[]; language?: string };
   themes?: { darkMode?: boolean };
   states: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown>; last_changed?: string }>;
   callWS<T = unknown>(msg: Record<string, unknown>): Promise<T>;

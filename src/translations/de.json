@@ -74,6 +74,8 @@
   "e_empty": "Keine {net}-Geräte gefunden.",
   "e_timeout": "{net}: Home Assistant hat nicht rechtzeitig geantwortet.",
   "e_failed": "{net}: Die Topologie konnte nicht gelesen werden ({msg}).",
+  "ed_language": "Sprache",
+  "lang_auto": "Automatisch (dein Home-Assistant-Profil)",
   "ed_networks": "Netzwerke (leer lassen, um sie automatisch zu finden)",
   "ed_default_network": "Zuerst angezeigtes Netzwerk",
   "ed_default_view": "Zuerst angezeigte Ansicht",
