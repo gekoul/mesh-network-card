@@ -8,12 +8,16 @@ Open a **Compatibility report** issue (Issues → New issue). See [COMPATIBILITY
 
 ## Add or improve a language
 
-The card speaks English, German and Greek. Each language is one file in `src/translations/`.
+The card speaks English, Dutch, French, German, Greek, Italian, Portuguese, Spanish and Swedish. Each language is one file in
+`src/translations/`. To correct a text, change it there and open a pull request. If you would rather not, open an issue with the text
+you see and what it should say.
 
 1. Copy `src/translations/en.json` to `src/translations/<code>.json`, where `<code>` is the two-letter code Home Assistant uses.
 2. Translate the values, not the keys. Keep every `{placeholder}` exactly as it is.
-3. In `src/localize.ts`, import the file and add it to `LANGS`.
-4. Run `npm test`. A test checks that every key is there and that the placeholders match English.
+   Technical words stay in English: uplink, hop, router, mesh, parent, coordinator, controller, border router, LQI, RSSI, ping.
+3. In `src/localize.ts`, add the code and the language's own name to `LANGUAGES`.
+4. Run `npm run build`: it writes `dist/mesh-network-card-<code>.json`, which is committed too.
+5. Run `npm test`. A test checks that every key is there and that the placeholders match English.
 
 ## Code
 

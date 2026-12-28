@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.12.0 (2026-12-28)
+
+### Six new languages
+- **French, Spanish, Italian, Dutch, Portuguese and Swedish**, next to English, German and Greek. The card follows the language of each
+  user's Home Assistant profile, so there is nothing to set.
+- **Choose a language for one card**: the visual editor has a new **Language** list. Automatic is the default.
+- Technical words such as uplink, hop, router and parent stay in English in the new languages.
+- The new translations were written with the help of AI. If a text sounds wrong in your language, please
+  [tell us or correct it](https://github.com/gekoul/mesh-network-card/blob/main/CONTRIBUTING.md#add-or-improve-a-language).
+
+### Smaller download
+- **Each language is now a file of its own**, and your browser downloads only the one it needs. HACS and the Marketplace install
+  them all with the card.
+- **If you install the card by hand** and do not use English, also copy your language's file, such as `mesh-network-card-de.json`, next to
+  `mesh-network-card.js`. Without it the card shows English.
+
+### Fixed
+- With `language` set on a card, dates and times now follow that language too, not the profile's.
+- Greek: the word for routers in the side panel's counts is no longer cut off.
+
 ## 1.11.0 (2026-12-27)
 
 ### The card speaks German

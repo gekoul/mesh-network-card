@@ -2,7 +2,7 @@
 import { html, LitElement, type TemplateResult } from 'lit';
 import { DEFAULTS, HIDE_KEYS, NETWORKS, VIEWS } from './config';
 import { detect, type Detection } from './detect';
-import { localizer, type Key, type Localize } from './localize';
+import { knownLanguage, languageOf, LANGUAGES, loadLanguage, localizer, ready, type Key, type Localize } from './localize';
 import type { HomeAssistant } from './types';
 
 export const EDITOR_TAG = 'mesh-network-card-editor';
@@ -29,6 +29,11 @@ export function editorValue(original: Raw, form: Raw): Raw {
       else delete out[k];
       continue;
     }
+    if (k === 'language') {
+      if (v === undefined || v === '' || v === 'auto') delete out[k];
+      else if (v !== shownLanguage(original[k])) out[k] = v; // unchanged: keep the user's word (pt-BR)
+      continue;
+    }
     if (k === 'wifi_channels' && Array.isArray(v)) v = v.map(Number);
     if (k === 'default_network' && v === 'all' && original[k] === 'both') v = 'both'; // unchanged: keep the user's word
     const dflt = (DEFAULTS as Raw)[k];
@@ -39,6 +44,8 @@ export function editorValue(original: Raw, form: Raw): Raw {
   return out;
 }
 
+const shownLanguage = (l: unknown) => knownLanguage(l) ?? 'auto';
+
 /** What the form shows: the config over its defaults. */
 export function formData(config: Raw): Raw {
   const d: Raw = { ...DEFAULTS, ...config };
@@ -46,6 +53,7 @@ export function formData(config: Raw): Raw {
   if (d.networks === null) delete d.networks;
   if (d.default_network === null) delete d.default_network;
   if (d.default_network === 'both') d.default_network = 'all'; // 1.5.1: the editor writes "all"; "both" still works
+  d.language = shownLanguage(config.language);
   d.wifi_channels = (Array.isArray(d.wifi_channels) ? d.wifi_channels : []).map(String);
   if (d.zigbee.z2m_topic === null) delete d.zigbee.z2m_topic;
   return d;
@@ -57,6 +65,7 @@ const num = (min: number, max: number, unit?: string) => ({ number: { min, max, 
 export function editorSchema(t: Localize, detected: string[]) {
   const nets = detected.length ? detected : NETWORKS;
   return [
+    { name: 'language', selector: { select: { mode: 'dropdown', options: [{ value: 'auto', label: t('lang_auto') }, ...Object.entries(LANGUAGES).map(([value, label]) => ({ value, label }))] } } },
     { name: 'networks', selector: { select: { multiple: true, options: opts(t, nets) } } },
     {
       type: 'grid',
@@ -146,6 +155,8 @@ export class MeshNetworkCardEditor extends LitElement {
 
   protected override render(): TemplateResult {
     if (!this.hass) return html``;
+    const lang = languageOf(this.hass);
+    if (!ready(lang)) loadLanguage(lang).then(() => this.requestUpdate());
     const t = localizer(this.hass);
     const det = detect(this.hass);
     const found = detectedText(t, det);

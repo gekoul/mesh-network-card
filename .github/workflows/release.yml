@@ -36,7 +36,7 @@ jobs:
         run: npm run typecheck && npm run build && npm run test:unit
       - name: dist matches the source
         if: steps.v.outputs.skip == 'false'
-        run: git diff --exit-code -- dist/
+        run: git add -N dist && git diff --exit-code -- dist/
       - if: steps.v.outputs.skip == 'false'
         run: npx playwright install --with-deps chromium && npm run test:e2e
       # The release notes are the version's section of CHANGELOG.md ("## 1.4.0 (date)" up to the next "## ").
@@ -54,6 +54,10 @@ jobs:
           tag_name: ${{ steps.v.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: ${{ steps.v.outputs.tag }}
-          files: dist/mesh-network-card.js
+          # The card and its language packs: HACS downloads every file of the release.
+          files: |
+            dist/mesh-network-card.js
+            dist/mesh-network-card-*.json
+          fail_on_unmatched_files: true
           body_path: ${{ runner.temp }}/notes.md
           prerelease: ${{ contains(steps.v.outputs.tag, '-') || startsWith(steps.v.outputs.tag, 'v0.') }}

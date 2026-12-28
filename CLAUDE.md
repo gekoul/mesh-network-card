@@ -11,6 +11,9 @@ the maintainer's private Home Assistant repository; this file carries what work 
   from `scripts/sanitise-fixtures.mjs`, which keeps an allowlist of fields and aborts if a real value remains. `.gitignore`
   blocks `*.raw.json`, `fixtures-raw/` and `.local/`.
 - `dist/` is committed and must match the source: run `npm run build` before committing (CI fails otherwise).
+- Languages: English is in the card, every other `src/translations/<code>.json` is built to `dist/mesh-network-card-<code>.json`
+  (a release asset, installed by HACS next to the card) and fetched when needed. A new text goes into every language. Technical
+  words (uplink, hop, router, parent, coordinator, border router, LQI, RSSI) stay in English in new translations.
 - Release = bump `version` in `package.json` on main; the release workflow tags and publishes. `-dev` versions never release.
 - Test-first for adapters and topology: fixture tests before code. Parity with the legacy cards' `_compute` on the house-a
   fixtures (same parents, hops, backups) is a release gate.

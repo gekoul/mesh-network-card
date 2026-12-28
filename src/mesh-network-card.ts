@@ -16,7 +16,7 @@ import { batteryKey, batteryOf, type Battery } from './battery';
 import { clearBaseline, compareBaseline, readBaseline, saveBaseline, snapshot, type Baseline } from './baseline';
 import { scaleOf } from './quality';
 import { computeTopology } from './topology';
-import { localizer, type Key, type Localize } from './localize';
+import { languageOf, loadLanguage, localeOf, localizer, ready, type Key, type Localize } from './localize';
 import { collectZ2m, collectZwave, downloadJson, ISSUE_URL, sampleFileName, type SampleKind } from './sample';
 import { styles } from './styles';
 import type { CardConfig, HideKey, HomeAssistant, Network, ViewMode } from './types';
@@ -48,6 +48,8 @@ type Mode = Network | 'both';
 /** The pull-downs of the top bar (1.9); on a phone they open as sheets. 'details' is the overview where there is no side panel. */
 type MenuId = 'net' | 'view' | 'show' | 'more' | 'details';
 interface Saved { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean; links?: boolean }
+/** How long the first drawing waits for a language pack, in ms. */
+const LANG_WAIT = 1000;
 /** The Web view can be enlarged this much. */
 const MAX_ZOOM = 6;
 
@@ -260,7 +262,7 @@ export class MeshNetworkCard extends LitElement {
     if (!this._started && this.hass && this._config) return true;
     if (changed.size > 1 || !changed.has('hass')) return true;
     const old = changed.get('hass') as HomeAssistant | undefined;
-    return !old || old.language !== this.hass?.language || old.locale?.language !== this.hass?.locale?.language
+    return !old || old.language !== this.hass?.language || old.locale?.language !== this.hass?.locale?.language || old.config?.language !== this.hass?.config?.language
       || componentsKey(this.hass) !== this._compKey
       || (!!this.hass && old.states !== this.hass.states && this._live.keyFor(this.hass.states) !== this._live.key)
       // 1.6: a battery level changed (only when the card shows batteries).
@@ -276,6 +278,7 @@ export class MeshNetworkCard extends LitElement {
     // Light theme: quality-coloured text takes more of the text colour (see --mesh-ink in styles.ts).
     this.toggleAttribute('light', this.hass?.themes?.darkMode === false);
     if (!this.hass || !this._config) return;
+    this._needLanguage();
     this._applyLive();
     const key = componentsKey(this.hass);
     if (this._started && key === this._compKey) return;
@@ -291,6 +294,21 @@ export class MeshNetworkCard extends LitElement {
     this._schedule();
     this._load();
   }
+
+  /** The language's pack (1.12). The first drawing waits for it a moment, so that the card does not start in English and then change. */
+  private _needLanguage() {
+    const lang = languageOf(this.hass, this._config!.language);
+    if (ready(lang)) { loadLanguage(lang).then(() => { if (this._langShown !== this._locale) this.requestUpdate(); }); return; }
+    if (this._langAsked === lang) return;
+    this._langAsked = lang;
+    this._langWait = !this.hasUpdated;
+    const go = () => { this._langWait = false; this.requestUpdate(); };
+    if (this._langWait) setTimeout(() => { if (this._langWait) go(); }, LANG_WAIT);
+    loadLanguage(lang).then(go);
+  }
+  private _langAsked?: string;
+  private _langShown?: string;
+  private _langWait = false;
 
   /** Live availability (1.2): devices HA marked unavailable since the load turn grey now; the topology stats follow. */
   private _applyLive() {
@@ -500,10 +518,11 @@ export class MeshNetworkCard extends LitElement {
   private get _shown(): Network[] {
     return this._mode === 'both' ? this._nets : [this._mode];
   }
+  private get _locale() { return localeOf(this.hass, this._config?.language); }
   // One formatter per language: building an Intl formatter per render costs ~10 ms.
   private _fmt?: { lang: string; f: Intl.DateTimeFormat };
   private _timeFmt() {
-    const lang = this.hass?.locale?.language || this.hass?.language || 'en';
+    const lang = this._locale;
     if (this._fmt?.lang !== lang) {
       let f: Intl.DateTimeFormat;
       try { f = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' }); } catch { f = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }); }
@@ -529,7 +548,7 @@ export class MeshNetworkCard extends LitElement {
 
   private _ctx(t: Localize, views: NetView[]): ViewCtx {
     return {
-      t, cfg: this._config!, phone: this._phone, lang: this.hass?.locale?.language || this.hass?.language || 'en',
+      t, cfg: this._config!, phone: this._phone, lang: this._locale,
       hover: this._hover, pin: this._pin, floor: this._floor, weakOnly: this._weak, showBackups: this._backups, links: this._links, zoom: this._zoom, collapsed: this._collapsed,
       query: fold(this._q),
       area: this._area,
@@ -659,6 +678,8 @@ export class MeshNetworkCard extends LitElement {
   // ---- render ---------------------------------------------------------------------------------------------------
   protected override render() {
     if (!this._config) return html``;
+    if (this._langWait) return html`<ha-card aria-busy="true" style="min-height:${this._compact ? '64px' : '240px'}"></ha-card>`;
+    this._langShown = this._locale;
     const t = localizer(this.hass, this._config.language);
     if (this._started && !this._nets.length) return this._none(t);
     if (this._compact) {
@@ -729,7 +750,7 @@ export class MeshNetworkCard extends LitElement {
   /** What a narrow card shows with layout auto (1.8): all networks, whatever the full card last showed. */
   private _summaryCard(t: Localize) {
     return renderSummary(this._viewsOf(this._nets), {
-      t, cfg: this._config!, lang: this.hass?.locale?.language || this.hass?.language || 'en', nets: this._nets, state: this._state,
+      t, cfg: this._config!, lang: this._locale, nets: this._nets, state: this._state,
       banners: this._banners(t, this._nets.filter((n) => this._state[n]?.status === 'error')),
       onOpen: (a) => this._openFrom(a),
     });

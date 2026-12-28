@@ -1,3 +1,4 @@
+import { knownLanguage, LANGUAGES } from './localize';
 import type { CardConfig, HideKey, Network, ViewMode } from './types';
 
 export const NETWORKS: Network[] = ['zigbee', 'thread', 'zwave'];
@@ -104,10 +105,15 @@ export function normaliseConfig(raw: unknown): Normalised {
   }
   const minChanges = Number(c.stability?.min_changes ?? DEFAULTS.stability.min_changes);
 
+  // An unknown language is passed over: the card then follows the profile.
+  const language = c.language == null || c.language === '' || c.language === 'auto' ? undefined : knownLanguage(c.language) ? String(c.language) : undefined;
+  if (c.language != null && c.language !== '' && c.language !== 'auto' && !language) warnings.push(`language "${c.language}" is not available; use ${Object.keys(LANGUAGES).join(', ')}`);
+
   const config: CardConfig = {
     ...DEFAULTS,
     ...c,
     type: String(c.type ?? 'custom:mesh-network-card'),
+    language,
     networks,
     default_network: dn,
     default_view: dv,
