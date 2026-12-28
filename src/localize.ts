@@ -9,7 +9,7 @@ declare const __VERSION__: string;
  * To add a language: copy en.json to <code>.json, translate the values and add it here.
  */
 export const LANGUAGES: Record<string, string> = {
-  en: 'English', de: 'Deutsch', el: 'Ελληνικά', es: 'Español', fr: 'Français', it: 'Italiano', nl: 'Nederlands', pt: 'Português', sv: 'Svenska',
+  en: 'English', cs: 'Čeština', de: 'Deutsch', el: 'Ελληνικά', es: 'Español', fr: 'Français', it: 'Italiano', nl: 'Nederlands', pl: 'Polski', pt: 'Português', sv: 'Svenska',
 };
 export type Key = keyof typeof en;
 type Table = Record<string, string>;
@@ -57,9 +57,8 @@ export function loadLanguage(code: string, get: (url: string, init?: RequestInit
         }
         const raw = (await r.json()) as unknown;
         const table: Table = {};
-        if (raw && typeof raw === 'object') for (const k of Object.keys(en)) {
-          const v = (raw as Record<string, unknown>)[k];
-          if (typeof v === 'string') table[k] = v;
+        if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw)) {
+          if (typeof v === 'string' && k.replace(/_few$/, '') in en) table[k] = v;
         }
         packs.set(code, table);
         failed.delete(code);
@@ -90,12 +89,22 @@ export function localeOf(hass?: HomeAssistant, forced?: string): string {
   return same.find((l) => l.includes('-')) ?? code;
 }
 
+// Building a PluralRules is slow: one per language.
+const rules = new Map<string, Intl.PluralRules>();
+function isFew(code: string, n: number): boolean {
+  let r = rules.get(code);
+  if (!r) rules.set(code, (r = new Intl.PluralRules(code)));
+  return r.select(n) === 'few';
+}
+
 export function localizer(hass?: HomeAssistant, forced?: string) {
-  const table: Table = packs.get(languageOf(hass, forced)) ?? en;
+  const code = languageOf(hass, forced), table: Table = packs.get(code) ?? en;
   return (key: Key, vars?: Record<string, string | number>) => {
-    // Singular: a <key>_one entry is used when n is 1.
-    const one = vars?.n === 1 ? (table[`${key}_one`] ?? (en as Table)[`${key}_one`]) : undefined;
-    let s = one ?? table[key] ?? (en as Table)[key] ?? key;
+    // Singular: a <key>_one entry is used when n is 1. Polish and Czech also have <key>_few, for 2 to 4 (1.13).
+    const n = vars?.n;
+    const form = n === 1 ? (table[`${key}_one`] ?? (en as Table)[`${key}_one`])
+      : typeof n === 'number' && table[`${key}_few`] && isFew(code, n) ? table[`${key}_few`] : undefined;
+    let s = form ?? table[key] ?? (en as Table)[key] ?? key;
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, () => String(v));
     return s;
   };

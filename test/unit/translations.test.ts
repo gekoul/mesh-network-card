@@ -20,7 +20,11 @@ describe('translations', () => {
   for (const code of Object.keys(LANGUAGES)) {
     it(`${code} has every key with the same placeholders as English`, () => {
       const t = table(code);
-      expect(Object.keys(t).sort()).toEqual(Object.keys(en).sort());
+      expect(Object.keys(t).filter((k) => !k.endsWith('_few')).sort()).toEqual(Object.keys(en).sort());
+      // Extra forms for 2 to 4, only where the language has them and only of an existing text.
+      const few = Object.keys(t).filter((k) => k.endsWith('_few'));
+      expect(few.sort()).toEqual(new Intl.PluralRules(code).resolvedOptions().pluralCategories.includes('few') ? Object.keys(en).filter((k) => k.endsWith('_one') && k !== 'c_weak_one' && k !== 'about_min_one').map((k) => k.replace('_one', '_few')).sort() : []);
+      for (const k of few) expect(placeholders(t[k]), k).toEqual(placeholders((en as Record<string, string>)[k.replace('_few', '')]));
       for (const [k, v] of Object.entries(en)) {
         expect(placeholders(t[k]), k).toEqual(placeholders(v));
         expect(t[k].trim(), k).not.toBe('');
@@ -119,6 +123,22 @@ describe('language packs (1.12)', () => {
   it('a file that is not a pack does not break the card', async () => {
     await loadLanguage('de', serve([1, 2]));
     expect(localizer(hass('de'))('circle')).toBe('Circle');
+  });
+});
+
+describe('counting in Polish and Czech (1.13)', () => {
+  beforeEach(() => resetLanguages());
+  it.each([
+    ['pl', [0, '0 routerów'], [1, '1 router'], [2, '2 routery'], [4, '4 routery'], [5, '5 routerów'], [12, '12 routerów'], [21, '21 routerów'], [22, '22 routery'], [112, '112 routerów']],
+    ['cs', [0, '0 routerů'], [1, '1 router'], [2, '2 routery'], [4, '4 routery'], [5, '5 routerů'], [12, '12 routerů'], [22, '22 routerů']],
+  ] as [string, ...[number, string][]][])('%s', async (code, ...cases) => {
+    await loadLanguage(code, serve(table(code)));
+    const t = localizer(hass(code));
+    expect(cases.map(([n]) => t('s_routers', { n }))).toEqual(cases.map(([, s]) => s));
+  });
+  it('other languages are as before', async () => {
+    await loadLanguage('fr', serve(table('fr')));
+    expect([0, 1, 2, 5].map((n) => localizer(hass('fr'))('s_ends', { n }))).toEqual(['0 appareils finaux', '1 appareil final', '2 appareils finaux', '5 appareils finaux']);
   });
 });
 

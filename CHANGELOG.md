@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.0 (2026-12-28)
+
+### Polish and Czech
+- **Two new languages: Polish and Czech.** The card follows the language of your Home Assistant profile, or choose one under
+  **Language** in the visual editor. That makes eleven languages.
+- **Counts read correctly** in both: 1 router, 2 routery, 5 routerów in Polish and 5 routerů in Czech.
+- As in the other new languages, technical words such as uplink, hop, router and parent stay in English. The texts were written with the
+  help of AI, so [corrections are welcome](https://github.com/gekoul/mesh-network-card/blob/main/CONTRIBUTING.md#add-or-improve-a-language).
+- If you install the card by hand, also copy `mesh-network-card-pl.json` or `mesh-network-card-cs.json` next to `mesh-network-card.js`.
+
 ## 1.12.0 (2026-12-28)
 
 ### Six new languages
