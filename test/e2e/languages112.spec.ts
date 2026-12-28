@@ -87,7 +87,7 @@ test("the card's own language wins over the profile, and the system language hel
   await expect(legend(page)).toContainText('Υπόμνημα');
 });
 
-for (const lang of ['en', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pt', 'sv'])
+for (const lang of ['en', 'cs', 'de', 'el', 'es', 'fr', 'it', 'nl', 'pl', 'pt', 'sv'])
   test(`the counts in the side panel are not cut off: ${lang}`, async ({ page }) => {
     await load(page, { default_network: 'zigbee' }, wide + `&lang=${lang}`);
     await settled(page);
