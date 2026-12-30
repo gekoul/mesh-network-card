@@ -20,11 +20,22 @@
 - Works with the mouse, by touch and with the keyboard. It needs Home Assistant 2025.12 or newer and a card wider than a phone; a phone
   shows the saved layout, and you swipe sideways to see the rest of a large floor.
 
+### Your floor plan behind the rooms
+- **Add a picture of each floor**: press **Arrange**, then **Add a picture**, and drag the rooms over it. A scan, a photo or a drawing will do.
+- **It takes the colours of your theme**, so a black and white plan reads well in dark and light. Switch **Theme colours** off to see the
+  picture as it is, and set how strongly it shows.
+- **The rooms lose their boxes** once a picture is there: its walls do that job. Names, devices and links stay on top.
+- **It is kept in Home Assistant**, made smaller if it is large, and without what a photo says about where it was taken. The card deletes
+  it there when you remove or replace it.
+
 ### Good to know
 - **Rooms replaces the Areas view**, which only showed a coloured tile per room. If your card opens in it (`default_view: map`), it now
   opens in Rooms; you do not need to change anything.
 - Until you arrange a floor yourself, the card decides where its rooms go and keeps linked rooms close together.
-- There was no version 1.14.0: Rooms and Arrange come together.
+- There was no version 1.14.0: Rooms, Arrange and floor plans come together.
+- PDF plans cannot be used as they are: save the page as a picture, or take a screenshot.
+- Home Assistant shows an uploaded picture, without a login, to anyone who has its long random address. That is so for every picture you
+  upload to it.
 - A device in the wrong room? Change its area in Home Assistant.
 
 ## 1.13.0 (2026-12-28)

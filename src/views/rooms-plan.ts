@@ -4,6 +4,7 @@
 import type { HomeAssistant } from '../types';
 import { colsIn, HEAD, type RoomBox, type RoomIn, type RoomsLayout } from './rooms-layout';
 import type { Points } from './web-layout';
+import { deletePicture } from './floor-picture';
 
 export const PLANS_KEY = 'mesh-network-card:floors:v1';
 export const GRID = 20;
@@ -12,11 +13,13 @@ const MIN_W = 80, MIN_H = 60, MOST = 20_000;
 /** x, y, width, height */
 export type Rect = [number, number, number, number];
 export interface PlanRoom { box: Rect; /** Places as parts of the room's width and height, so they follow when it is resized. */ at: Record<string, [number, number]> }
-export interface Plan { rooms: Record<string, PlanRoom> }
+/** The picture behind the rooms: its id in Home Assistant (a blob: address until it is saved), how strongly it shows, whether it is drawn in the theme's colour, and whether its paper is light. */
+export interface PlanPic { id: string; box: Rect; show: number; tint: boolean; light: boolean }
+export interface Plan { rooms: Record<string, PlanRoom>; pic?: PlanPic }
 /** By floor id; '' for the devices without a floor. */
 export type Plans = Record<string, Plan>;
 export interface Frame { x: number; y: number; w: number; h: number }
-export interface Placed { boxes: Map<string, RoomBox>; at: Points; order: Map<string, string[]>; width: number; height: number; /** Pixels per unit, and the unit at the left top. */ s: number; frame: Frame }
+export interface Placed { boxes: Map<string, RoomBox>; at: Points; order: Map<string, string[]>; width: number; height: number; /** Pixels per unit, and the unit at the left top. */ s: number; frame: Frame; pic?: Frame }
 type Hass = Pick<HomeAssistant, 'callWS'>;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= MOST;
@@ -24,6 +27,11 @@ const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'o
 const in01 = (v: number) => Math.max(0, Math.min(1, v));
 
 // ---- kept in Home Assistant ----------------------------------------------------------------------------------------
+const rect = (v: unknown): v is Rect => Array.isArray(v) && v.length === 4 && v.every(num) && v[2] > 0 && v[3] > 0;
+function parsePic(p: unknown): PlanPic | undefined {
+  if (!obj(p) || typeof p.id !== 'string' || !/^[0-9a-f]{32}$/i.test(p.id) || !rect(p.box)) return undefined;
+  return { id: p.id, box: [...p.box], show: num(p.show) ? Math.max(0.1, Math.min(1, p.show)) : 0.6, tint: p.tint !== false, light: p.light !== false };
+}
 /** The stored value is untrusted input (another version, or edited by hand): take only well-formed parts. */
 export function parsePlans(v: unknown): Plans {
   const out: Plans = {};
@@ -32,12 +40,13 @@ export function parsePlans(v: unknown): Plans {
     if (!obj(p) || !obj(p.rooms)) continue;
     const rooms: Plan['rooms'] = {};
     for (const [id, r] of Object.entries(p.rooms)) {
-      if (!obj(r) || !Array.isArray(r.box) || r.box.length !== 4 || !r.box.every(num) || r.box[2] <= 0 || r.box[3] <= 0) continue;
+      if (!obj(r) || !rect(r.box)) continue;
       const at: PlanRoom['at'] = {};
       if (obj(r.at)) for (const [d, xy] of Object.entries(r.at)) if (Array.isArray(xy) && xy.length === 2 && xy.every(num)) at[d] = [in01(xy[0]), in01(xy[1])];
-      rooms[id] = { box: [...r.box] as Rect, at };
+      rooms[id] = { box: [...r.box], at };
     }
-    if (Object.keys(rooms).length) out[floor] = { rooms };
+    const pic = parsePic(p.pic);
+    if (Object.keys(rooms).length) out[floor] = { rooms, ...(pic && { pic }) };
   }
   return out;
 }
@@ -49,18 +58,27 @@ export const readPlans = (hass: Hass): Promise<Plans | null> => read(hass).catch
 
 /** Saves one floor, or with null gives it back to the automatic layout. The others are read again first: they may have changed on another screen. */
 export async function savePlan(hass: Hass, floor: string, plan: Plan | null): Promise<Plans> {
-  const value = { ...(await read(hass)) };
+  const was = await read(hass), value = { ...was };
   if (plan) value[floor] = plan; else delete value[floor];
   await hass.callWS({ type: 'frontend/set_system_data', key: PLANS_KEY, value });
+  const ids = (p: Plans) => new Set(Object.values(p).flatMap((x) => (x.pic ? [x.pic.id] : []))), used = ids(value);
+  await Promise.all([...ids(was)].filter((id) => !used.has(id)).map((id) => deletePicture(hass, id)));
   return value;
 }
 
 // ---- making a plan -------------------------------------------------------------------------------------------------
 export function extent(p: Plan): Frame {
   const B = Object.values(p.rooms).map((r) => r.box);
+  if (p.pic) B.push(p.pic.box);
   if (!B.length) return { x: 0, y: 0, w: 1, h: 1 };
   const x = Math.min(...B.map((b) => b[0])), y = Math.min(...B.map((b) => b[1]));
   return { x, y, w: Math.max(...B.map((b) => b[0] + b[2])) - x, h: Math.max(...B.map((b) => b[1] + b[3])) - y };
+}
+
+/** Where a new picture goes: around the middle of the rooms, and large enough to hold them. `ratio` is its width over its height. */
+export function fitPicture(f: Frame, ratio: number): Rect {
+  const w = Math.max(f.w, f.h * ratio), h = w / ratio;
+  return [f.x + (f.w - w) / 2, f.y + (f.h - h) / 2, w, h];
 }
 
 const GAP = 8;
@@ -120,7 +138,7 @@ export function complete(plan: Plan, rooms: RoomIn[]): Plan {
     }
     out[r.id] = room;
   }
-  return { rooms: out };
+  return { ...plan, rooms: out };
 }
 
 /** Of a completed plan: what was shown, and what was saved before. */
@@ -131,15 +149,16 @@ export function only(plan: Plan, shown: RoomIn[], saved?: Plan): Plan {
     const had = saved?.rooms[id], see = seen.get(id);
     if (had || see) rooms[id] = { box: r.box, at: Object.fromEntries(Object.entries(r.at).filter(([d]) => see?.has(d) || had?.at[d])) };
   }
-  return { rooms };
+  return { ...plan, rooms };
 }
 
 /** As it is saved: from 0, 0 and rounded, without the rooms that are gone. */
 export function tidy(plan: Plan, room: ((id: string) => boolean) | null): Plan {
   const kept = Object.entries(plan.rooms).filter(([id]) => !room || room(id));
-  const e = extent({ rooms: Object.fromEntries(kept) }), r1 = (v: number) => Math.round(v * 10) / 10, r3 = (v: number) => Math.round(v * 1000) / 1000;
-  return { rooms: Object.fromEntries(kept.map(([id, r]) => [id, {
-    box: [r1(r.box[0] - e.x), r1(r.box[1] - e.y), r1(r.box[2]), r1(r.box[3])] as Rect,
+  const e = extent({ ...plan, rooms: Object.fromEntries(kept) }), r1 = (v: number) => Math.round(v * 10) / 10, r3 = (v: number) => Math.round(v * 1000) / 1000;
+  const box = (b: Rect): Rect => [r1(b[0] - e.x), r1(b[1] - e.y), r1(b[2]), r1(b[3])];
+  return { ...(plan.pic && { pic: { ...plan.pic, box: box(plan.pic.box) } }), rooms: Object.fromEntries(kept.map(([id, r]) => [id, {
+    box: box(r.box),
     at: Object.fromEntries(Object.entries(r.at).map(([d, p]) => [d, [r3(p[0]), r3(p[1])] as [number, number]])),
   }])) };
 }
@@ -158,7 +177,7 @@ const within = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 :
 export function place(plan: Plan, shown: RoomIn[], all: RoomIn[], frame: Frame | undefined, W: number, H: number, phone: boolean): Placed {
   const full = complete(plan, all).rooms, see = new Map(shown.map((r) => [r.id, r.ids])), known = new Set(all.map((r) => r.id));
   const draw = Object.entries(full).filter(([id]) => see.has(id) || (plan.rooms[id] && known.has(id)));
-  const f = frame ?? extent({ rooms: Object.fromEntries(draw) });
+  const f = frame ?? extent({ ...plan, rooms: Object.fromEntries(draw) });
   const s = scaleFor(f, W, H, phone);
   const boxes: Placed['boxes'] = new Map(), at: Points = new Map(), order: Placed['order'] = new Map();
   // Larger rooms first, so that a room standing in another is drawn on top of it.
@@ -169,11 +188,11 @@ export function place(plan: Plan, shown: RoomIn[], all: RoomIn[], frame: Frame |
     for (const d of ids) at.set(d, { x: within(b.x + r.at[d][0] * b.w, b.x + 14, b.x + b.w - 14), y: within(b.y + r.at[d][1] * b.h, b.y + HEAD + 6, b.y + b.h - 24) });
     order.set(id, [...ids].sort((p, q) => at.get(p)!.y - at.get(q)!.y || at.get(p)!.x - at.get(q)!.x));
   }
-  return { boxes, at, order, width: f.w * s, height: f.h * s, s, frame: f };
+  return { boxes, at, order, width: f.w * s, height: f.h * s, s, frame: f, ...(plan.pic && { pic: { x: (plan.pic.box[0] - f.x) * s, y: (plan.pic.box[1] - f.y) * s, w: plan.pic.box[2] * s, h: plan.pic.box[3] * s } }) };
 }
 
 // ---- edits ---------------------------------------------------------------------------------------------------------
-const setBox = (p: Plan, id: string, box: Rect): Plan => ({ rooms: { ...p.rooms, [id]: { ...p.rooms[id], box } } });
+const setBox = (p: Plan, id: string, box: Rect): Plan => ({ ...p, rooms: { ...p.rooms, [id]: { ...p.rooms[id], box } } });
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 export function moveRoom(p: Plan, id: string, dx: number, dy: number, snap: boolean, f: Frame): Plan {
@@ -195,5 +214,5 @@ export function sizeRoom(p: Plan, id: string, side: string, dx: number, dy: numb
 /** x, y: where on the floor. A device stays in its room: that is its area in Home Assistant. */
 export function moveDevice(p: Plan, room: string, id: string, x: number, y: number, snap: boolean): Plan {
   const r = p.rooms[room], [bx, by, w, h] = r.box, to = (v: number) => (snap ? near(v, GRID / 2) : v);
-  return { rooms: { ...p.rooms, [room]: { ...r, at: { ...r.at, [id]: [in01((to(x) - bx) / w), in01((to(y) - by) / h)] } } } };
+  return { ...p, rooms: { ...p.rooms, [room]: { ...r, at: { ...r.at, [id]: [in01((to(x) - bx) / w), in01((to(y) - by) / h)] } } } };
 }

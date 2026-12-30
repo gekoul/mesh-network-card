@@ -39,6 +39,17 @@ const batteries = () => {
 };
 
 const wide = { w: 1280, h: 800, scale: 1.5 }, phone = { w: 422, h: 832, scale: 2 };
+/** Level 1 over the invented plan in test/fixtures/floor-plan.svg. */
+const planned = async (l, page) => {
+  await l('.nb.arrange').click(); await l('input[type=file]').setInputFiles('test/fixtures/floor-plan.svg'); await l('.floorpic').waitFor();
+  await page.evaluate(() => {
+    const at = { 'Room 07': [420, 200, 236, 456], 'Room 10': [656, 396, 268, 260], 'Room 01': [0, 0, 420, 376], 'Room 02': [656, 0, 268, 270], 'Room 03': [656, 270, 268, 126], 'Room 12': [420, 0, 236, 200], 'Room 11': [200, 376, 220, 280] };
+    const el = window.el, a = el._arr, names = new Map(el._viewsOf(el._nets).flatMap((v) => [...v.g.nodes.values()].map((n) => [n.area?.id ?? '', n.area?.name])));
+    a.set({ rooms: Object.fromEntries(Object.entries(a.plan.rooms).map(([id, r]) => [id, { ...r, box: at[names.get(id)] ?? r.box }])), pic: { ...a.plan.pic, box: [0, 0, 924, 656] } });
+    el.requestUpdate();
+  });
+  await l('.arrbar .save').click(); await l('.nb.arrange').waitFor();
+};
 const SHOTS = [
   { file: 'dark-all-circle', ...wide, theme: 'ha-dark', cfg: { default_view: 'circle' }, extra: all },
   { file: 'light-zigbee-tree', ...wide, theme: 'ha-light', cfg: { default_network: 'zigbee' }, extra: all, act: (l) => l('.tree .row').nth(3).click() },
@@ -57,6 +68,7 @@ const SHOTS = [
   { file: 'phone-columns-light', ...phone, theme: 'ha-light', cfg: { default_network: 'zigbee', default_view: 'columns' }, extra: '&components=zha,matter' },
   { file: 'dark-rooms', ...wide, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: all },
   { file: 'dark-arrange', ...wide, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: all, act: async (l) => { await l('.nb.arrange').click(); await l('.room').first().focus(); await l('.room').first().press('Enter'); } },
+  { file: 'dark-floor-plan', ...wide, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: all, act: planned },
   { file: 'phone-rooms-light', ...phone, theme: 'ha-light', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: '&components=zha,matter' },
   { file: 'phone-rooms-device-dark', ...phone, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: '&components=zha,matter', act: (l) => l('svg.rooms .node').filter({ hasText: 'Router 15' }).first().click() },
 ];
@@ -71,7 +83,7 @@ try {
     await open();
     if (s.seed) { await page.evaluate(yesterday); await open('&keephistory=1'); await page.evaluate(batteries); }
     await page.waitForTimeout(400);
-    if (s.act) await s.act(l);
+    if (s.act) await s.act(l, page);
     await page.mouse.move(1, 1);
     await page.waitForTimeout(400);
     await page.screenshot({ path: `images/${s.file}.png` });

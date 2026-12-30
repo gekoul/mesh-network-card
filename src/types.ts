@@ -77,6 +77,9 @@ export interface HomeAssistant {
   themes?: { darkMode?: boolean };
   states: Record<string, { entity_id: string; state: string; attributes: Record<string, unknown>; last_changed?: string }>;
   callWS<T = unknown>(msg: Record<string, unknown>): Promise<T>;
+  /** Pictures behind the floors (1.15). */
+  fetchWithAuth?(path: string, init?: RequestInit): Promise<Response>;
+  hassUrl?(path?: string): string;
   callApi?<T = unknown>(method: string, path: string, body?: unknown): Promise<T>;
   /** Websocket subscriptions (network samples, 1.1.1). */
   connection?: { subscribeMessage<T = unknown>(cb: (msg: T) => void, msg: Record<string, unknown>): Promise<() => unknown> };

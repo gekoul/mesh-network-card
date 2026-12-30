@@ -7,7 +7,7 @@ import { edgesOf } from './graph';
 import { edge, focusOf, label, node, radius } from './graph-draw';
 import { icon } from './icons';
 import { roomsFor, shiftOf, type RoomBox, type RoomIn } from './rooms-layout';
-import { fromLayout, place, type Placed, type Plan } from './rooms-plan';
+import { fromLayout, place, type Frame, type Placed, type Plan, type PlanPic } from './rooms-plan';
 import { labelsThatFit } from './web-layout';
 
 export interface FloorTab { id: string; name: string }
@@ -116,6 +116,14 @@ export const lineOf = (v: NetView, L: Pick<Placed, 'at'>, c: ViewCtx, f: Focus) 
   return edge(v, e, `M${F(p.x)} ${F(p.y)}L${F(q.x)} ${F(q.y)}`, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, c, f);
 });
 
+/** The picture behind a floor. In the theme's colour only its lines are drawn: how dark a spot is (light, on dark paper) is how solid it gets. */
+export function pictureOf(p: PlanPic | undefined, at: Frame | undefined, c: ViewCtx) {
+  if (!p || !at || c.room!.broken.has(p.id)) return nothing;
+  const k = p.light ? -1.15 : 1.2, lines = [0.2126, 0.7152, 0.0722].map((v) => (v * k).toFixed(4)).join(' ');
+  return svg`${p.tint ? svg`<filter id="picink" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feColorMatrix result="lines" values=${`0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ${lines} ${p.light ? 1.1 : -0.12} 0`}></feColorMatrix><feFlood class="ink"></feFlood><feComposite operator="in" in2="lines"></feComposite></filter>` : nothing}
+    <image class="floorpic" href=${c.room!.pictureUrl(p.id)} x=${F(at.x)} y=${F(at.y)} width=${F(at.w)} height=${F(at.h)} preserveAspectRatio="none" opacity=${p.show} filter=${p.tint ? 'url(#picink)' : 'none'} aria-hidden="true" @error=${() => c.room!.onBroken(p.id)}></image>`;
+}
+
 /** Room for the map, below the floor buttons. */
 function space(c: ViewCtx, bar: boolean, W: number, H: number) {
   const pad = c.phone ? 10 : 14, top = !bar ? 12 : c.phone ? 60 : 52;
@@ -185,7 +193,8 @@ export function renderRooms(views: NetView[], c: ViewCtx, W: number, H: number) 
       <rect class="hit" x="-3" y="-15" width=${wide + 6} height="30"></rect><rect class="pillbox" y="-9" width=${wide} height="18" rx="9"></rect><text x=${wide / 2} y="0.5">${text}</text><title>${tip}</title></g>`;
   };
 
-  return html`${bar}<svg class="mesh rooms" style="margin:${bar === nothing ? top : 0}px ${pad}px 0 ${F(left)}px" width=${wide} height=${Math.ceil(L.height)} viewBox="0 0 ${wide} ${Math.ceil(L.height)}">
+  return html`${bar}<svg class="mesh rooms ${P?.pic && !c.room!.broken.has(plan!.pic!.id) ? 'haspic' : ''}" style="margin:${bar === nothing ? top : 0}px ${pad}px 0 ${F(left)}px" width=${wide} height=${Math.ceil(L.height)} viewBox="0 0 ${wide} ${Math.ceil(L.height)}">
+    ${pictureOf(plan?.pic, P?.pic, c)}
     ${repeat(rooms, (r) => r.id, (r) => { const b = L.boxes.get(r.id)!; return svg`<rect class="room ${c.area && c.area === r.id ? 'on' : ''}" x=${F(b.x + 0.5)} y=${F(b.y + 0.5)} width=${F(b.w - 1)} height=${F(b.h - 1)} rx="10"></rect>`; })}
     <g>${views.flatMap((v) => lineOf(v, L, c, f))}</g>
     ${repeat(rooms, (r) => r.id, (r) => {
