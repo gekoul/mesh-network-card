@@ -5,16 +5,18 @@ import { repeat } from 'lit/directives/repeat.js';
 import type { NetView, ViewCtx } from './common';
 import { focusOf, node } from './graph-draw';
 import { icon } from './icons';
-import { extent, GRID, moveDevice, moveRoom, place, scaleFor, sizeRoom, type Frame, type Placed, type Plan } from './rooms-plan';
-import { floorTabs, lineOf, nameOf, namesOf, roomInputs, roomsOf, roomTitle } from './rooms';
+import { extent, fitPicture, GRID, moveDevice, moveRoom, place, scaleFor, sizeRoom, type Frame, type Placed, type Plan, type PlanPic } from './rooms-plan';
+import { floorTabs, lineOf, nameOf, namesOf, pictureOf, roomInputs, roomsOf, roomTitle } from './rooms';
 
 interface Step { plan: Plan; frame: Frame; auto: boolean }
 interface Drag { pointer: number; kind: 'room' | 'size' | 'device'; room: string; id: string; side: string; x: number; y: number; /** Where the device was, in units. */ from: { x: number; y: number }; base: Plan; moved: boolean }
-export interface Host { changed: () => void; /** The automatic layout of this floor. */ automatic: (snap: boolean) => Plan; /** null: back to the automatic layout. */ save: (plan: Plan | null) => Promise<void>; close: () => void }
+export interface Host { changed: () => void; /** The automatic layout of this floor. */ automatic: (snap: boolean) => Plan; /** null: back to the automatic layout. */ save: (plan: Plan | null) => Promise<void>; close: () => void;
+  /** Reads a picture file for behind the rooms; absent where Home Assistant cannot keep one. Fails on a file that is no picture. */
+  picture?: (file: File) => Promise<{ id: string; ratio: number; light: boolean }> }
 
 const EDGE = 2 * GRID, SIDES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 const sheet = (p: Plan, known: Set<string>): Frame => {
-  const e = extent({ rooms: Object.fromEntries(Object.entries(p.rooms).filter(([id]) => known.has(id))) });
+  const e = extent({ ...p, rooms: Object.fromEntries(Object.entries(p.rooms).filter(([id]) => known.has(id))) });
   return { x: e.x - EDGE, y: e.y - EDGE, w: e.w + 2 * EDGE, h: e.h + 2 * EDGE };
 };
 const join = (a: Frame, b: Frame): Frame => {
@@ -31,9 +33,13 @@ export class Arranger {
   auto = false;
   busy = false;
   error: string | null = null;
+  /** The file chosen is not a picture. */
+  bad = false;
   frame: Frame;
   private past: Step[] = [];
   private drag?: Drag;
+  /** The plan before the slider under way. */
+  private was?: Plan;
   private last?: Placed;
 
   constructor(readonly floor: string, public plan: Plan, private readonly known: Set<string>, private readonly host: Host) {
@@ -47,6 +53,7 @@ export class Arranger {
     this.plan = plan;
     this.auto = false;
     this.error = null;
+    this.bad = false;
     this.frame = join(this.frame, sheet(plan, this.known)); // the sheet grows when a room is put at its edge
   }
 
@@ -58,12 +65,57 @@ export class Arranger {
     this.host.changed();
   };
   automatic = () => {
-    this.set(this.host.automatic(this.snap));
-    this.auto = true;
+    const plan = this.host.automatic(this.snap), pic = this.plan.pic;
+    // With a picture the floor stays one arranged by hand: the automatic layout has none.
+    this.set(pic ? { ...plan, pic: { ...pic, box: fitPicture(extent(plan), pic.box[2] / pic.box[3]) } } : plan);
+    this.auto = !pic;
     this.frame = sheet(this.plan, this.known);
     this.sel = this.dev = null;
     this.host.changed();
   };
+  // ---- the picture behind the rooms ---------------------------------------------------------------------------------
+  private choose = async (e: Event) => {
+    const el = e.target as HTMLInputElement, file = el.files?.[0];
+    el.value = ''; // the same file can be chosen again
+    if (!file || this.busy || !this.host.picture) return;
+    this.busy = true;
+    this.bad = false;
+    this.host.changed();
+    try {
+      const { ratio, ...p } = await this.host.picture(file), old = this.plan.pic;
+      const rooms = extent({ rooms: Object.fromEntries(Object.entries(this.plan.rooms).filter(([id]) => this.known.has(id))) });
+      // In place of another it keeps its corner and width: often it is the same plan, drawn better.
+      this.set({ ...this.plan, pic: { show: old?.show ?? 0.6, tint: old?.tint ?? true, ...p, box: old ? [old.box[0], old.box[1], old.box[2], old.box[2] / ratio] : fitPicture(rooms, ratio) } });
+    } catch { this.bad = true; }
+    this.busy = false;
+    this.host.changed();
+  };
+  private removePicture = () => { const { pic: _, ...plan } = this.plan; this.set(plan); this.host.changed(); };
+  /** While a slider moves the picture follows; one step of Undo when it is let go. */
+  private slide(p: Partial<PlanPic>) {
+    this.was ??= this.plan;
+    this.plan = { ...this.plan, pic: { ...this.plan.pic!, ...p } };
+    this.host.changed();
+  }
+  private slid = () => {
+    if (this.was) this.set(this.plan, this.was);
+    this.was = undefined;
+    this.host.changed();
+  };
+  private pictureRows(c: ViewCtx) {
+    const p = this.plan.pic, can = !!this.host.picture;
+    if (!p && !can) return nothing;
+    const pick = (label: string) => html`<button class="nb pick" ?disabled=${this.busy} @click=${(e: Event) => ((e.currentTarget as Element).nextElementSibling as HTMLElement).click()}>${label}</button><input type="file" accept="image/*" hidden aria-label=${label} @change=${this.choose}>`;
+    const slider = (cls: string, label: string, min: number, max: number, step: number, value: number, set: (v: number) => void) => html`<label class="slide ${cls}"><span>${label}</span><input type="range" min=${min} max=${max} step=${step} .value=${String(value)} ?disabled=${this.busy}
+      @input=${(e: Event) => set(Number((e.target as HTMLInputElement).value))} @change=${this.slid}></label>`;
+    return html`${p ? html`
+      ${slider('show', c.t('pic_show'), 10, 100, 5, Math.round(p.show * 100), (v) => this.slide({ show: v / 100 }))}
+      ${slider('size', c.t('pic_size'), 300, 2000, 10, Math.round(p.box[2]), (v) => this.slide({ box: [p.box[0], p.box[1], v, (v * p.box[3]) / p.box[2]] }))}
+      <button class="mr tint" role="switch" aria-checked=${p.tint} ?disabled=${this.busy} @click=${() => { this.slide({ tint: !p.tint }); this.slid(); }}><span class="g">${c.t('pic_tint')}</span><i class="tg ${p.tint ? 'on' : ''}"></i></button>
+      <span class="acts">${can ? pick(c.t('pic_replace')) : nothing}<button class="nb rmpic" ?disabled=${this.busy} @click=${this.removePicture}>${c.t('pic_remove')}</button></span>` : pick(c.t('pic_add'))}
+      ${this.bad ? html`<div class="note" role="alert">${c.t('pic_bad')}</div>` : nothing}`;
+  }
+
   toggleSnap = () => { this.snap = !this.snap; this.host.changed(); };
   cancel = () => { if (!this.busy) this.host.close(); };
   save = async () => {
@@ -161,9 +213,10 @@ export class Arranger {
       ${side ? floors.length > 1 ? floors.map((f) => html`<button class="nb ${f.id === this.floor ? 'open' : ''}" disabled><i class="fdot" style="background:${c.floorColor(f.id || undefined)}"></i><span>${f.name}</span></button>`) : nothing
         : html`<b class="arrname">${here?.name}</b>${this.snapRow(c)}${this.autoButton(c)}`}
       <span class="acts">${this.buttons(c)}</span></div>
+      ${!side && (this.host.picture || this.plan.pic) ? html`<div class="floors picbar">${this.pictureRows(c)}</div>` : nothing}
       ${this.error ? html`<div class="banner err" role="alert">${c.t('arr_failed', { msg: this.error })}</div>` : nothing}
       ${this.auto && !side ? html`<div class="banner" role="status">${c.t('arr_auto_note')}</div>` : nothing}`;
-    const pad = 14, w = W - 2 * pad, h = Math.max(200, H - (side ? 52 : 92) - 14);
+    const pad = 14, w = W - 2 * pad, h = Math.max(200, H - (side ? 52 : 144) - 14);
     if (w < 50) return bar;
     const all = c.room!.all, shown = roomsOf(views, this.floor, c), rooms = roomsOf(all, this.floor, c);
     // The sheet takes what the card has to spare, so there is room to move things to.
@@ -174,9 +227,10 @@ export class Arranger {
     const by = new Map(rooms.map((r) => [r.id, r])), list = [...L.boxes.keys()].filter((id) => by.has(id));
     const g = GRID * L.s, sel = this.sel !== null ? L.boxes.get(this.sel) : undefined, dot = this.dev ? L.at.get(this.dev) : undefined;
     const size = (id: string) => shown.find((r) => r.id === id)?.devices.length ?? 0;
-    return html`${bar}<svg class="mesh rooms arranging" style="margin:0 ${pad}px" width=${Math.ceil(L.width)} height=${Math.ceil(L.height)} viewBox="0 0 ${Math.ceil(L.width)} ${Math.ceil(L.height)}"
+    return html`${bar}<svg class="mesh rooms arranging ${L.pic ? 'haspic' : ''}" style="margin:0 ${pad}px" width=${Math.ceil(L.width)} height=${Math.ceil(L.height)} viewBox="0 0 ${Math.ceil(L.width)} ${Math.ceil(L.height)}"
       @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up} @keydown=${this.key}>
       <defs><pattern id="arrgrid" width=${g} height=${g} patternUnits="userSpaceOnUse"><circle class="griddot" cx="1" cy="1" r="1"></circle></pattern></defs>
+      ${pictureOf(this.plan.pic, L.pic, c)}
       ${this.snap ? svg`<rect class="grid" width="100%" height="100%" fill="url(#arrgrid)"></rect>` : nothing}
       ${repeat(list, (id) => id, (id) => { const b = L.boxes.get(id)!, r = by.get(id)!; return svg`<rect class="room ${this.sel === id ? 'on' : ''}" data-room=${id} tabindex="0" role="button" aria-pressed=${this.sel === id} aria-label=${c.t('rm_label', { name: r.name, n: size(id) })}
         x=${b.x.toFixed(1)} y=${b.y.toFixed(1)} width=${b.w.toFixed(1)} height=${b.h.toFixed(1)} rx="10"></rect>`; })}
@@ -202,6 +256,7 @@ export class Arranger {
       <div class="k">${c.t('arr_floor')}</div>
       ${this.snapRow(c)}${this.autoButton(c)}
       ${this.auto ? html`<div class="note" role="status">${c.t('arr_auto_note')}</div>` : nothing}
+      ${this.host.picture || this.plan.pic ? html`<div class="k">${c.t('pic')}</div><p>${c.t(this.plan.pic ? 'pic_help' : 'pic_sub')}</p><div class="picrows">${this.pictureRows(c)}</div>` : nothing}
       <div class="k">${c.t('arr_keep')}</div>
       <p>${c.t('arr_keep_sub')}</p></div>`;
   }

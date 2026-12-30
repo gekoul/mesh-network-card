@@ -78,6 +78,10 @@ export interface ViewCtx extends ViewState {
     plan?: Plan;
     onArrange?: () => void;
     arranger: Arranger | null;
+    /** 1.15: where a picture behind a floor is shown from, those that could not be shown, and what to do with one more. */
+    pictureUrl: (id: string) => string;
+    broken: Set<string>;
+    onBroken: (id: string) => void;
     /** The side panel is shown. */
     panel: boolean;
   } | null;

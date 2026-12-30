@@ -57,6 +57,7 @@ const gate = new Promise((r) => (window.release = r));
 window.calls = [];
 // HA's system-wide frontend store (1.6 baseline). ?nobaseline=1: an HA without it (older than 2025.12).
 window.sysdata = window.sysdata || {};
+window.images = window.images || {};
 // Z-Wave JS: a synthetic network (test/fixtures/zwave-synthetic.json). Zigbee2MQTT: the ZHA fixture written as Z2M's
 // raw network map would report it (each neighbour entry a link from the neighbour to the reporting device).
 const x = (ieee) => '0x' + ieee.replace(/:/g, '');
@@ -74,14 +75,25 @@ window.hass = {
   language: q.get('lang') || 'en',
   locale: { language: q.get('lang') || 'en' },
   user: { is_admin: q.get('admin') !== '0' },
-  config: q.get('nocomponents') ? {} : { language: q.get('syslang') || undefined, components: (q.get('components') ?? 'zha,matter').split(',').filter(Boolean) },
+  config: q.get('nocomponents') ? {} : { language: q.get('syslang') || undefined, components: [...(q.get('components') ?? 'zha,matter').split(',').filter(Boolean), ...(q.get('noimages') ? [] : ['image_upload'])] },
   states: Object.fromEntries((q.get('states') || '').split(',').filter(Boolean).map((id) => [id, { entity_id: id, state: 'on', attributes: {} }])),
   themes: { darkMode: !['light', 'ha-light', 'tint', 'fgl'].includes(theme) },
+  // The picture store of Home Assistant (image_upload): window.images, by id.
+  hassUrl: (p = '') => { const id = p.match(/^\/api\/image\/serve\/(\w+)\/original$/)?.[1]; return id ? window.images[id] ?? p : p; },
+  async fetchWithAuth(path, init) {
+    window.calls.push(init.method + ' ' + path);
+    const f = init.body.get('file'), id = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (window.uploadFails) return new Response('', { status: window.uploadFails });
+    window.images[id] = URL.createObjectURL(f);
+    window.uploaded = { name: f.name, type: f.type, size: f.size };
+    return new Response(JSON.stringify({ id }));
+  },
   async callWS(msg) {
     window.calls.push(msg.type);
     switch (msg.type) {
       case 'zha/devices': { if (slow === 'zigbee') await gate; if (fail === 'zigbee') throw { code: 'unknown_command', message: 'Unknown command.' }; if (empty.includes('zigbee')) return []; const d = structuredClone(zha); window.tZha = performance.now(); return d; }
       case 'zha/topology/update': return null;
+      case 'image/delete': delete window.images[msg.image_id]; return null;
       case 'frontend/get_system_data': if (q.get('nobaseline')) throw { code: 'unknown_command', message: 'Unknown command.' }; return { value: window.sysdata[msg.key] ?? null };
       case 'frontend/set_system_data':
         if (q.get('nobaseline')) throw { code: 'unknown_command', message: 'Unknown command.' };

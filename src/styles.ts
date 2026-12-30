@@ -322,6 +322,14 @@ export const styles = css`
   .gripbox { fill: var(--primary-background-color, #fff); stroke: var(--primary-color); stroke-width: 2; }
   .grip:is(.n, .s) { cursor: ns-resize; } .grip:is(.e, .w) { cursor: ew-resize; } .grip:is(.nw, .se) { cursor: nwse-resize; } .grip:is(.ne, .sw) { cursor: nesw-resize; }
   .info.arrange p { margin: 6px 0 0; font-size: 13px; line-height: 1.45; } .info.arrange .mr { padding: 0; margin-bottom: 4px; }
+  /* The picture behind a floor: its walls stand for the boxes, and names keep clear of its lines. */
+  .floorpic { pointer-events: none; } .ink { flood-color: var(--primary-text-color); }
+  .haspic .room:not(.on) { fill: none; } .haspic:not(.arranging) .room:not(.on) { stroke: none; }
+  .haspic :is(.rname, .label) { paint-order: stroke; stroke: var(--primary-background-color, #fff); stroke-width: 3px; stroke-linejoin: round; }
+  .haspic.arranging .room { fill: color-mix(in srgb, var(--primary-color) 7%, transparent); } .haspic.arranging .room.on { fill: color-mix(in srgb, var(--primary-color) 20%, transparent); }
+  .slide { display: flex; align-items: center; gap: 10px; font-size: 13px; min-height: 32px; } .slide input { flex: 1; min-width: 80px; accent-color: var(--primary-color); margin: 0; }
+  .picrows .slide span { flex: 0 0 40%; } .picrows .acts { margin: 6px 0 0; } .picrows .nb { color: var(--primary-text-color); } .picrows > .nb.pick { margin-top: 8px; }
+  .picbar { flex-wrap: wrap; padding-top: 0; gap: 8px 16px; } .floors.picbar .nb:not(.open) { color: var(--primary-text-color); } .picbar .mr { width: auto; min-height: 32px; } .picbar .slide input { width: 90px; }
   .floors .nb { flex: none; } .floors .nb:not(.open) { color: var(--secondary-text-color); } .floors .nb.open { font-weight: 600; }
   .phone .floors { padding: 8px 10px; } .phone .floors .nb { height: 44px; flex: 1 0 auto; justify-content: center; border-radius: 12px; font-size: 13.5px; }
   svg.rooms { display: block; user-select: none; }

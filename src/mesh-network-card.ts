@@ -28,6 +28,7 @@ import { renderInfo } from './views/info';
 import { renderLegend } from './views/legend';
 import { automaticPlan, floorOfArea, floorOfDevice, floorTabs, renderRooms, roomInputs, roomsOf } from './views/rooms';
 import { Arranger } from './views/rooms-arrange';
+import { canKeep, deletePicture, pictureUrl, preparePicture, uploadPicture } from './views/floor-picture';
 import { complete, only, readPlans, savePlan, tidy, type Plan, type Plans } from './views/rooms-plan';
 import { clearRooms } from './views/rooms-layout';
 import { clearPlaces } from './views/places';
@@ -155,6 +156,7 @@ export class MeshNetworkCard extends LitElement {
   /** 1.15: the floors arranged by hand, from Home Assistant; null = cannot be kept there. */
   private _plans: Plans | null = null;
   private _planRev = 0;
+  private _badPics = new Set<string>();
   private _arr: Arranger | null = null;
   /** Device action under way (1.4). */
   private _act: ActState | null = null;
@@ -592,6 +594,7 @@ export class MeshNetworkCard extends LitElement {
     const tabs = floorTabs(views, t), arranger = this._arranging, all = this._viewsOf(this._nets);
     const floor = arranger?.floor ?? (tabs.find((f) => f.id === this._room) ?? tabs[0])?.id ?? '';
     return {
+      pictureUrl: (id) => pictureUrl(this.hass, id), broken: this._badPics, onBroken: (id) => { this._badPics.add(id); this.requestUpdate(); },
       floor, all, arranger, plan: this._plans?.[floor], panel: this._wide && !this._hidden('info'),
       onArrange: this._plans && !this._phone && !this._hidden('arrange') && views.length ? () => this._arrange(floor, views, all) : undefined,
       onFloor: (id) => { this._pin = this._hover = this._area = null; if (this._phone) this._menu = null; this._set({ room: id }); },
@@ -609,11 +612,27 @@ export class MeshNetworkCard extends LitElement {
     const plan = saved ? only(complete(saved, every), roomInputs(roomsOf(views, floor, c)), saved) : automatic(true);
     this._pin = this._hover = this._area = this._menu = this._whatIf = null;
     this._lgOpen = this._cmp = false;
+    // A picture is put in Home Assistant when the floor is saved, once, also when saving has to be tried again.
+    const blobs = new Map<string, Blob>(), sent = new Map<string, string>(), hass = () => this.hass!;
     this._arr = new Arranger(floor, plan, new Set(every.map((r) => r.id)), {
       changed: () => this.requestUpdate(),
       automatic,
-      save: (p) => this._savePlan(floor, p),
-      close: () => { this._arr = null; this.updateComplete.then(() => (this.renderRoot.querySelector('.nb.arrange') as HTMLElement | null)?.focus()); },
+      picture: canKeep(this.hass) ? async (file) => {
+        const { blob, ...p } = await preparePicture(file), id = URL.createObjectURL(blob);
+        blobs.set(id, blob);
+        return { id, ...p };
+      } : undefined,
+      save: async (p) => {
+        const id = p?.pic?.id, blob = id && blobs.get(id);
+        if (blob && !sent.has(id)) sent.set(id, await uploadPicture(hass(), blob));
+        await this._savePlan(floor, blob ? { ...p!, pic: { ...p!.pic!, id: sent.get(id)! } } : p);
+      },
+      close: () => {
+        this._arr = null;
+        const used = new Set(Object.values(this._plans ?? {}).map((p) => p.pic?.id));
+        for (const id of sent.values()) if (!used.has(id)) void deletePicture(hass(), id);
+        for (const id of blobs.keys()) URL.revokeObjectURL(id);
+        this.updateComplete.then(() => (this.renderRoot.querySelector('.nb.arrange') as HTMLElement | null)?.focus()); },
     });
     this.updateComplete.then(() => (this.renderRoot.querySelector('.arrbar .save') as HTMLElement | null)?.focus({ preventScroll: true }));
   }

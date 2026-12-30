@@ -35,6 +35,8 @@ for (const theme of ['dark', 'light', 'tint'])
     await page.locator('mesh-network-card .nb.arrange').click();
     await page.locator('mesh-network-card svg.arranging .room').first().focus();
     await page.keyboard.press('ArrowDown');
+    await page.locator('mesh-network-card input[type=file]').setInputFiles('test/fixtures/floor-plan.svg');
+    await expect(page.locator('mesh-network-card .slide')).toHaveCount(2);
     const res = await new AxeBuilder({ page }).include('mesh-network-card').analyze();
     const bad = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(bad.map((v) => `${v.id}: ${v.nodes.length} × ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);

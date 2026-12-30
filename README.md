@@ -133,6 +133,20 @@ Press **Arrange**, above the rooms, to make a floor look like your home.
 - **To go back to the automatic layout**, press **Arrange this floor for me**, then **Save**.
 - On a phone you see the saved layout, and swipe sideways if it is larger than the screen. Arranging needs a wider card.
 
+#### Your floor plan behind the rooms
+
+<img src="images/dark-floor-plan.png" alt="Dark theme, a floor plan behind the rooms: walls, doors and furniture in thin grey lines, the devices with their names and links on top" width="720">
+
+In **Arrange**, press **Add a picture** and choose a plan of the floor: a scan, a photo or a drawing. Then drag and resize the rooms until
+they match it, and press **Save**.
+
+- **Theme colours** draws only the lines of the picture, in the text colour of your theme, so a black and white plan reads well in dark and
+  light. Switch it off to see the picture as it is. **Strength** and **Size** adjust it.
+- With a picture the rooms have no boxes: its walls do that job.
+- **PNG, JPEG, GIF, WebP and SVG** work. Of a PDF, save the page as a picture first.
+- **The picture is kept in Home Assistant**, at most 2400 pixels long and without the place and camera data of a photo. The card deletes it
+  there when you remove or replace it. Home Assistant shows an uploaded picture, without a login, to anyone who has its long random address.
+
 | Rooms on a phone | A device selected |
 | --- | --- |
 | <img src="images/phone-rooms-light.png" alt="Phone, light theme: floor buttons above the rooms, five view tabs at the bottom" width="230"> | <img src="images/phone-rooms-device-dark.png" alt="Phone, dark theme: a router selected, its route and backup links in the rooms, its details in a sheet below" width="230"> |
