@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.15.0 (2026-12-30)
+## 1.15.0 (not released yet)
 
 ### Rooms: see your mesh room by room
 - **The new Rooms view shows every device in its room**, one floor at a time, with its connection coloured by quality. There is nothing
