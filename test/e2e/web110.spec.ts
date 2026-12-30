@@ -226,7 +226,7 @@ test('columns: names do not overlap in a column', async ({ page }) => {
 });
 
 test('five views in the menu and as tabs', async ({ page }) => {
-  const names = ['Tree', 'Columns', 'Circle', 'Web', 'Areas'];
+  const names = ['Tree', 'Columns', 'Circle', 'Web', 'Rooms'];
   await load(page);
   await settled(page);
   await expect((await openMenu(page, 'view')).locator('.g')).toHaveText(names);
@@ -258,7 +258,7 @@ test('columns: a click on a name selects the device', async ({ page }) => {
   await expect(inCard(page, '.side h4').first()).toContainText('Router 16');
 });
 
-test('300 devices: both new views draw within a second', async ({ page }) => {
+test('300 devices: Web, Columns and Rooms each draw within a second', async ({ page }) => {
   await load(page, { networks: ['zigbee'] });
   await settled(page);
   // The house, five times over.
@@ -277,7 +277,7 @@ test('300 devices: both new views draw within a second', async ({ page }) => {
     el._state = { zigbee: { ...s, graph: { ...g, nodes, links, routes, childOf }, topo: { ...T, parent: m(T.parent, ref), plqi: m(T.plqi, (v) => v), hops: m(T.hops, (v) => v) } } };
     await el.updateComplete;
     const out: Record<string, number> = {};
-    for (const v of ['web', 'columns']) {
+    for (const v of ['web', 'columns', 'map']) {
       const t = performance.now();
       el._view = v;
       await el.updateComplete;
@@ -296,4 +296,6 @@ test('300 devices: both new views draw within a second', async ({ page }) => {
   expect(ms.columnsNodes).toBe(ms.webNodes);
   expect(ms.web).toBeLessThan(1000);
   expect(ms.columns).toBeLessThan(1000);
+  expect(ms.mapNodes).toBeGreaterThan(100); // one floor
+  expect(ms.map).toBeLessThan(1000);
 });

@@ -77,7 +77,7 @@ export const styles = css`
   .vtabs .cur { color: var(--primary-text-color); font-weight: 600; } .vtabs .cur .mi { color: var(--primary-color); }
   .lgbtn.float { position: absolute; right: 12px; bottom: 12px; z-index: 2; height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14px; background: var(--mesh-solid); box-shadow: 0 2px 10px rgba(0, 0, 0, .2); }
   /* The last rows can be scrolled clear of the floating Legend button. */
-  .phone.haslg .treewrap, .phone.haslg .amap { padding-bottom: 68px; }
+  .phone.haslg .treewrap { padding-bottom: 68px; }
   .scrim { position: absolute; inset: 0; z-index: 4; background: rgba(0, 0, 0, .4); }
   .msheet { padding: 8px 12px 16px; max-height: 78%; border-radius: 18px 18px 0 0; }
   .msheet .mr { min-height: 46px; font-size: 15px; }
@@ -140,19 +140,6 @@ export const styles = css`
   .info .acts { margin-top: 2px; }
   .info .confirm { margin-top: 6px; padding: 8px; border-radius: 8px; border: 1px solid var(--mesh-fair); background: color-mix(in srgb, var(--mesh-fair) 10%, transparent); color: var(--primary-text-color); }
   .info .upd-badge { margin-top: 6px; display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-color) 18%, transparent); border: 1px solid color-mix(in srgb, var(--primary-color) 50%, transparent); }
-  /* 1.4: area heat map */
-  .amap { padding: 6px 14px 14px; }
-  .amap .band { margin: 10px 0 4px; }
-  .amap .band h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--secondary-text-color); display: flex; align-items: center; gap: 6px; }
-  .amap .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
-  .phone .amap .tiles { grid-template-columns: repeat(2, 1fr); }
-  .tile { font: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; color: var(--primary-text-color);
-    background: color-mix(in srgb, var(--q) 16%, transparent); border: 1px solid color-mix(in srgb, var(--q) 40%, transparent); border-left: 4px solid var(--q); }
-  button.tile { cursor: pointer; }
-  button.tile:hover, button.tile:focus-visible { background: color-mix(in srgb, var(--q) 26%, transparent); outline: none; }
-  .tile.hasoff { border-style: solid solid solid solid; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--mesh-poor) 60%, transparent); }
-  .tile .tname { font-weight: 600; font-size: 13px; }
-  .tile .tline { font-size: 11.5px; color: var(--secondary-text-color); }
   .upd { font-size: 12px; color: var(--secondary-text-color); }
   .upd.stale { color: var(--primary-text-color); font-weight: 600; box-shadow: inset 0 -2px 0 var(--mesh-fair); }
   .fdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -184,7 +171,7 @@ export const styles = css`
   .view.tree { overflow-y: auto; }
   /* Phone, details open over the tree (1.8.1): room to scroll the last rows above them, and a strip that stays free for the row. */
   .view.tree.under::after { content: ''; display: block; height: 100%; }
-  .main > .sheet { max-height: min(calc(100% - 64px), 520px); }
+  .main > .sheet { max-height: min(calc(100% - 64px), 520px); } .map.under ~ .sheet { max-height: 52%; }
   .side { width: 316px; flex: none; overflow-y: auto; padding: 10px 10px 10px 2px; box-sizing: border-box; }
   /* Panels over the map are solid: some themes have a see-through card colour, so it is laid over the page colour (1.8). */
   .overlay { position: absolute; left: 12px; bottom: 12px; width: min(360px, calc(100% - 24px)); max-height: 55%; overflow-y: auto; z-index: 3;
@@ -315,6 +302,31 @@ export const styles = css`
   svg.web .label { font-size: 10.5px; } svg.columns .label { font-size: 11.5px; }
   svg.web .label, svg.columns .label { pointer-events: auto; paint-order: stroke; stroke: var(--card-background-color, transparent); stroke-width: 2px; stroke-linejoin: round; cursor: pointer; }
   :host([light]) svg.web .backup:not(.hot, .dim), :host([light]) svg.columns .backup:not(.hot, .dim) { opacity: .55; }
+  .hit { fill: transparent; stroke: none; }
+  /* 1.14: Rooms. The gutter is kept, or the scrollbar's coming and going would change the layout that decides about it. */
+  .view.map { overflow: hidden auto; scrollbar-gutter: stable; scrollbar-width: thin; } .phone .view.map { scrollbar-gutter: auto; scrollbar-width: none; }
+  .view.map.under::after { content: ''; display: block; height: 100%; }
+  .phone.haslg svg.rooms { padding-bottom: 64px; }
+  .floors { display: flex; gap: 8px; padding: 10px 14px; overflow-x: auto; scrollbar-width: none; }
+  .floors .nb { flex: none; } .floors .nb:not(.open) { color: var(--secondary-text-color); } .floors .nb.open { font-weight: 600; }
+  .phone .floors { padding: 8px 10px; } .phone .floors .nb { height: 44px; flex: 1 0 auto; justify-content: center; border-radius: 12px; font-size: 13.5px; }
+  svg.rooms { display: block; user-select: none; }
+  .room { fill: color-mix(in srgb, var(--primary-text-color) 4%, transparent); stroke: var(--mesh-line); }
+  .room.on { fill: var(--mesh-pick); stroke: var(--primary-color); stroke-width: 2; }
+  .rname { font-size: 12.5px; font-weight: 600; fill: var(--primary-text-color); dominant-baseline: middle; }
+  .rname tspan { font-weight: 400; fill: var(--secondary-text-color); }
+  svg.rooms .uplink { stroke-width: 2; opacity: .9; } svg.rooms .uplink.hot { stroke-width: 3.2; opacity: 1; }
+  svg.rooms .backup.hot { stroke-width: 2.4; }
+  svg.rooms .dim { opacity: .14; } svg.rooms :is(.node, .label, .away).dim { opacity: .38; }
+  svg.rooms .label { font-size: 11.5px; pointer-events: auto; cursor: pointer; }
+  svg.rooms .label, .rname { paint-order: stroke; stroke: var(--card-background-color, transparent); stroke-width: 3px; stroke-linejoin: round; }
+  .away { cursor: pointer; outline: none; }
+  .away .pillbox { fill: var(--primary-background-color, #fff); stroke: var(--stroke); stroke-width: 1.5; } .away.off .pillbox { stroke-dasharray: 3 2; }
+  .away text { font-size: 11px; font-weight: 600; fill: var(--primary-text-color); text-anchor: middle; dominant-baseline: central; }
+  .away:is(:hover, :focus-visible) .pillbox { stroke-width: 2.5; }
+  .info .roomrow b { color: color-mix(in srgb, var(--mesh-poor) var(--mesh-ink), var(--primary-text-color)); } .info .roomrow.fine b { font-weight: 400; color: var(--secondary-text-color); }
+  .info .roomrow.on span { color: var(--primary-text-color); font-weight: 600; }
+  .info .whole { margin-top: 14px; } .info .whole > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
   .node .hit { fill: transparent; stroke: none; }
   .node.end .shape { fill: var(--stroke); stroke: none; } .node.end.off .shape { fill: none; stroke: var(--mesh-poor); stroke-width: 1.4; }
   .node.end.mk-chg .shape, .node.end.mk-bat .shape { stroke: var(--mesh-fair); stroke-width: 2; } .node.end.mk-down .shape { stroke: var(--mesh-poor); stroke-width: 2; }
@@ -354,7 +366,7 @@ export const styles = css`
   .lgline { stroke-width: 2.6; } .lgline.est { stroke: var(--secondary-text-color) !important; stroke-dasharray: 6 4; } .lgline.dots { stroke-dasharray: .1 5; stroke-linecap: round; }
   .lgnode { fill: transparent; stroke: var(--mesh-good); stroke-width: 2; } .lgnode.plain { stroke: var(--secondary-text-color); } .lgnode.off { stroke: var(--mesh-poor); stroke-dasharray: 3 2; }
   .lgroot { fill: var(--primary-color); } .lgchip { fill: none; stroke: var(--secondary-text-color); } .lgchipdot { fill: var(--secondary-text-color); }
-  .lgtile { fill: color-mix(in srgb, var(--q) 16%, transparent); stroke: var(--q); } .lgarc { fill: none; stroke-width: 3; stroke-linecap: round; }
+  .lgarc { fill: none; stroke-width: 3; stroke-linecap: round; }
   /* 1.8: health summary of a narrow card */
   ha-card.summary { min-height: 0; padding: 14px 16px 16px; gap: 10px; box-sizing: border-box; font-size: 14px; }
   .sumtitle { font-size: 13px; color: var(--secondary-text-color); }

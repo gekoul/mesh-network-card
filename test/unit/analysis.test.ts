@@ -6,7 +6,6 @@ import type { MeshGraph, MeshNode } from '../../src/model';
 import { computeTopology } from '../../src/topology';
 import type { HomeAssistant } from '../../src/types';
 import type { NetView } from '../../src/views/common';
-import { areaTiles } from '../../src/views/map';
 import { cfg } from '../helpers';
 
 const F1 = { id: 'f1', name: 'Upstairs', level: 1, colorIndex: 0 };
@@ -87,17 +86,6 @@ describe('where to add a router', () => {
     expect(adv[0].area.name).toBe('Bedroom');
     expect(adv[0]).toMatchObject({ weak: 2, dep: 2 }); // B and D poor; the end devices have no link reading here
     expect(adv[0].via).toBe('B');
-  });
-});
-
-describe('area heat map', () => {
-  it('groups areas by floor, top first, with the best uplink', () => {
-    const t = (k: string) => k;
-    const fl = areaTiles(net(), { cfg, t: t as never });
-    expect(fl.map((f) => f.floorName)).toEqual(['Upstairs', 'Ground']);
-    const bed = fl[0].tiles[0];
-    expect(bed).toMatchObject({ name: 'Bedroom', devices: 4, routers: 2, best: 60 }); // end devices without link readings do not count
-    expect(fl[1].tiles[0].q).toBe('good'); // the coordinator's area
   });
 });
 

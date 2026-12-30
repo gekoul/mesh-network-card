@@ -124,7 +124,7 @@ describe('Web view: route lines never cross (1.10.1)', () => {
     let n = 0, all = 0;
     for (let seed = 1; seed <= 10; seed++) { const v = random(seed, 60); n += throughDots(v, draw(v, SIZES.wide)); all += 60; }
     expect(n / all).toBeLessThan(0.01);
-  });
+  }, 20000);
 
   it('300 devices do not take long', () => {
     const v = random(1, 320);

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.14.0 (2026-12-30)
+
+### Rooms: see your mesh room by room
+- **The new Rooms view shows every device in its room**, one floor at a time, with its connection coloured by quality. There is nothing
+  to set up: it uses the areas and floors you already have in Home Assistant.
+- **Links to another floor** have a small marker, such as ↓ L0. Tap it to go to the device at the other end.
+- **Select a device** to see its route and best backup links, and the device and room it connects through.
+- **The side panel lists the rooms of the floor**, with their weak links and offline devices. Tap a room to highlight it.
+- **Rooms keep their place** when a new scan comes in. **Rearrange**, in the **Show** menu, works out the places again.
+- Works on phones too, and in all eleven languages.
+
+### Good to know
+- **Rooms replaces the Areas view**, which only showed a coloured tile per room. If your card opens in it (`default_view: map`), it now
+  opens in Rooms; you do not need to change anything.
+- It is a diagram, not a floor plan: the card decides where the rooms go and keeps linked rooms close together.
+- A device in the wrong room? Change its area in Home Assistant.
+
 ## 1.13.0 (2026-12-28)
 
 ### Polish and Czech

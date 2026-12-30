@@ -55,6 +55,9 @@ const SHOTS = [
     await l('.view').evaluate((v) => { const c = v.querySelector('.node.root').getBoundingClientRect(), b = v.getBoundingClientRect(); v.scrollLeft += c.x - b.x - b.width / 2; v.scrollTop += c.y - b.y - b.height / 2; });
   } },
   { file: 'phone-columns-light', ...phone, theme: 'ha-light', cfg: { default_network: 'zigbee', default_view: 'columns' }, extra: '&components=zha,matter' },
+  { file: 'dark-rooms', ...wide, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: all },
+  { file: 'phone-rooms-light', ...phone, theme: 'ha-light', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: '&components=zha,matter' },
+  { file: 'phone-rooms-device-dark', ...phone, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: '&components=zha,matter', act: (l) => l('svg.rooms .node').filter({ hasText: 'Router 15' }).first().click() },
 ];
 try {
   await Promise.all(SHOTS.map(async (s) => {

@@ -8,9 +8,10 @@ const cases: [string, Record<string, unknown>, string][] = [
   ['thread tree, phone', { default_network: 'thread', default_view: 'tree' }, '&theme=light&w=390&h=780'],
   // Pale quality colours on a tinted page (Frosted Glass Light): quality-coloured numbers must still pass.
   ['both tree, tinted light', { default_network: 'both', default_view: 'tree' }, '&theme=tint'],
-  // 1.4: area tiles tinted by quality, and the compact tile.
-  ['both areas, tinted light', { default_network: 'both', default_view: 'map' }, '&theme=tint'],
-  ['zigbee areas, dark', { default_network: 'zigbee', default_view: 'map' }, '&theme=dark'],
+  // 1.14: rooms; 1.4: the compact tile.
+  ['both rooms, tinted light', { default_network: 'both', default_view: 'map' }, '&theme=tint'],
+  ['zigbee rooms, dark', { default_network: 'zigbee', default_view: 'map' }, '&theme=dark'],
+  ['zigbee rooms, phone, light', { default_network: 'zigbee', default_view: 'map' }, '&theme=light&w=390&h=780'],
   ['compact, light', { layout: 'compact' }, '&theme=light'],
   ['zwave tree, tinted light', {}, '&components=zwave_js&theme=tint'],
   ['zwave circle, dark', { default_view: 'circle' }, '&components=zwave_js&theme=dark'],

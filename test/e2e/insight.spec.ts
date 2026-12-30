@@ -48,19 +48,6 @@ test('router advice: a suggested area filters the tree to it', async ({ page }) 
   for (const m of await inCard(page, '.tree .row:not(.ctx) .meta').allInnerTexts()) expect(m).toContain(name);
 });
 
-test('areas view: tiles per floor; a tile opens the tree filtered to it', async ({ page }) => {
-  await load(page, { ...zig, default_view: 'map' });
-  await page.waitForFunction(() => (window as any).el.shadowRoot.querySelector('.tile'));
-  expect(await inCard(page, '.amap .band').count()).toBeGreaterThan(1);
-  expect(await inCard(page, 'button.tile').count()).toBeGreaterThan(10);
-  const name = (await inCard(page, 'button.tile .tname').first().innerText()).trim();
-  await inCard(page, 'button.tile').first().click();
-  await expect(inCard(page, '[data-menu="view"] .val')).toHaveText('Tree');
-  await expect(inCard(page, '.pill.on').filter({ hasText: name })).toBeVisible();
-  await inCard(page, '.pill.on').filter({ hasText: name }).click();
-  await expect(inCard(page, '.pill.on').filter({ hasText: name })).toHaveCount(0);
-});
-
 test('compact: a health tile; tap opens the full card in a popup, Escape closes it', async ({ page }) => {
   await load(page, { layout: 'compact' });
   await page.waitForFunction(() => (window as any).el.shadowRoot.querySelectorAll('.cline').length === 2 && !(window as any).el.shadowRoot.querySelector('.cdot.loading'));

@@ -48,7 +48,7 @@ export interface ViewState {
   collapsed: Set<string>;
   /** Search text, folded with fold() (1.2); empty for none. */
   query: string;
-  /** Area filter, set from the heat map (1.4). */
+  /** Area filter, set from the router advice (1.4) and the room list (1.14). */
   area: string | null;
   /** What-if (1.3): the router assumed failed and what that does. */
   whatIf: { id: string; imp: Impact } | null;
@@ -67,6 +67,8 @@ export interface ViewCtx extends ViewState {
   onKey: (e: KeyboardEvent, id: string, order: string[]) => void;
   onWhatIf: (id: string | null) => void;
   onArea: (id: string | null) => void;
+  /** Rooms view (1.14): the floor it shows, '' for devices without one. Null in the other views. */
+  room: { floor: string; onFloor: (id: string) => void } | null;
   /** Changes since the last earlier day and unstable devices, per network (1.6). */
   trend: Partial<Record<Network, { day: number | null; items: Change[]; unstable: { id: string; n: number }[] }>>;
   /** Wi-Fi overlap note per network (1.4), for the Network block of the panel (1.8.3). */
