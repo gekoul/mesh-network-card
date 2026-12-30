@@ -3,9 +3,12 @@
 import { html, nothing, svg } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { filtering, floorsOf, marksOf, matches, minLqi, pathToRoot, qOf, QCOL, truncate, truncateMid, type NetView, type ViewCtx } from './common';
-import { edgesOf, type Edge } from './graph';
+import { edgesOf } from './graph';
 import { edge, focusOf, label, node, radius } from './graph-draw';
-import { roomsFor, shiftOf, type RoomIn } from './rooms-layout';
+import { icon } from './icons';
+import { roomsFor, shiftOf, type RoomBox, type RoomIn } from './rooms-layout';
+import { fromLayout, place, type Placed, type Plan } from './rooms-plan';
+import { labelsThatFit } from './web-layout';
 
 export interface FloorTab { id: string; name: string }
 export interface Room { id: string; name: string; devices: { v: NetView; id: string }[]; weak: number; offline: number }
@@ -71,7 +74,7 @@ const F = (n: number) => n.toFixed(1);
 function tabs(views: NetView[], floors: FloorTab[], floor: string, c: ViewCtx) {
   const found = (f: string) => views.reduce((s, v) => s + [...v.g.nodes.values()].filter((n) => (n.floor?.id ?? '') === f && matches(v, n.id, c, c.cfg)).length, 0);
   const count = filtering(c); // where the devices that match are
-  return html`<div class="floors" role="group" aria-label=${c.t('floor')}>${floors.map((f) => html`<button class="nb ${f.id === floor ? 'open' : ''}" data-floor=${f.id} aria-pressed=${f.id === floor}
+  return html`<div class="flist" role="group" aria-label=${c.t('floor')}>${floors.map((f) => html`<button class="nb ${f.id === floor ? 'open' : ''}" data-floor=${f.id} aria-pressed=${f.id === floor}
     @click=${(e: Event) => { e.stopPropagation(); c.room!.onFloor(f.id); }}><i class="fdot" style="background:${c.floorColor(f.id || undefined)}"></i><span>${f.name}</span>${count ? html`<span class="cnt">${found(f.id)}</span>` : nothing}</button>`)}</div>`;
 }
 
@@ -87,23 +90,82 @@ function backupsOnly(f: ReturnType<typeof focusOf>, views: NetView[], c: ViewCtx
   return f;
 }
 
-export function renderRooms(views: NetView[], c: ViewCtx, W: number, H: number) {
-  const floors = floorTabs(views, c.t), floor = c.room?.floor ?? '';
-  const bar = floors.length > 1 ? tabs(views, floors, floor, c) : nothing;
-  const pad = c.phone ? 10 : 14, top = bar === nothing ? 12 : c.phone ? 60 : 52;
-  const w = W - 2 * pad, h = Math.max(200, H - top - (c.phone && !c.cfg.hide.includes('legend') ? 64 : 14));
-  if (w < 50 || H < 50) return html`${bar}`;
-  const rooms = roomsOf(views, floor, c);
+export const roomInputs = (rooms: Room[]): RoomIn[] => rooms.map((r) => ({ id: r.id, ids: r.devices.map((d) => d.id) }));
+
+/** The names in a floor arranged by hand, where devices are at any distance: as long as the neighbours allow, and none on top of another. */
+export function namesOf(net: Map<string, NetView>, L: Placed): Map<string, string> {
+  const P = [...L.at], text = new Map<string, string>();
+  for (const [id, p] of P) {
+    let room = 100;
+    for (const [o, q] of P) if (o !== id && Math.abs(q.y - p.y) < 14) room = Math.min(room, Math.abs(q.x - p.x) - 5);
+    text.set(id, truncateMid(net.get(id)!.g.nodes.get(id)!.label, Math.max(6, Math.floor(room / 6))));
+  }
+  const on = labelsThatFit(P.map(([id, p]) => ({ id, x: p.x, y: p.y, w: text.get(id)!.length * 5.9, r: radius(net.get(id)!.g.nodes.get(id)!.role) })));
+  for (const id of [...text.keys()]) if (!on.has(id)) text.delete(id);
+  return text;
+}
+type Focus = ReturnType<typeof focusOf>;
+export function nameOf(v: NetView, id: string, L: Placed, names: Map<string, string>, c: ViewCtx, f: Focus) {
+  const p = L.at.get(id)!, text = names.get(id) ?? (f.id === id ? truncateMid(v.g.nodes.get(id)!.label, 16) : '');
+  return text ? label(v, id, { x: p.x, y: p.y + 2 }, text, false, c, f, L.width) : nothing;
+}
+export const roomTitle = (name: string, n: number, b: RoomBox) => svg`<text class="rname" x=${F(b.x + 10)} y=${F(b.y + 15)} aria-hidden="true">${truncate(name, Math.max(3, Math.floor((b.w - 38) / 6.7)))}<tspan dx="6">${n}</tspan><title>${name}</title></text>`;
+/** The links to draw: the routes, and those of the device selected. */
+export const lineOf = (v: NetView, L: Pick<Placed, 'at'>, c: ViewCtx, f: Focus) => edgesOf(v).filter((e) => L.at.has(e.a) && L.at.has(e.b) && (e.route || f.hot.has(e))).map((e) => {
+  const p = L.at.get(e.a)!, q = L.at.get(e.b)!;
+  return edge(v, e, `M${F(p.x)} ${F(p.y)}L${F(q.x)} ${F(q.y)}`, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, c, f);
+});
+
+/** Room for the map, below the floor buttons. */
+function space(c: ViewCtx, bar: boolean, W: number, H: number) {
+  const pad = c.phone ? 10 : 14, top = !bar ? 12 : c.phone ? 60 : 52;
+  return { pad, top, w: W - 2 * pad, h: Math.max(200, H - top - (c.phone && !c.cfg.hide.includes('legend') ? 64 : 14)) };
+}
+function automatic(views: NetView[], floor: string, rooms: Room[], c: ViewCtx, w: number, h: number) {
   const here = new Set(rooms.flatMap((r) => r.devices.map((d) => d.id)));
-  const lines = views.flatMap((v) => edgesOf(v).filter((e) => here.has(e.a) && here.has(e.b)).map((e): [NetView, Edge] => [v, e]));
-  const input: RoomIn[] = rooms.map((r) => ({ id: r.id, ids: r.devices.map((d) => d.id) }));
+  const links = views.flatMap((v) => edgesOf(v).filter((e) => e.route && here.has(e.a) && here.has(e.b)).map((e): [string, string] => [e.a, e.b]));
   const cell = c.phone ? { cw: 100, ch: 50 } : { cw: 106, ch: 52 };
   const leaves = (v: NetView, id: string) => { const p = v.topo.parent.get(id); return !!p && v.g.nodes.has(p) && !here.has(p); };
   const marked = new Set(rooms.flatMap((r) => r.devices.filter((d) => leaves(d.v, d.id)).map((d) => d.id)));
-  const L = roomsFor(`${views.map((v) => v.net).join('+')}|${floor}`, input, lines.filter(([, e]) => e.route).map(([, e]) => [e.a, e.b]), w, h, cell, marked);
+  return roomsFor(`${views.map((v) => v.net).join('+')}|${floor}`, roomInputs(rooms), links, w, h, cell, marked);
+}
+/** The automatic layout of a floor as a plan to start from (1.15). */
+export function automaticPlan(views: NetView[], floor: string, c: ViewCtx, W: number, H: number, snap: boolean): Plan {
+  const { w, h } = space(c, true, W, H);
+  return fromLayout(automatic(views, floor, roomsOf(views, floor, c), c, Math.max(200, w), h), snap);
+}
+
+export function renderRooms(views: NetView[], c: ViewCtx, W: number, H: number) {
+  if (c.room?.arranger) return c.room.arranger.render(views, c, W, H);
+  const floors = floorTabs(views, c.t), floor = c.room?.floor ?? '', start = c.room?.onArrange;
+  const bar = floors.length > 1 || start ? html`<div class="floors" style="width:${W}px">${floors.length > 1 ? tabs(views, floors, floor, c) : nothing}${start
+    ? html`<span class="sp"></span><button class="nb arrange" @click=${(e: Event) => { e.stopPropagation(); start(); }}>${icon('arrange', 15)}<span>${c.t('arr_btn')}</span></button>` : nothing}</div>` : nothing;
+  const { pad, top, w, h } = space(c, bar !== nothing, W, H);
+  if (w < 50 || H < 50) return html`${bar}`;
+  const shown = roomsOf(views, floor, c), plan = c.room?.plan;
+  // A floor arranged by hand also shows its rooms without a device of these networks.
+  const every = plan ? roomsOf(c.room!.all, floor, c) : shown;
+  const P = plan && place(plan, roomInputs(shown), roomInputs(every), undefined, w, h, c.phone);
+  const A = P ? null : automatic(views, floor, shown, c, w, h);
+  const L = P ?? { boxes: A!.boxes, at: A!.at, order: new Map(Object.entries(A!.kept.order)), width: w, height: A!.height };
+  const rooms = P ? [...P.boxes.keys()].map((id) => shown.find((r) => r.id === id) ?? { ...every.find((r) => r.id === id)!, devices: [] }) : shown;
   const f = backupsOnly(focusOf(views, c), views, c), short = shortFloors(floors), level = new Map(floors.map((x, i) => [x.id, i]));
   const netOf = new Map(rooms.flatMap((r) => r.devices.map((d) => [d.id, d.v])));
-  const order = L.kept.rows.flat().flatMap((r) => L.kept.order[r]);
+  const order = [...(A ? A.kept.rows.flat() : L.order.keys())].flatMap((r) => L.order.get(r)!);
+  const names = P && namesOf(netOf, P), left = pad + Math.max(0, (w - L.width) / 2), wide = Math.ceil(L.width);
+
+  // Where devices are at any distance, a marker goes beside its dot, above or below it: where it covers least.
+  const taken = !names ? [] : [...L.at].flatMap(([id, p]) => {
+    const r = radius(netOf.get(id)!.g.nodes.get(id)!.role), half = (names.get(id)?.length ?? 0) * 3;
+    return [[p.x - r, p.x + r, p.y - r, p.y + r], ...(half ? [[p.x - half, p.x + half, p.y + r + 5, p.y + r + 17]] : [])];
+  });
+  const freeSpot = (spots: [number, number][], wide: number) => {
+    const bad = spots.map(([x, y]) => (x < 0 || x + wide > L.width || y < 9 || y > L.height - 9 ? 400 : 0)
+      + taken.reduce((s, [l, r, t, b]) => s + Math.max(0, Math.min(r, x + wide) - Math.max(l, x)) * Math.max(0, Math.min(b, y + 9) - Math.max(t, y - 9)), 0));
+    const [x, y] = spots[bad.indexOf(Math.min(...bad))];
+    taken.push([x, x + wide, y - 9, y + 9]);
+    return [x, y];
+  };
 
   /** The marker of a device whose uplink goes to another floor. */
   const away = (v: NetView, id: string, room: string) => {
@@ -114,25 +176,23 @@ export function renderRooms(views: NetView[], c: ViewCtx, W: number, H: number) 
     const dir = !to || !floor ? '→' : level.get(to)! > level.get(floor)! ? '↓' : '↑';
     const text = `${dir} ${short.get(to)}${poor ? ' !' : ''}`, wide = text.length * 5.7 + 10;
     const off = radius(n.role) + (marksOf(v, id, c).length ? 14 : 5);
-    const x = at.x + off + wide > b.x + b.w - 1 ? at.x - off - wide : at.x + off;
+    let x = at.x + off + wide > b.x + b.w - 1 ? at.x - off - wide : at.x + off, y = at.y - 3;
+    if (names) [x, y] = freeSpot([[at.x + off, y], [at.x - off - wide, y], [at.x - wide / 2, at.y - 19], [at.x - wide / 2, at.y + 31]], wide);
     const tip = c.t('rm_away_tip', { name: up.label, floor: floors[level.get(to)!].name });
     const go = (e: Event) => { e.preventDefault(); e.stopPropagation(); c.onPin(up.id); };
-    return svg`<g class="away ${f.dimNode(v, id) ? 'dim' : ''} ${n.available ? '' : 'off'}" transform="translate(${F(x)} ${F(at.y - 3)})" role="button" tabindex="0" data-to=${up.id} aria-label=${`${text} ${n.label}: ${tip}`} style="--stroke:${n.available ? QCOL[q] : QCOL.poor}"
+    return svg`<g class="away ${f.dimNode(v, id) ? 'dim' : ''} ${n.available ? '' : 'off'}" transform="translate(${F(x)} ${F(y)})" role="button" tabindex="0" data-to=${up.id} aria-label=${`${text} ${n.label}: ${tip}`} style="--stroke:${n.available ? QCOL[q] : QCOL.poor}"
       @click=${go} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') go(e); }}>
       <rect class="hit" x="-3" y="-15" width=${wide + 6} height="30"></rect><rect class="pillbox" y="-9" width=${wide} height="18" rx="9"></rect><text x=${wide / 2} y="0.5">${text}</text><title>${tip}</title></g>`;
   };
 
-  return html`${bar}<svg class="mesh rooms" style="margin:${bar === nothing ? top : 0}px ${pad}px 0" width=${w} height=${Math.ceil(L.height)} viewBox="0 0 ${w} ${Math.ceil(L.height)}">
+  return html`${bar}<svg class="mesh rooms" style="margin:${bar === nothing ? top : 0}px ${pad}px 0 ${F(left)}px" width=${wide} height=${Math.ceil(L.height)} viewBox="0 0 ${wide} ${Math.ceil(L.height)}">
     ${repeat(rooms, (r) => r.id, (r) => { const b = L.boxes.get(r.id)!; return svg`<rect class="room ${c.area && c.area === r.id ? 'on' : ''}" x=${F(b.x + 0.5)} y=${F(b.y + 0.5)} width=${F(b.w - 1)} height=${F(b.h - 1)} rx="10"></rect>`; })}
-    <g>${lines.filter(([, e]) => e.route || f.hot.has(e)).map(([v, e]) => {
-      const p = L.at.get(e.a)!, q = L.at.get(e.b)!;
-      return edge(v, e, `M${F(p.x)} ${F(p.y)}L${F(q.x)} ${F(q.y)}`, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, c, f);
-    })}</g>
+    <g>${views.flatMap((v) => lineOf(v, L, c, f))}</g>
     ${repeat(rooms, (r) => r.id, (r) => {
-      const b = L.boxes.get(r.id)!, ids = L.kept.order[r.id], chars = Math.floor((b.cell - 2 * shiftOf(b.cell) - 5) / 6);
+      const b = L.boxes.get(r.id)!, ids = L.order.get(r.id)!, chars = Math.floor((b.cell - 2 * shiftOf(b.cell) - 5) / 6);
       return svg`<g role="group" aria-label=${c.t('rm_label', { name: r.name, n: r.devices.length })}>
-        <text class="rname" x=${F(b.x + 10)} y=${F(b.y + 15)} aria-hidden="true">${truncate(r.name, Math.floor((b.w - 38) / 6.7))}<tspan dx="6">${r.devices.length}</tspan><title>${r.name}</title></text>
-        ${repeat(ids, (id) => id, (id) => label(netOf.get(id)!, id, { x: L.at.get(id)!.x, y: L.at.get(id)!.y + 2 }, truncateMid(netOf.get(id)!.g.nodes.get(id)!.label, chars), false, c, f))}
+        ${roomTitle(r.name, r.devices.length, b)}
+        ${repeat(ids, (id) => id, (id) => P ? nameOf(netOf.get(id)!, id, P, names!, c, f) : label(netOf.get(id)!, id, { x: L.at.get(id)!.x, y: L.at.get(id)!.y + 2 }, truncateMid(netOf.get(id)!.g.nodes.get(id)!.label, chars), false, c, f))}
         ${repeat(ids, (id) => id, (id) => svg`${node(netOf.get(id)!, id, L.at.get(id)!, order, c, f)}${away(netOf.get(id)!, id, r.id)}`)}</g>`;
     })}</svg>`;
 }

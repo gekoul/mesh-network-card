@@ -3,7 +3,7 @@ export type ViewMode = 'tree' | 'columns' | 'circle' | 'web' | 'map';
 export type HideKey =
   | 'network_switch' | 'view_switch' | 'floor_filter' | 'weak_filter' | 'backups'
   | 'collapse' | 'rescan' | 'legend' | 'summary' | 'info' | 'notes' | 'search'
-  | 'changes' | 'unstable' | 'batteries' | 'baseline' | 'border_router_note' | 'full_screen';
+  | 'changes' | 'unstable' | 'batteries' | 'baseline' | 'border_router_note' | 'full_screen' | 'arrange';
 
 export interface ZigbeeOptions {
   good_lqi: number;

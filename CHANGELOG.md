@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.14.0 (2026-12-30)
+## 1.15.0 (2026-12-30)
 
 ### Rooms: see your mesh room by room
 - **The new Rooms view shows every device in its room**, one floor at a time, with its connection coloured by quality. There is nothing
@@ -11,10 +11,20 @@
 - **Rooms keep their place** when a new scan comes in. **Rearrange**, in the **Show** menu, works out the places again.
 - Works on phones too, and in all eleven languages.
 
+### Arrange the rooms like your home
+- **Press Arrange**, above the rooms, and drag: a room to move it, its handles to resize it, a device to where it really is in its room.
+- **Undo** steps back, **Cancel** leaves everything as it was, and nothing changes until you press **Save**.
+- **Saved in Home Assistant**, so your computer, tablet and phone all show the same layout. Each floor is saved on its own.
+- **New devices find a free place** in their room, and new rooms appear below the others. What you placed stays where it is.
+- **Changed your mind?** **Arrange this floor for me**, then **Save**, brings the automatic layout back.
+- Works with the mouse, by touch and with the keyboard. It needs Home Assistant 2025.12 or newer and a card wider than a phone; a phone
+  shows the saved layout, and you swipe sideways to see the rest of a large floor.
+
 ### Good to know
 - **Rooms replaces the Areas view**, which only showed a coloured tile per room. If your card opens in it (`default_view: map`), it now
   opens in Rooms; you do not need to change anything.
-- It is a diagram, not a floor plan: the card decides where the rooms go and keeps linked rooms close together.
+- Until you arrange a floor yourself, the card decides where its rooms go and keeps linked rooms close together.
+- There was no version 1.14.0: Rooms and Arrange come together.
 - A device in the wrong room? Change its area in Home Assistant.
 
 ## 1.13.0 (2026-12-28)

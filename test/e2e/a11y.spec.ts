@@ -27,3 +27,15 @@ for (const [name, cfg, extra] of cases)
     const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(bad.map((v) => `${v.id}: ${v.nodes.length} × ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
   });
+
+for (const theme of ['dark', 'light', 'tint'])
+  test(`axe: Arrange mode, ${theme}`, async ({ page }) => {
+    await load(page, { default_view: 'map' }, `&theme=${theme}`);
+    await settled(page);
+    await page.locator('mesh-network-card .nb.arrange').click();
+    await page.locator('mesh-network-card svg.arranging .room').first().focus();
+    await page.keyboard.press('ArrowDown');
+    const res = await new AxeBuilder({ page }).include('mesh-network-card').analyze();
+    const bad = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(bad.map((v) => `${v.id}: ${v.nodes.length} × ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  });

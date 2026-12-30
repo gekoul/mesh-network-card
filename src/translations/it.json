@@ -383,5 +383,21 @@
   "wheel_hint": "Usa Ctrl + rotellina per lo zoom",
   "no_route_to": "Nessun percorso noto",
   "lg_thin": "Grigia sottile: collegamento di riserva",
-  "col_root": "Radice"
+  "col_root": "Radice",
+  "arr_btn": "Disponi",
+  "arr_title": "Disponi {floor}",
+  "arr_help": "Trascina una stanza per spostarla o una maniglia per ridimensionarla. Trascina un dispositivo dove si trova nella stanza.",
+  "arr_keys": "Con la tastiera: le frecce spostano, Maiusc e le frecce ridimensionano.",
+  "arr_area": "Per spostare un dispositivo in un'altra stanza, cambia la sua area in Home Assistant.",
+  "arr_floor": "Questo piano",
+  "arr_snap": "Allinea alla griglia",
+  "arr_auto": "Disponi automaticamente",
+  "arr_auto_note": "Salva ora per tornare alla disposizione automatica.",
+  "arr_keep": "Salvato per tutti gli schermi",
+  "arr_keep_sub": "La disposizione è conservata in Home Assistant, quindi ogni schermo mostra la stessa.",
+  "arr_failed": "Non salvato: {msg}",
+  "undo": "Annulla modifica",
+  "cancel": "Esci",
+  "save": "Salva",
+  "h_arrange": "Pulsante Disponi"
 }

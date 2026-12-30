@@ -56,6 +56,7 @@ const SHOTS = [
   } },
   { file: 'phone-columns-light', ...phone, theme: 'ha-light', cfg: { default_network: 'zigbee', default_view: 'columns' }, extra: '&components=zha,matter' },
   { file: 'dark-rooms', ...wide, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: all },
+  { file: 'dark-arrange', ...wide, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: all, act: async (l) => { await l('.nb.arrange').click(); await l('.room').first().focus(); await l('.room').first().press('Enter'); } },
   { file: 'phone-rooms-light', ...phone, theme: 'ha-light', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: '&components=zha,matter' },
   { file: 'phone-rooms-device-dark', ...phone, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: '&components=zha,matter', act: (l) => l('svg.rooms .node').filter({ hasText: 'Router 15' }).first().click() },
 ];

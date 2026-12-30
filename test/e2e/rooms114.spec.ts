@@ -33,10 +33,10 @@ for (const [name, cfg, extra] of [['a wide card', zig, ''], ['a phone', zig, pho
     const errors = await load(page, cfg, extra);
     await settled(page);
     let seen = 0;
-    const tabs = await inCard(page, '.floors .nb').count();
+    const tabs = await inCard(page, '.flist .nb').count();
     expect(tabs).toBeGreaterThan(2);
     for (let i = 0; i < tabs; i++) {
-      await inCard(page, '.floors .nb').nth(i).click();
+      await inCard(page, '.flist .nb').nth(i).click();
       const d = await drawn(page);
       expect(d.wrong).toEqual([]);
       expect(d.rooms.reduce((n, r) => n + r.ids.length, 0)).toBe(d.here);
@@ -57,7 +57,7 @@ test('a floor marker leads to the device it connects through, on its floor', asy
   await expect(floor(page)).not.toHaveText('Level 1');
   await expect(inCard(page, 'svg.rooms .node.sel')).toHaveAttribute('data-id', to!);
   // And with the keyboard.
-  await inCard(page, '.floors .nb').first().click();
+  await inCard(page, '.flist .nb').first().click();
   await expect(inCard(page, 'svg.rooms .node.sel')).toHaveCount(0);
   await inCard(page, '.away').first().focus();
   await page.keyboard.press('Enter');
@@ -128,7 +128,7 @@ test('floor filter of another view, floor of this one: kept apart, and remembere
   await expect(inCard(page, '.chips .pill')).toHaveCount(0);
   await expect((await openMenu(page, 'show')).locator('h5')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await inCard(page, '.floors .nb').nth(2).click();
+  await inCard(page, '.flist .nb').nth(2).click();
   await page.reload();
   await settled(page);
   await expect(floor(page)).toHaveText('Level -1');
@@ -157,7 +157,7 @@ test('a new scan with other links moves nothing; Rearrange works the places out 
 test('phone: a tapped device stays in sight above its sheet', async ({ page }) => {
   await load(page, zig, phone);
   await settled(page);
-  await inCard(page, '.floors .nb').nth(2).click();
+  await inCard(page, '.flist .nb').nth(2).click();
   const last = inCard(page, 'svg.rooms .node').last();
   await last.click();
   const sheet = inCard(page, '.sheet');

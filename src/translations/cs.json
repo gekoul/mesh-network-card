@@ -390,5 +390,21 @@
   "wheel_hint": "Ctrl + kolečko pro přiblížení",
   "no_route_to": "Žádná známá trasa",
   "lg_thin": "Tenká šedá: záložní spojení",
-  "col_root": "Ústředna"
+  "col_root": "Ústředna",
+  "arr_btn": "Uspořádat",
+  "arr_title": "Uspořádat: {floor}",
+  "arr_help": "Přetažením místnost přesunete, úchytem změníte její velikost. Zařízení přetáhněte tam, kde v místnosti je.",
+  "arr_keys": "Klávesnicí: šipky posouvají, Shift a šipky mění velikost.",
+  "arr_area": "Do jiné místnosti zařízení přesunete změnou jeho oblasti v Home Assistantu.",
+  "arr_floor": "Toto podlaží",
+  "arr_snap": "Přichytávat k mřížce",
+  "arr_auto": "Uspořádat podlaží za mě",
+  "arr_auto_note": "Uložením se vrátíte k automatickému rozložení.",
+  "arr_keep": "Uloženo pro všechny obrazovky",
+  "arr_keep_sub": "Rozložení je uloženo v Home Assistantu, takže je na všech obrazovkách stejné.",
+  "arr_failed": "Neuloženo: {msg}",
+  "undo": "Zpět",
+  "cancel": "Zrušit",
+  "save": "Uložit",
+  "h_arrange": "Tlačítko Uspořádat"
 }

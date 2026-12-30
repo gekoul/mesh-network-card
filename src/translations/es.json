@@ -383,5 +383,21 @@
   "wheel_hint": "Usa Ctrl + rueda para ampliar",
   "no_route_to": "Ninguna ruta conocida",
   "lg_thin": "Gris fina: enlace de reserva",
-  "col_root": "Raíz"
+  "col_root": "Raíz",
+  "arr_btn": "Organizar",
+  "arr_title": "Organizar {floor}",
+  "arr_help": "Arrastra una estancia para moverla, o un tirador para cambiar su tamaño. Arrastra un dispositivo hasta su sitio en la estancia.",
+  "arr_keys": "Con el teclado: las flechas mueven; Mayús y las flechas cambian el tamaño.",
+  "arr_area": "Para pasar un dispositivo a otra estancia, cambia su área en Home Assistant.",
+  "arr_floor": "Esta planta",
+  "arr_snap": "Ajustar a la cuadrícula",
+  "arr_auto": "Organizar automáticamente",
+  "arr_auto_note": "Guarda ahora para volver a la distribución automática.",
+  "arr_keep": "Guardado para todas las pantallas",
+  "arr_keep_sub": "La distribución se guarda en Home Assistant, así que todas las pantallas muestran la misma.",
+  "arr_failed": "No se ha guardado: {msg}",
+  "undo": "Deshacer",
+  "cancel": "Cancelar",
+  "save": "Guardar",
+  "h_arrange": "Botón Organizar"
 }

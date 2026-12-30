@@ -383,5 +383,21 @@
   "wheel_hint": "Use Ctrl + wheel to zoom",
   "no_route_to": "No route known",
   "lg_thin": "Thin grey: backup link",
-  "col_root": "Root"
+  "col_root": "Root",
+  "arr_btn": "Arrange",
+  "arr_title": "Arrange {floor}",
+  "arr_help": "Drag a room to move it, or a handle to resize it. Drag a device to where it is in its room.",
+  "arr_keys": "With the keyboard: the arrow keys move, Shift and the arrow keys resize.",
+  "arr_area": "To move a device to another room, change its area in Home Assistant.",
+  "arr_floor": "This floor",
+  "arr_snap": "Snap to the grid",
+  "arr_auto": "Arrange this floor for me",
+  "arr_auto_note": "Save now to go back to the automatic layout.",
+  "arr_keep": "Saved for every screen",
+  "arr_keep_sub": "The layout is kept in Home Assistant, so every screen shows the same one.",
+  "arr_failed": "Not saved: {msg}",
+  "undo": "Undo",
+  "cancel": "Cancel",
+  "save": "Save",
+  "h_arrange": "Arrange button"
 }

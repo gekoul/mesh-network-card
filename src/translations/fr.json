@@ -383,5 +383,21 @@
   "wheel_hint": "Ctrl + molette pour zoomer",
   "no_route_to": "Aucune route connue",
   "lg_thin": "Gris fin : lien de secours",
-  "col_root": "Racine"
+  "col_root": "Racine",
+  "arr_btn": "Disposer",
+  "arr_title": "Disposer {floor}",
+  "arr_help": "Faites glisser une pièce pour la déplacer, ou une poignée pour la redimensionner. Faites glisser un appareil là où il se trouve dans sa pièce.",
+  "arr_keys": "Au clavier : les flèches déplacent, Maj et les flèches redimensionnent.",
+  "arr_area": "Pour mettre un appareil dans une autre pièce, changez-la dans Home Assistant.",
+  "arr_floor": "Cet étage",
+  "arr_snap": "Aligner sur la grille",
+  "arr_auto": "Disposer automatiquement",
+  "arr_auto_note": "Enregistrez maintenant pour revenir à la disposition automatique.",
+  "arr_keep": "Enregistré pour tous les écrans",
+  "arr_keep_sub": "La disposition est conservée dans Home Assistant : tous les écrans affichent la même.",
+  "arr_failed": "Non enregistré : {msg}",
+  "undo": "Annuler l’action",
+  "cancel": "Quitter",
+  "save": "Enregistrer",
+  "h_arrange": "Bouton Disposer"
 }

@@ -383,5 +383,21 @@
   "wheel_hint": "Använd Ctrl + hjulet för att zooma",
   "no_route_to": "Ingen känd rutt",
   "lg_thin": "Tunn grå: reservlänk",
-  "col_root": "Rot"
+  "col_root": "Rot",
+  "arr_btn": "Placera",
+  "arr_title": "Placera {floor}",
+  "arr_help": "Dra ett rum för att flytta det, eller ett handtag för att ändra storleken. Dra en enhet dit den finns i rummet.",
+  "arr_keys": "Med tangentbordet: piltangenterna flyttar, Skift och piltangenterna ändrar storlek.",
+  "arr_area": "Om du vill flytta en enhet till ett annat rum ändrar du dess område i Home Assistant.",
+  "arr_floor": "Den här våningen",
+  "arr_snap": "Fäst mot rutnätet",
+  "arr_auto": "Placera automatiskt",
+  "arr_auto_note": "Spara nu för att gå tillbaka till den automatiska placeringen.",
+  "arr_keep": "Sparas för alla skärmar",
+  "arr_keep_sub": "Placeringen finns i Home Assistant, så alla skärmar visar samma.",
+  "arr_failed": "Inte sparat: {msg}",
+  "undo": "Ångra",
+  "cancel": "Avbryt",
+  "save": "Spara",
+  "h_arrange": "Knappen Placera"
 }

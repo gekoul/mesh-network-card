@@ -383,5 +383,21 @@
   "wheel_hint": "Use Ctrl + roda para ampliar",
   "no_route_to": "Nenhuma rota conhecida",
   "lg_thin": "Cinzenta fina: ligação de reserva",
-  "col_root": "Raiz"
+  "col_root": "Raiz",
+  "arr_btn": "Organizar",
+  "arr_title": "Organizar {floor}",
+  "arr_help": "Arraste uma divisão para a mover, ou uma pega para a redimensionar. Arraste um dispositivo para o seu lugar na divisão.",
+  "arr_keys": "Com o teclado: as setas movem, Shift e as setas redimensionam.",
+  "arr_area": "Para mudar um dispositivo de divisão, altere a sua área no Home Assistant.",
+  "arr_floor": "Este piso",
+  "arr_snap": "Ajustar à grelha",
+  "arr_auto": "Organizar automaticamente",
+  "arr_auto_note": "Guarde agora para voltar à disposição automática.",
+  "arr_keep": "Guardado para todos os ecrãs",
+  "arr_keep_sub": "A disposição fica no Home Assistant, por isso todos os ecrãs mostram a mesma.",
+  "arr_failed": "Não guardado: {msg}",
+  "undo": "Desfazer",
+  "cancel": "Cancelar",
+  "save": "Guardar",
+  "h_arrange": "Botão Organizar"
 }

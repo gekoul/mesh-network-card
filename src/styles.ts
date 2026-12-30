@@ -307,7 +307,21 @@ export const styles = css`
   .view.map { overflow: hidden auto; scrollbar-gutter: stable; scrollbar-width: thin; } .phone .view.map { scrollbar-gutter: auto; scrollbar-width: none; }
   .view.map.under::after { content: ''; display: block; height: 100%; }
   .phone.haslg svg.rooms { padding-bottom: 64px; }
-  .floors { display: flex; gap: 8px; padding: 10px 14px; overflow-x: auto; scrollbar-width: none; }
+  .floors { display: flex; gap: 8px; padding: 10px 14px; box-sizing: border-box; align-items: center; } .flist { display: flex; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .floors .sp { flex: 1; } .phone .flist { flex: 1; }
+  /* 1.15: a floor arranged by hand keeps its shape, and may be larger than the card; the buttons stay in sight. */
+  .view.map.planned { overflow: auto; } .planned .floors { position: sticky; left: 0; }
+  .arrbar { flex-wrap: wrap; } .acts { display: flex; gap: 8px; margin-left: auto; } .floors .nb[disabled] { opacity: .55; cursor: default; } .floors .nb.open[disabled] { opacity: 1; }
+  .floors.arrbar .nb:not(.open) { color: var(--primary-text-color); } .arrname { font-size: 14px; }
+  .arrbar .mr { width: auto; min-height: 32px; } .top[inert] { opacity: .45; }
+  svg.arranging { touch-action: none; } svg.arranging .label { pointer-events: none; }
+  .griddot { fill: var(--primary-text-color); opacity: .28; } .grid { pointer-events: none; }
+  .arranging .room { cursor: move; stroke-dasharray: 5 4; outline: none; } .arranging .room.on { stroke-dasharray: none; } .arranging .room:focus-visible { stroke: var(--primary-color); stroke-width: 3; stroke-dasharray: none; }
+  .arranging .links { opacity: .35; pointer-events: none; } .arranging .rname { pointer-events: none; } .arranging .node { cursor: grab; }
+  .picked { fill: none; stroke: var(--primary-color); stroke-width: 2; pointer-events: none; }
+  .gripbox { fill: var(--primary-background-color, #fff); stroke: var(--primary-color); stroke-width: 2; }
+  .grip:is(.n, .s) { cursor: ns-resize; } .grip:is(.e, .w) { cursor: ew-resize; } .grip:is(.nw, .se) { cursor: nwse-resize; } .grip:is(.ne, .sw) { cursor: nesw-resize; }
+  .info.arrange p { margin: 6px 0 0; font-size: 13px; line-height: 1.45; } .info.arrange .mr { padding: 0; margin-bottom: 4px; }
   .floors .nb { flex: none; } .floors .nb:not(.open) { color: var(--secondary-text-color); } .floors .nb.open { font-weight: 600; }
   .phone .floors { padding: 8px 10px; } .phone .floors .nb { height: 44px; flex: 1 0 auto; justify-content: center; border-radius: 12px; font-size: 13.5px; }
   svg.rooms { display: block; user-select: none; }

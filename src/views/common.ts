@@ -9,6 +9,8 @@ import type { Key, Localize } from '../localize';
 import type { Baseline, Diff } from '../baseline';
 import type { Battery } from '../battery';
 import type { Change } from '../trends';
+import type { Arranger } from './rooms-arrange';
+import type { Plan } from './rooms-plan';
 
 export const ICONS: Record<Kind, string> = {
   coord: 'mdi:router-wireless', plug: 'mdi:power-plug', bulb: 'mdi:lightbulb', repeater: 'mdi:access-point', router: 'mdi:router',
@@ -68,7 +70,17 @@ export interface ViewCtx extends ViewState {
   onWhatIf: (id: string | null) => void;
   onArea: (id: string | null) => void;
   /** Rooms view (1.14): the floor it shows, '' for devices without one. Null in the other views. */
-  room: { floor: string; onFloor: (id: string) => void } | null;
+  room: {
+    floor: string;
+    onFloor: (id: string) => void;
+    /** 1.15: the views of every network, whichever are shown; the floor as arranged by hand; how to arrange it, where that is possible, and the arranging under way. */
+    all: NetView[];
+    plan?: Plan;
+    onArrange?: () => void;
+    arranger: Arranger | null;
+    /** The side panel is shown. */
+    panel: boolean;
+  } | null;
   /** Changes since the last earlier day and unstable devices, per network (1.6). */
   trend: Partial<Record<Network, { day: number | null; items: Change[]; unstable: { id: string; n: number }[] }>>;
   /** Wi-Fi overlap note per network (1.4), for the Network block of the panel (1.8.3). */

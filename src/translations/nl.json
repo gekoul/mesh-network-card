@@ -383,5 +383,21 @@
   "wheel_hint": "Gebruik Ctrl + scrollwiel om te zoomen",
   "no_route_to": "Geen route bekend",
   "lg_thin": "Dun grijs: reserveverbinding",
-  "col_root": "Root"
+  "col_root": "Root",
+  "arr_btn": "Indelen",
+  "arr_title": "{floor} indelen",
+  "arr_help": "Sleep een kamer om die te verplaatsen, of een greep om de grootte te wijzigen. Sleep een apparaat naar zijn plek in de kamer.",
+  "arr_keys": "Met het toetsenbord: pijltjes verplaatsen, Shift en pijltjes wijzigen de grootte.",
+  "arr_area": "Om een apparaat naar een andere kamer te verplaatsen, wijzig je de ruimte in Home Assistant.",
+  "arr_floor": "Deze verdieping",
+  "arr_snap": "Uitlijnen op raster",
+  "arr_auto": "Automatisch indelen",
+  "arr_auto_note": "Sla nu op om terug te gaan naar de automatische indeling.",
+  "arr_keep": "Opgeslagen voor elk scherm",
+  "arr_keep_sub": "De indeling staat in Home Assistant, dus elk scherm toont dezelfde.",
+  "arr_failed": "Niet opgeslagen: {msg}",
+  "undo": "Ongedaan maken",
+  "cancel": "Annuleren",
+  "save": "Opslaan",
+  "h_arrange": "Knop Indelen"
 }

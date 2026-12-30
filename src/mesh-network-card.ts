@@ -26,7 +26,9 @@ import { renderColumns, renderWeb } from './views/graph-draw';
 import { icon, type IconName } from './views/icons';
 import { renderInfo } from './views/info';
 import { renderLegend } from './views/legend';
-import { floorOfArea, floorOfDevice, floorTabs, renderRooms } from './views/rooms';
+import { automaticPlan, floorOfArea, floorOfDevice, floorTabs, renderRooms, roomInputs, roomsOf } from './views/rooms';
+import { Arranger } from './views/rooms-arrange';
+import { complete, only, readPlans, savePlan, tidy, type Plan, type Plans } from './views/rooms-plan';
 import { clearRooms } from './views/rooms-layout';
 import { clearPlaces } from './views/places';
 import { narrowNext, renderSummary, type Attention } from './views/summary';
@@ -82,6 +84,8 @@ export class MeshNetworkCard extends LitElement {
     _whatIf: { state: true },
     _area: { state: true },
     _room: { state: true },
+    _plans: { state: true },
+    _arr: { state: true },
     _act: { state: true },
     _popup: { state: true },
     _fs: { state: true },
@@ -148,6 +152,10 @@ export class MeshNetworkCard extends LitElement {
   private _area: string | null = null;
   /** The floor the Rooms view shows (1.14); '' for devices without one, undefined for the first. */
   private _room?: string;
+  /** 1.15: the floors arranged by hand, from Home Assistant; null = cannot be kept there. */
+  private _plans: Plans | null = null;
+  private _planRev = 0;
+  private _arr: Arranger | null = null;
   /** Device action under way (1.4). */
   private _act: ActState | null = null;
   /** 1.6: changes since the last earlier day and unstable devices, computed once per load. */
@@ -207,6 +215,7 @@ export class MeshNetworkCard extends LitElement {
     if (typeof s.links === 'boolean') this._links = s.links;
     this._savedMode = s.mode === 'zigbee' || s.mode === 'thread' || s.mode === 'zwave' || s.mode === 'both' ? s.mode : undefined;
     this._started = false;
+    this._arr = null;
   }
 
   getCardSize() { return this._compact ? 2 : this._summarised ? 6 : 12; }
@@ -348,6 +357,7 @@ export class MeshNetworkCard extends LitElement {
     }
     this._drawTreeArcs();
     if (this._phone && this._view === 'map' && this._pin && changed.has('_pin')) this._aboveSheet();
+    if (this._view === 'map' && this._pin && changed.has('_pin')) this._inSight();
   }
 
   /** Rooms on a phone: scrolls the picked device out from under its sheet. */
@@ -356,6 +366,14 @@ export class MeshNetworkCard extends LitElement {
     if (!v || !sheet || !el) return;
     const top = v.getBoundingClientRect().top, y = el.getBoundingClientRect(), end = sheet.getBoundingClientRect().top;
     if (y.bottom > end - 34 || y.top < top + 8) v.scrollTop += y.top - (top + Math.max(60, (end - top) * 0.45));
+  }
+
+  /** A floor arranged by hand can be wider than the card: brings the picked device in sight. */
+  private _inSight() {
+    const v = this.renderRoot.querySelector('.view.planned'), el = v?.querySelector(`svg.rooms [data-id="${CSS.escape(this._pin!)}"]`);
+    if (!v || !el) return;
+    const a = v.getBoundingClientRect(), b = el.getBoundingClientRect();
+    if (b.left < a.left + 30 || b.right > a.right - 30) v.scrollLeft += b.left + b.width / 2 - a.left - a.width / 2;
   }
 
   private _roView: Element | null = null;
@@ -388,7 +406,10 @@ export class MeshNetworkCard extends LitElement {
       const next = { ...this._state };
       for (const n of nets) if (!next[n]?.graph) next[n] = { status: 'loading' };
       this._state = next;
-      const reg = await fetchRegistries(this.hass);
+      const rev = this._planRev;
+      const [reg, plans] = await Promise.all([fetchRegistries(this.hass), this.hass.user?.is_admin === false ? null : readPlans(this.hass)]);
+      // A failed read keeps what is shown; so does one that a save has overtaken.
+      if (plans && rev === this._planRev) this._plans = plans;
       // Each network is shown as soon as it arrives: a slow Matter server must not hold back Zigbee.
       await Promise.all(nets.map(async (n) => {
         const r = await loadNetwork(this.hass!, n, this._config!, reg);
@@ -568,11 +589,40 @@ export class MeshNetworkCard extends LitElement {
   private get _floorOn() { return this._view === 'map' ? null : this._floor; }
   private _roomCtx(t: Localize, views: NetView[]): ViewCtx['room'] {
     if (this._view !== 'map') return null;
-    const tabs = floorTabs(views, t);
+    const tabs = floorTabs(views, t), arranger = this._arranging, all = this._viewsOf(this._nets);
+    const floor = arranger?.floor ?? (tabs.find((f) => f.id === this._room) ?? tabs[0])?.id ?? '';
     return {
-      floor: (tabs.find((f) => f.id === this._room) ?? tabs[0])?.id ?? '',
+      floor, all, arranger, plan: this._plans?.[floor], panel: this._wide && !this._hidden('info'),
+      onArrange: this._plans && !this._phone && !this._hidden('arrange') && views.length ? () => this._arrange(floor, views, all) : undefined,
       onFloor: (id) => { this._pin = this._hover = this._area = null; if (this._phone) this._menu = null; this._set({ room: id }); },
     };
+  }
+
+  /** Arranging needs more room than a phone has: narrower, the card shows the floor as it was, and the changes wait. */
+  private get _arranging() { return this._phone || this._view !== 'map' ? null : this._arr; }
+
+  /** Starts from the floor as it is shown: as saved, or as the card arranged it. */
+  private _arrange(floor: string, views: NetView[], all: NetView[]) {
+    const ctx = () => this._ctx(localizer(this.hass, this._config!.language), this._views);
+    const automatic = (snap: boolean) => automaticPlan(views, floor, ctx(), this._vw, this._vh, snap);
+    const saved = this._plans?.[floor], c = ctx(), every = roomInputs(roomsOf(all, floor, c));
+    const plan = saved ? only(complete(saved, every), roomInputs(roomsOf(views, floor, c)), saved) : automatic(true);
+    this._pin = this._hover = this._area = this._menu = this._whatIf = null;
+    this._lgOpen = this._cmp = false;
+    this._arr = new Arranger(floor, plan, new Set(every.map((r) => r.id)), {
+      changed: () => this.requestUpdate(),
+      automatic,
+      save: (p) => this._savePlan(floor, p),
+      close: () => { this._arr = null; this.updateComplete.then(() => (this.renderRoot.querySelector('.nb.arrange') as HTMLElement | null)?.focus()); },
+    });
+    this.updateComplete.then(() => (this.renderRoot.querySelector('.arrbar .save') as HTMLElement | null)?.focus({ preventScroll: true }));
+  }
+  private async _savePlan(floor: string, plan: Plan | null) {
+    // Rooms whose area was deleted are left out. Devices are not looked at: another card may show networks this one does not.
+    const areas = this.hass!.areas;
+    const next = await savePlan(this.hass!, floor, plan && tidy(plan, areas ? (id) => !id || id in areas : null));
+    this._planRev++;
+    this._plans = next;
   }
 
   private _ctx(t: Localize, views: NetView[]): ViewCtx {
@@ -822,6 +872,7 @@ export class MeshNetworkCard extends LitElement {
     capture: true,
     handleEvent: (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (this._arranging) { e.preventDefault(); e.stopPropagation(); this._arranging.escape(); return; }
       const search = e.target instanceof HTMLInputElement && !!this._q;
       e.preventDefault();
       e.stopPropagation();
@@ -842,7 +893,7 @@ export class MeshNetworkCard extends LitElement {
 
   private _full(t: Localize, height: string) {
     const views = this._views;
-    const c = this._ctx(t, views);
+    const c = this._ctx(t, views), arr = views.length ? this._arranging : null;
     const focus = this._pin ?? this._hover;
     const showInfo = !this._hidden('info');
     const lg = this._lgOpen && !this._hidden('legend') && views.length ? renderLegend(views, c, this._view, () => (this._lgOpen = false)) : null;
@@ -852,29 +903,29 @@ export class MeshNetworkCard extends LitElement {
     const sheet = this._phone && showInfo && this._pin ? html`<div class="sheet">${renderInfo(views, c, () => (this._pin = null))}</div>` : nothing;
     const under = sheet !== nothing && (this._view === 'tree' || this._view === 'map'); // the sheet leaves a strip of the tree free for the device's row
     return html`<ha-card style="height:${height}" class="${this._phone ? 'phone' : this._wide ? '' : 'mid'} ${this._hidden('legend') ? '' : 'haslg'}" @pointermove=${() => { this._still = false; }}
-      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && this._menu) { e.stopPropagation(); this._closeMenu(); } else if (e.key === 'Escape' && (this._cmp || this._baseAsk || this._lgOpen)) { this._cmp = this._lgOpen = false; this._baseAsk = null; } }}>
-      <div class="top">
+      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && arr) { e.stopPropagation(); arr.escape(); } else if (e.key === 'Escape' && this._menu) { e.stopPropagation(); this._closeMenu(); } else if (e.key === 'Escape' && (this._cmp || this._baseAsk || this._lgOpen)) { this._cmp = this._lgOpen = false; this._baseAsk = null; } }}>
+      <div class="top" ?inert=${!!arr}>
         ${this._bar(t, views, c)}
         ${this._chips(t, views, c)}
         ${panel || this._hidden('summary') ? nothing : this._status(t, views)}
         ${!this._hidden('notes') && (panel || this._hidden('summary')) ? this._notesLine(t, !panel) : nothing}
       </div>
       <div class="main">
-        <div class="view ${this._view} ${under ? 'under' : ''} ${this._zoom > 1 ? 'zoomed' : ''}" @click=${() => { if (this._drag?.moved) this._drag = undefined; else this._pin = null; }}
+        <div class="view ${this._view} ${c.room?.plan || arr ? 'planned' : ''} ${under ? 'under' : ''} ${this._zoom > 1 ? 'zoomed' : ''}" @click=${() => { if (this._drag?.moved) this._drag = undefined; else this._pin = null; }}
           @wheel=${this._onWheel} @pointerdown=${this._onGrab} @pointermove=${this._onDrag} @touchstart=${this._onPinch} @touchmove=${this._onPinch} @touchend=${this._onPinch}>
           ${this._banners(t)}
           ${this._body(views, c, t)}
         </div>
         ${this._view === 'web' && views.length ? this._zoomer(t) : nothing}
         ${this._wheelHint && this._view === 'web' ? html`<div class="wheelhint" aria-hidden="true">${t('wheel_hint')}</div>` : nothing}
-        ${sidePanel ? html`<aside class="side">${lg ?? renderInfo(views, c)}</aside>` : nothing}
+        ${sidePanel ? html`<aside class="side">${arr ? arr.panel(views, c) : lg ?? renderInfo(views, c)}</aside>` : nothing}
         ${under ? sheet : nothing}
         ${this._phone ? this._legendButton(t, 'float') : nothing}
       </div>
       ${this._phone ? this._tabs(t) : nothing}
       ${lg && !sidePanel ? html`<div class=${this._phone ? 'sheet lgsheet' : 'overlay lgover'}>${lg}</div>` : nothing}
       ${details ? html`<div class="overlay" data-for="details">${details}</div>` : nothing}
-      ${showInfo && !lg && !details && !sidePanel && focus && !this._phone ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
+      ${showInfo && !lg && !details && !sidePanel && focus && !this._phone && !arr ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
       ${under ? nothing : sheet}
       ${this._phone && this._menu ? html`<div class="scrim" @click=${() => this._closeMenu()}></div>
         <div class="sheet msheet" data-for=${this._menu} role="group" aria-label=${this._menuTitle(this._menu, t)} @keydown=${this._menuKeys}>${this._menuBody(this._menu, t, views, c)}</div>` : nothing}
@@ -1041,12 +1092,15 @@ export class MeshNetworkCard extends LitElement {
     return html`<button class="mr" role="switch" aria-checked=${on} @click=${toggle}><span class="g">${label}</span>${sub === nothing ? nothing : html`<em>${sub}</em>`}<i class="tg ${on ? 'on' : ''}"></i></button>`;
   }
 
+  /** The floor shown was arranged by hand: there is nothing for Rearrange to do. */
+  private get _handmade() { return !!this._plans?.[this._roomCtx(localizer(this.hass, this._config!.language), this._views)?.floor ?? '']; }
+
   /** What Show offers in this view, after hide. */
   private get _showItems() {
     return [
       this._hidden('floor_filter') || this._view === 'map' ? '' : 'floors', this._hidden('weak_filter') ? '' : 'weak',
       this._view === 'circle' && !this._hidden('backups') ? 'backups' : '', this._view === 'tree' && !this._hidden('collapse') ? 'collapse' : '',
-      (this._view === 'web' || this._view === 'columns') && !this._hidden('backups') ? 'links' : '', this._view === 'web' || this._view === 'map' ? 'rearrange' : '',
+      (this._view === 'web' || this._view === 'columns') && !this._hidden('backups') ? 'links' : '', this._view === 'web' || (this._view === 'map' && !this._handmade) ? 'rearrange' : '',
     ].filter(Boolean);
   }
 

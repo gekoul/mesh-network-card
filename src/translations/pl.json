@@ -390,5 +390,21 @@
   "wheel_hint": "Użyj Ctrl + kółka, aby powiększyć",
   "no_route_to": "Brak znanej trasy",
   "lg_thin": "Cienka szara: połączenie zapasowe",
-  "col_root": "Centrala"
+  "col_root": "Centrala",
+  "arr_btn": "Rozmieść",
+  "arr_title": "Rozmieść: {floor}",
+  "arr_help": "Przeciągnij pokój, aby go przesunąć, lub uchwyt, aby zmienić jego rozmiar. Przeciągnij urządzenie tam, gdzie jest w pokoju.",
+  "arr_keys": "Klawiaturą: strzałki przesuwają, Shift i strzałki zmieniają rozmiar.",
+  "arr_area": "Aby przenieść urządzenie do innego pokoju, zmień jego obszar w Home Assistant.",
+  "arr_floor": "To piętro",
+  "arr_snap": "Przyciągaj do siatki",
+  "arr_auto": "Rozmieść automatycznie",
+  "arr_auto_note": "Zapisz teraz, aby wrócić do układu automatycznego.",
+  "arr_keep": "Zapisane dla każdego ekranu",
+  "arr_keep_sub": "Układ jest przechowywany w Home Assistant, więc każdy ekran pokazuje ten sam.",
+  "arr_failed": "Nie zapisano: {msg}",
+  "undo": "Cofnij",
+  "cancel": "Anuluj",
+  "save": "Zapisz",
+  "h_arrange": "Przycisk Rozmieść"
 }

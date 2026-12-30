@@ -108,7 +108,7 @@ Pick a floor above the map. Each box is a room, with its devices and how each on
 
 - **Nothing to set up.** The rooms are the areas and floors you already have in Home Assistant. Devices without an area are together in
   one box, and areas without a floor are under **No floor**. To move a device to another room, change its area in Home Assistant.
-- **It is a diagram, not a floor plan.** The card decides where the rooms go: rooms that are linked are close together.
+- **The card arranges the rooms**, with linked rooms close together, until you [arrange a floor yourself](#arrange-the-rooms-yourself).
 - **A small marker such as ↓ L0** means that the device connects through another floor. Tap it to go to the device at the other end.
 - **Select a device** to see its route and its best backup links. Its details name the device and the room it connects through.
 - **The side panel** lists the rooms of the floor with their weak links and offline devices, and counts the links to other floors. Tap
@@ -116,6 +116,22 @@ Pick a floor above the map. Each box is a room, with its devices and how each on
 - **Rooms keep their place** when a new scan comes in. **Rearrange**, in the **Show** menu, works out all the places again.
 
 To open the card in it, set `default_view: map`.
+
+#### Arrange the rooms yourself
+
+<img src="images/dark-arrange.png" alt="Dark theme, Arrange mode: the rooms on a grid, one selected with handles on its sides and corners, Undo, Cancel and Save above, the instructions on the right" width="720">
+
+Press **Arrange**, above the rooms, to make a floor look like your home.
+
+- **Drag a room** to move it, or one of its handles to resize it. **Drag a device** to where it is in its room. With the keyboard, the
+  arrow keys move, and Shift and the arrow keys resize.
+- **Nothing changes until you press Save.** **Undo** (or Ctrl + Z) steps back, and **Cancel** leaves the floor as it was.
+- **Snap to the grid** keeps the rooms wall to wall. Switch it off to place things freely.
+- **The layout is kept in Home Assistant**, so every screen shows the same one. Each floor is saved on its own. This needs Home
+  Assistant 2025.12 or newer; without it there is no **Arrange** button.
+- **A new device** gets a free place in its room, and a new room appears below the others. What you placed stays where it is.
+- **To go back to the automatic layout**, press **Arrange this floor for me**, then **Save**.
+- On a phone you see the saved layout, and swipe sideways if it is larger than the screen. Arranging needs a wider card.
 
 | Rooms on a phone | A device selected |
 | --- | --- |
@@ -217,7 +233,7 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. For a Thread router that is not in Matter: the address in its panel, or the full one. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary` (the line with weak links, offline devices and **Details**; shown only without the side panel), `info` (the side panel and a device's details), `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample in the **⋮** menu), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button; with `layout: auto` the card then stays full when narrow, as the summary needs it). |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary` (the line with weak links, offline devices and **Details**; shown only without the side panel), `info` (the side panel and a device's details), `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample in the **⋮** menu), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button; with `layout: auto` the card then stays full when narrow, as the summary needs it), `arrange` (the **Arrange** button of the Rooms view). |
 | `battery_low` | `20` | Battery level (%) at or below which a device is marked and listed as low. |
 | `stability.min_changes` | `3` | Parent changes seen in 7 days from which an end device or Z-Wave node is listed as unstable. |
 | `wifi_channels` | `[]` | Your 2.4 GHz Wi-Fi channels (1–14), for the overlap hint. The card also reads sensors named `sensor.*wifi_channel` or `sensor.*wi_fi_channel`, as ESPHome devices have. |

@@ -10,7 +10,8 @@ export interface RoomsLayout { boxes: Map<string, RoomBox>; at: Points; height: 
 export interface Cell { /** Least room for a device and its name. */ cw: number; ch: number }
 type Link = [string, string];
 
-const GAP = 8, HEAD = 26, FOOT = 8;
+export const HEAD = 26;
+const GAP = 8, FOOT = 8;
 /** No room is stretched further than this per row of devices, or a floor with two devices would be two huge boxes. */
 const TALLEST = 240;
 /** A floor marker goes to the right of a dot: from there it takes this much. */

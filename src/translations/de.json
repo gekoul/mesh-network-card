@@ -383,5 +383,21 @@
   "wheel_hint": "Zum Zoomen Strg + Mausrad verwenden",
   "no_route_to": "Keine Route bekannt",
   "lg_thin": "Dünn und grau: Ersatzweg",
-  "col_root": "Zentrale"
+  "col_root": "Zentrale",
+  "arr_btn": "Anordnen",
+  "arr_title": "{floor} anordnen",
+  "arr_help": "Ziehe einen Raum, um ihn zu verschieben, oder einen Griff, um seine Größe zu ändern. Ziehe ein Gerät dorthin, wo es im Raum ist.",
+  "arr_keys": "Mit der Tastatur: Pfeiltasten verschieben, Umschalt und Pfeiltasten ändern die Größe.",
+  "arr_area": "Um ein Gerät in einen anderen Raum zu verschieben, ändere seinen Bereich in Home Assistant.",
+  "arr_floor": "Dieses Stockwerk",
+  "arr_snap": "Am Raster ausrichten",
+  "arr_auto": "Automatisch anordnen",
+  "arr_auto_note": "Jetzt speichern, um zur automatischen Anordnung zurückzukehren.",
+  "arr_keep": "Für alle Bildschirme gespeichert",
+  "arr_keep_sub": "Die Anordnung liegt in Home Assistant, daher zeigt jeder Bildschirm dieselbe.",
+  "arr_failed": "Nicht gespeichert: {msg}",
+  "undo": "Rückgängig",
+  "cancel": "Abbrechen",
+  "save": "Speichern",
+  "h_arrange": "Schaltfläche „Anordnen“"
 }
