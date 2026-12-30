@@ -1,4 +1,4 @@
-// The Web and Columns views (1.10): every device and every connection, as one SVG per view.
+// The Web and Columns views (1.10): every device and every connection, as one SVG per view. The Rooms view (1.14) draws with the same parts.
 import { html, nothing, svg, type SVGTemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import type { MeshGraph } from '../model';
@@ -15,7 +15,7 @@ type XY = { x: number; y: number };
 const F = (n: number) => n.toFixed(1);
 
 /** What the device pointed at or selected lights up: its own connections and its route to the root. */
-function focusOf(views: NetView[], c: ViewCtx) {
+export function focusOf(views: NetView[], c: ViewCtx) {
   const id = c.hover ?? c.pin;
   const fv = id ? views.find((v) => v.g.nodes.has(id)) : undefined;
   const hot = new Set<Edge>(), related = new Set<string>();
@@ -35,10 +35,10 @@ function focusOf(views: NetView[], c: ViewCtx) {
 }
 type Focus = ReturnType<typeof focusOf>;
 
-const radius = (role: string) => (role === 'root' ? 10 : role === 'router' ? 6.5 : 4.5);
+export const radius = (role: string) => (role === 'root' ? 10 : role === 'router' ? 6.5 : 4.5);
 
 /** One line. Routes are coloured by quality; the other links stay thin and grey until their device is selected. */
-function edge(v: NetView, e: Edge, d: string, mid: XY, c: ViewCtx, f: Focus): SVGTemplateResult {
+export function edge(v: NetView, e: Edge, d: string, mid: XY, c: ViewCtx, f: Focus): SVGTemplateResult {
   const q = qOf(v, e.raw, c.cfg);
   const hot = f.hot.has(e), dim = f.dimEdge(v, e) ? 'dim' : '';
   if (!e.route) {
@@ -50,7 +50,7 @@ function edge(v: NetView, e: Edge, d: string, mid: XY, c: ViewCtx, f: Focus): SV
     ? svg`<g class=${dim} aria-hidden="true"><circle class="bangdot" cx=${mid.x} cy=${mid.y} r="5"></circle><text class="bang" x=${mid.x} y=${mid.y}>!</text></g>` : nothing}`;
 }
 
-function node(v: NetView, id: string, p: XY, order: string[], c: ViewCtx, f: Focus): SVGTemplateResult {
+export function node(v: NetView, id: string, p: XY, order: string[], c: ViewCtx, f: Focus): SVGTemplateResult {
   const n = v.g.nodes.get(id)!;
   const r = radius(n.role);
   const q = n.role === 'root' ? 'good' : qOf(v, v.topo.plqi.get(id), c.cfg);
@@ -74,7 +74,7 @@ function node(v: NetView, id: string, p: XY, order: string[], c: ViewCtx, f: Foc
 const nameX = (x: number, name: string, width: number) => { const half = name.length * 2.9 + 2; return Math.max(half, Math.min(width - half, x)); };
 
 /** The name, under its dot or to its right. Apart from the dot, whose spoken name is the full one: this may be shortened. */
-function label(v: NetView, id: string, p: XY, name: string, side: boolean, c: ViewCtx, f: Focus, width = Infinity): SVGTemplateResult {
+export function label(v: NetView, id: string, p: XY, name: string, side: boolean, c: ViewCtx, f: Focus, width = Infinity): SVGTemplateResult {
   const n = v.g.nodes.get(id)!, r = radius(n.role);
   return svg`<text class="label ${n.available ? '' : 'offtxt'} ${f.dimNode(v, id) ? 'dim' : ''} ${f.id === id ? 'focus' : ''}" x=${F(side ? p.x + r + 5 : nameX(p.x, name, width))} y=${F(side ? p.y : p.y + r + 9)} text-anchor=${side ? 'start' : 'middle'}
     aria-hidden="true" @mouseenter=${() => c.onHover(id)} @mouseleave=${() => c.onHover(null)} @click=${(e: Event) => { e.stopPropagation(); c.onPin(c.pin === id ? null : id); }}>${name}</text>`;

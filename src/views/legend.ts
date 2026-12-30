@@ -9,14 +9,14 @@ import { edgesOf } from './graph';
 import { floorsOf, isBusy, marksOf, minLqi, qOf, QCOL, type NetView, type ViewCtx } from './common';
 
 export interface LegendItem { id: string; name: string; sub: string; pic: TemplateResult }
-export interface LegendSection { id: 'lines' | 'tiles' | 'shapes' | 'marks' | 'numbers' | 'floors'; title: string; items: LegendItem[] }
+export interface LegendSection { id: 'lines' | 'shapes' | 'marks' | 'numbers' | 'floors'; title: string; items: LegendItem[] }
 
 const pic = (body: unknown) => html`<svg class="lgpic" viewBox="0 0 48 24" aria-hidden="true">${body}</svg>`;
 const line = (q: Quality, cls = '') => svg`<line class="lgline ${cls}" x1="3" y1="12" x2="45" y2="12" style="stroke:${QCOL[q]}"></line>`;
 const bang = svg`<circle class="bangdot" cx="24" cy="12" r="7"></circle><text class="bang" x="24" y="12" style="font-size:11px">!</text>`;
 
-/** Views that draw the network as shapes and lines, not as rows or tiles. */
-const drawn = (view: ViewMode) => view === 'circle' || view === 'web' || view === 'columns';
+/** Views that draw the network as shapes and lines, not as rows. */
+const drawn = (view: ViewMode) => view !== 'tree';
 
 /** The values a quality covers, as the card writes them for that network. */
 function range(v: NetView, q: 'good' | 'fair' | 'poor', c: ViewCtx): string {
@@ -41,60 +41,56 @@ export function legendSections(views: NetView[], c: ViewCtx, view: ViewMode): Le
   const linked = nodes.filter(({ v, n }) => n.role !== 'root' && v.topo.parent.get(n.id));
   const out: LegendSection[] = [];
 
-  // Lines, or the tiles' colours in the areas view.
-  const map = view === 'map';
   const q = (k: 'good' | 'fair' | 'poor' | 'unknown', sub: string): LegendItem => ({
     id: k, name: t(`q_${k}` as Key), sub,
-    pic: map ? pic(svg`<rect class="lgtile" x="8" y="3" width="32" height="18" rx="4" style="--q:${QCOL[k]}"></rect>`) : pic(svg`${line(k)}${k === 'poor' && drawn(view) ? bang : nothing}`),
+    pic: pic(svg`${line(k)}${k === 'poor' && drawn(view) ? bang : nothing}`),
   });
   const items = (['good', 'fair', 'poor'] as const).map((k) => q(k, per((v) => range(v, k, c))));
   if (linked.some(({ v, n }) => qOf(v, v.topo.plqi.get(n.id), c.cfg) === 'unknown')) items.push(q('unknown', t('lg_unknown')));
-  if (!map) {
-    const all = view === 'web' || view === 'columns'; // these draw every link
-    if (linked.some(({ v, n }) => (all || n.role !== 'end') && (v.topo.inferred.has(n.id) || !n.available)))
-      items.push({ id: 'est', name: t('lg_est'), sub: t('lg_est_sub'), pic: pic(line('unknown', 'est')) });
-    if (all) {
-      if (views.some((v) => edgesOf(v).some((e) => !e.route))) items.push({ id: 'backup', name: t('lg_thin'), sub: t('lg_backup_sub'), pic: pic(svg`<line class="lgline thin" x1="3" y1="12" x2="45" y2="12"></line>`) });
-    } else if ((drawn(view) || !c.phone) && views.some((v) => [...v.topo.backups.values()].some((l) => l.some((b) => b.raw >= minLqi(v, c.cfg)))))
-      items.push({ id: 'backup', name: t('lg_backup'), sub: t('lg_backup_sub'), pic: pic(line('good', 'dots')) });
-  }
-  out.push({ id: map ? 'tiles' : 'lines', title: t(map ? 'lg_tiles' : 'lg_lines'), items });
+  const all = view === 'web' || view === 'columns'; // these draw every link
+  if (linked.some(({ v, n }) => (all || view === 'map' || n.role !== 'end') && (v.topo.inferred.has(n.id) || !n.available)))
+    items.push({ id: 'est', name: t('lg_est'), sub: t('lg_est_sub'), pic: pic(line('unknown', 'est')) });
+  if (all) {
+    if (views.some((v) => edgesOf(v).some((e) => !e.route))) items.push({ id: 'backup', name: t('lg_thin'), sub: t('lg_backup_sub'), pic: pic(svg`<line class="lgline thin" x1="3" y1="12" x2="45" y2="12"></line>`) });
+  } else if ((drawn(view) || !c.phone) && views.some((v) => [...v.topo.backups.values()].some((l) => l.some((b) => b.raw >= minLqi(v, c.cfg)))))
+    items.push({ id: 'backup', name: t('lg_backup'), sub: t('lg_backup_sub'), pic: pic(line('good', 'dots')) });
+  if (view === 'map' && linked.some(({ v, n }) => (v.g.nodes.get(v.topo.parent.get(n.id)!)?.floor?.id ?? '') !== (n.floor?.id ?? '')))
+    items.push({ id: 'away', name: t('lg_away'), sub: t('lg_away_sub'), pic: pic(svg`<g class="away" style="--stroke:${QCOL.good}" transform="translate(7 12)"><rect class="pillbox" y="-9" width="34" height="18" rx="9"></rect><text x="17" y="0.5">↓ 1</text></g>`) });
+  out.push({ id: 'lines', title: t('lg_lines'), items });
 
-  if (!map) {
-    const shapes: LegendItem[] = [{
-      id: 'root', name: views.map((v) => t(`lg_root_${v.net}` as Key)).join(' / '), sub: t('lg_root_sub'),
-      pic: pic(svg`<circle class="lgroot" cx="24" cy="12" r="10"></circle>`),
-    }];
-    for (const v of views)
-      if ([...v.g.nodes.values()].some((n) => n.role !== 'end' && n.role !== 'root'))
-        shapes.push({ id: `router_${v.net}`, name: many ? `${t('lg_router')} (${t(v.net)})` : t('lg_router'), sub: t('lg_router_sub'), pic: nodePic(v.net, view, false) });
-    if (nodes.some(({ n }) => n.role === 'end'))
-      shapes.push({ id: 'end', name: t('lg_end'), sub: t('lg_end_sub'), pic: drawn(view)
-        ? pic(svg`<circle cx="24" cy="12" r="4" style="fill:${QCOL.good}"></circle>`)
-        : pic(svg`<rect class="lgchip" x="4" y="4" width="40" height="16" rx="8"></rect><circle class="lgchipdot" cx="13" cy="12" r="3"></circle>`) });
-    if (nodes.some(({ n }) => !n.available)) shapes.push({ id: 'off', name: t('lg_off'), sub: t('lg_off_sub'), pic: nodePic(views[0].net, view, true) });
-    out.push({ id: 'shapes', title: t('lg_shapes'), items: shapes });
+  const shapes: LegendItem[] = [{
+    id: 'root', name: views.map((v) => t(`lg_root_${v.net}` as Key)).join(' / '), sub: t('lg_root_sub'),
+    pic: pic(svg`<circle class="lgroot" cx="24" cy="12" r="10"></circle>`),
+  }];
+  for (const v of views)
+    if ([...v.g.nodes.values()].some((n) => n.role !== 'end' && n.role !== 'root'))
+      shapes.push({ id: `router_${v.net}`, name: many ? `${t('lg_router')} (${t(v.net)})` : t('lg_router'), sub: t('lg_router_sub'), pic: nodePic(v.net, view, false) });
+  if (nodes.some(({ n }) => n.role === 'end'))
+    shapes.push({ id: 'end', name: t('lg_end'), sub: t('lg_end_sub'), pic: drawn(view)
+      ? pic(svg`<circle cx="24" cy="12" r="4" style="fill:${QCOL.good}"></circle>`)
+      : pic(svg`<rect class="lgchip" x="4" y="4" width="40" height="16" rx="8"></rect><circle class="lgchipdot" cx="13" cy="12" r="3"></circle>`) });
+  if (nodes.some(({ n }) => !n.available)) shapes.push({ id: 'off', name: t('lg_off'), sub: t('lg_off_sub'), pic: nodePic(views[0].net, view, true) });
+  out.push({ id: 'shapes', title: t('lg_shapes'), items: shapes });
 
-    const seen = new Set<string>();
-    for (const { v, n } of nodes)
-      for (const m of marksOf(v, n.id, c)) {
-        if (drawn(view) && n.role === 'end') seen.add('ring'); // the circle rings the small dots instead of writing a mark
-        else if (!drawn(view) || m.cls !== 'mk-bat') seen.add(m.cls);
-      }
-    const mk = (id: string, name: string, sub: string, p: TemplateResult) => (seen.has(id) ? [{ id, name, sub, pic: p }] : []);
-    const sym = (id: string, s: string) => html`<span class="lgpic"><span class="mk ${id}">${s}</span></span>`;
-    const marks: LegendItem[] = [
-      ...mk('mk-chg', t('lg_chg'), t('lg_chg_sub'), sym('mk-chg', '▼')),
-      ...mk('mk-down', t('cmp_down'), '', sym('mk-down', '▼')),
-      ...mk('mk-up', t('cmp_up'), '', sym('mk-up', '▲')),
-      ...mk('mk-moved', t('cmp_moved'), '', sym('mk-moved', '○')),
-      ...mk('mk-bat', t('lg_bat'), t('lg_bat_sub', { pct: c.cfg.battery_low }), html`<span class="lgpic"><ha-icon class="mk mk-bat" .icon=${'mdi:battery-alert'}></ha-icon></span>`),
-      ...mk('ring', t('lg_ring'), t('lg_ring_sub'), pic(svg`<circle cx="24" cy="12" r="5" style="fill:${QCOL.good};stroke:${QCOL.fair};stroke-width:2.5"></circle>`)),
-    ];
-    if (view === 'tree' && nodes.some(({ v, n }) => n.role !== 'end' && isBusy(v, n.id, c.cfg)))
-      marks.push({ id: 'busy', name: t('lg_busy'), sub: t('lg_busy_sub'), pic: html`<span class="lgpic"><span class="busy">16/16</span></span>` });
-    if (marks.length) out.push({ id: 'marks', title: t('lg_marks'), items: marks });
-  }
+  const seen = new Set<string>();
+  for (const { v, n } of nodes)
+    for (const m of marksOf(v, n.id, c)) {
+      if (drawn(view) && n.role === 'end') seen.add('ring'); // the circle rings the small dots instead of writing a mark
+      else if (!drawn(view) || m.cls !== 'mk-bat') seen.add(m.cls);
+    }
+  const mk = (id: string, name: string, sub: string, p: TemplateResult) => (seen.has(id) ? [{ id, name, sub, pic: p }] : []);
+  const sym = (id: string, s: string) => html`<span class="lgpic"><span class="mk ${id}">${s}</span></span>`;
+  const marks: LegendItem[] = [
+    ...mk('mk-chg', t('lg_chg'), t('lg_chg_sub'), sym('mk-chg', '▼')),
+    ...mk('mk-down', t('cmp_down'), '', sym('mk-down', '▼')),
+    ...mk('mk-up', t('cmp_up'), '', sym('mk-up', '▲')),
+    ...mk('mk-moved', t('cmp_moved'), '', sym('mk-moved', '○')),
+    ...mk('mk-bat', t('lg_bat'), t('lg_bat_sub', { pct: c.cfg.battery_low }), html`<span class="lgpic"><ha-icon class="mk mk-bat" .icon=${'mdi:battery-alert'}></ha-icon></span>`),
+    ...mk('ring', t('lg_ring'), t('lg_ring_sub'), pic(svg`<circle cx="24" cy="12" r="5" style="fill:${QCOL.good};stroke:${QCOL.fair};stroke-width:2.5"></circle>`)),
+  ];
+  if (view === 'tree' && nodes.some(({ v, n }) => n.role !== 'end' && isBusy(v, n.id, c.cfg)))
+    marks.push({ id: 'busy', name: t('lg_busy'), sub: t('lg_busy_sub'), pic: html`<span class="lgpic"><span class="busy">16/16</span></span>` });
+  if (marks.length) out.push({ id: 'marks', title: t('lg_marks'), items: marks });
 
   const num = (s: string) => html`<span class="lgpic lgnum">${s}</span>`;
   const numbers: LegendItem[] = views.map((v) => ({ id: `num_${v.net}`, name: many ? `${t(v.net)}: ${v.net === 'zwave' ? 'dBm' : 'LQI'}` : v.net === 'zwave' ? 'dBm' : 'LQI', sub: t(`lg_num_${v.net}` as Key), pic: num(v.net === 'zigbee' ? '180' : v.net === 'thread' ? '3' : '-70') }));

@@ -26,7 +26,10 @@ import { renderColumns, renderWeb } from './views/graph-draw';
 import { icon, type IconName } from './views/icons';
 import { renderInfo } from './views/info';
 import { renderLegend } from './views/legend';
-import { renderMap } from './views/map';
+import { automaticPlan, floorOfArea, floorOfDevice, floorTabs, renderRooms, roomInputs, roomsOf } from './views/rooms';
+import { Arranger } from './views/rooms-arrange';
+import { complete, only, readPlans, savePlan, tidy, type Plan, type Plans } from './views/rooms-plan';
+import { clearRooms } from './views/rooms-layout';
 import { clearPlaces } from './views/places';
 import { narrowNext, renderSummary, type Attention } from './views/summary';
 import { renderTree, treeRows } from './views/tree';
@@ -47,7 +50,7 @@ export const TAG = 'mesh-network-card';
 type Mode = Network | 'both';
 /** The pull-downs of the top bar (1.9); on a phone they open as sheets. 'details' is the overview where there is no side panel. */
 type MenuId = 'net' | 'view' | 'show' | 'more' | 'details';
-interface Saved { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean; links?: boolean }
+interface Saved { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean; links?: boolean; room?: string }
 /** How long the first drawing waits for a language pack, in ms. */
 const LANG_WAIT = 1000;
 /** The Web view can be enlarged this much. */
@@ -80,6 +83,9 @@ export class MeshNetworkCard extends LitElement {
     _q: { state: true },
     _whatIf: { state: true },
     _area: { state: true },
+    _room: { state: true },
+    _plans: { state: true },
+    _arr: { state: true },
     _act: { state: true },
     _popup: { state: true },
     _fs: { state: true },
@@ -142,8 +148,14 @@ export class MeshNetworkCard extends LitElement {
   private _q = '';
   /** What-if (1.3): the router assumed failed. */
   private _whatIf: string | null = null;
-  /** Area filter (1.4, from the heat map). */
+  /** Area filter (1.4), from the router advice and the room list. */
   private _area: string | null = null;
+  /** The floor the Rooms view shows (1.14); '' for devices without one, undefined for the first. */
+  private _room?: string;
+  /** 1.15: the floors arranged by hand, from Home Assistant; null = cannot be kept there. */
+  private _plans: Plans | null = null;
+  private _planRev = 0;
+  private _arr: Arranger | null = null;
   /** Device action under way (1.4). */
   private _act: ActState | null = null;
   /** 1.6: changes since the last earlier day and unstable devices, computed once per load. */
@@ -197,11 +209,13 @@ export class MeshNetworkCard extends LitElement {
     // Saved state is untrusted input (another version, or edited by hand): take only well-formed values.
     if (s.view && VIEWS.includes(s.view)) this._view = s.view;
     if (s.floor === null || typeof s.floor === 'string') this._floor = s.floor;
+    this._room = typeof s.room === 'string' ? s.room : this._floor ?? undefined;
     if (typeof s.weak === 'boolean') this._weak = s.weak;
     if (typeof s.backups === 'boolean') this._backups = s.backups;
     if (typeof s.links === 'boolean') this._links = s.links;
     this._savedMode = s.mode === 'zigbee' || s.mode === 'thread' || s.mode === 'zwave' || s.mode === 'both' ? s.mode : undefined;
     this._started = false;
+    this._arr = null;
   }
 
   getCardSize() { return this._compact ? 2 : this._summarised ? 6 : 12; }
@@ -275,6 +289,8 @@ export class MeshNetworkCard extends LitElement {
       this._lgOpen = false;
       if (this._menu === 'details') this._menu = null;
     }
+    // The Rooms view follows the device picked, on whatever floor it is.
+    if (this._view === 'map' && this._pin && (changed.has('_pin') || changed.has('_view'))) this._room = floorOfDevice(this._views, this._pin) ?? this._room;
     // Light theme: quality-coloured text takes more of the text colour (see --mesh-ink in styles.ts).
     this.toggleAttribute('light', this.hass?.themes?.darkMode === false);
     if (!this.hass || !this._config) return;
@@ -330,7 +346,7 @@ export class MeshNetworkCard extends LitElement {
   /** Detected networks are hidden when their integration has no devices; configured ones show their error. */
   private get _auto() { return !this._config?.networks; }
 
-  protected override updated() {
+  protected override updated(changed: PropertyValues) {
     const dlg = this.renderRoot.querySelector('dialog.fs') as HTMLDialogElement | null;
     if (dlg && !dlg.open) dlg.showModal();
     const v = this.renderRoot.querySelector('.view');
@@ -340,6 +356,24 @@ export class MeshNetworkCard extends LitElement {
       this._roView = v;
     }
     this._drawTreeArcs();
+    if (this._phone && this._view === 'map' && this._pin && changed.has('_pin')) this._aboveSheet();
+    if (this._view === 'map' && this._pin && changed.has('_pin')) this._inSight();
+  }
+
+  /** Rooms on a phone: scrolls the picked device out from under its sheet. */
+  private _aboveSheet() {
+    const v = this.renderRoot.querySelector('.view'), sheet = this.renderRoot.querySelector('.sheet'), el = this.renderRoot.querySelector(`svg.rooms [data-id="${CSS.escape(this._pin!)}"]`);
+    if (!v || !sheet || !el) return;
+    const top = v.getBoundingClientRect().top, y = el.getBoundingClientRect(), end = sheet.getBoundingClientRect().top;
+    if (y.bottom > end - 34 || y.top < top + 8) v.scrollTop += y.top - (top + Math.max(60, (end - top) * 0.45));
+  }
+
+  /** A floor arranged by hand can be wider than the card: brings the picked device in sight. */
+  private _inSight() {
+    const v = this.renderRoot.querySelector('.view.planned'), el = v?.querySelector(`svg.rooms [data-id="${CSS.escape(this._pin!)}"]`);
+    if (!v || !el) return;
+    const a = v.getBoundingClientRect(), b = el.getBoundingClientRect();
+    if (b.left < a.left + 30 || b.right > a.right - 30) v.scrollLeft += b.left + b.width / 2 - a.left - a.width / 2;
   }
 
   private _roView: Element | null = null;
@@ -372,7 +406,10 @@ export class MeshNetworkCard extends LitElement {
       const next = { ...this._state };
       for (const n of nets) if (!next[n]?.graph) next[n] = { status: 'loading' };
       this._state = next;
-      const reg = await fetchRegistries(this.hass);
+      const rev = this._planRev;
+      const [reg, plans] = await Promise.all([fetchRegistries(this.hass), this.hass.user?.is_admin === false ? null : readPlans(this.hass)]);
+      // A failed read keeps what is shown; so does one that a save has overtaken.
+      if (plans && rev === this._planRev) this._plans = plans;
       // Each network is shown as soon as it arrives: a slow Matter server must not hold back Zigbee.
       await Promise.all(nets.map(async (n) => {
         const r = await loadNetwork(this.hass!, n, this._config!, reg);
@@ -499,15 +536,17 @@ export class MeshNetworkCard extends LitElement {
   private _save() {
     if (!this._config?.remember_state) return;
     try {
-      const s: Saved = { mode: this._mode, view: this._view, floor: this._floor, weak: this._weak, backups: this._backups, links: this._links };
+      const s: Saved = { mode: this._mode, view: this._view, floor: this._floor, weak: this._weak, backups: this._backups, links: this._links, room: this._room };
       localStorage.setItem(this._storeKey, JSON.stringify(s));
     } catch {
       /* storage unavailable */
     }
   }
-  private _set(p: { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean; links?: boolean }) {
+  private _set(p: { mode?: Mode; view?: ViewMode; room?: string; floor?: string | null; weak?: boolean; backups?: boolean; links?: boolean }) {
     if (p.mode !== undefined) this._mode = this._want = p.mode;
+    if (p.view === 'map' && this._view !== 'map' && this._floor) this._room = this._floor; // it opens on the floor that was filtered
     if (p.view !== undefined) this._view = p.view;
+    if (p.room !== undefined) this._room = p.room;
     if (p.floor !== undefined) this._floor = p.floor;
     if (p.weak !== undefined) this._weak = p.weak;
     if (p.backups !== undefined) this._backups = p.backups;
@@ -546,10 +585,50 @@ export class MeshNetworkCard extends LitElement {
   private get _phone() { return this._w > 0 && this._w < 600; }
   private get _wide() { return this._w >= 900; }
 
+  /** The floor filter; the Rooms view has its floor buttons instead. */
+  private get _floorOn() { return this._view === 'map' ? null : this._floor; }
+  private _roomCtx(t: Localize, views: NetView[]): ViewCtx['room'] {
+    if (this._view !== 'map') return null;
+    const tabs = floorTabs(views, t), arranger = this._arranging, all = this._viewsOf(this._nets);
+    const floor = arranger?.floor ?? (tabs.find((f) => f.id === this._room) ?? tabs[0])?.id ?? '';
+    return {
+      floor, all, arranger, plan: this._plans?.[floor], panel: this._wide && !this._hidden('info'),
+      onArrange: this._plans && !this._phone && !this._hidden('arrange') && views.length ? () => this._arrange(floor, views, all) : undefined,
+      onFloor: (id) => { this._pin = this._hover = this._area = null; if (this._phone) this._menu = null; this._set({ room: id }); },
+    };
+  }
+
+  /** Arranging needs more room than a phone has: narrower, the card shows the floor as it was, and the changes wait. */
+  private get _arranging() { return this._phone || this._view !== 'map' ? null : this._arr; }
+
+  /** Starts from the floor as it is shown: as saved, or as the card arranged it. */
+  private _arrange(floor: string, views: NetView[], all: NetView[]) {
+    const ctx = () => this._ctx(localizer(this.hass, this._config!.language), this._views);
+    const automatic = (snap: boolean) => automaticPlan(views, floor, ctx(), this._vw, this._vh, snap);
+    const saved = this._plans?.[floor], c = ctx(), every = roomInputs(roomsOf(all, floor, c));
+    const plan = saved ? only(complete(saved, every), roomInputs(roomsOf(views, floor, c)), saved) : automatic(true);
+    this._pin = this._hover = this._area = this._menu = this._whatIf = null;
+    this._lgOpen = this._cmp = false;
+    this._arr = new Arranger(floor, plan, new Set(every.map((r) => r.id)), {
+      changed: () => this.requestUpdate(),
+      automatic,
+      save: (p) => this._savePlan(floor, p),
+      close: () => { this._arr = null; this.updateComplete.then(() => (this.renderRoot.querySelector('.nb.arrange') as HTMLElement | null)?.focus()); },
+    });
+    this.updateComplete.then(() => (this.renderRoot.querySelector('.arrbar .save') as HTMLElement | null)?.focus({ preventScroll: true }));
+  }
+  private async _savePlan(floor: string, plan: Plan | null) {
+    // Rooms whose area was deleted are left out. Devices are not looked at: another card may show networks this one does not.
+    const areas = this.hass!.areas;
+    const next = await savePlan(this.hass!, floor, plan && tidy(plan, areas ? (id) => !id || id in areas : null));
+    this._planRev++;
+    this._plans = next;
+  }
+
   private _ctx(t: Localize, views: NetView[]): ViewCtx {
     return {
       t, cfg: this._config!, phone: this._phone, lang: this._locale,
-      hover: this._hover, pin: this._pin, floor: this._floor, weakOnly: this._weak, showBackups: this._backups, links: this._links, zoom: this._zoom, collapsed: this._collapsed,
+      hover: this._hover, pin: this._pin, floor: this._floorOn, weakOnly: this._weak, showBackups: this._backups, links: this._links, zoom: this._zoom, collapsed: this._collapsed,
       query: fold(this._q),
       area: this._area,
       whatIf: this._whatIfResult(views),
@@ -562,7 +641,15 @@ export class MeshNetworkCard extends LitElement {
         this._pin = id;
         this.updateComplete.then(() => this.renderRoot.querySelector(`.row[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
       },
-      onArea: (id) => { this._area = id; if (id && this._view === 'map') this._set({ view: 'tree' }); },
+      room: this._roomCtx(t, views),
+      onArea: (id) => {
+        this._area = id;
+        if (this._view !== 'map') return;
+        this._pin = this._hover = null;
+        if (this._phone) this._menu = null;
+        const room = id ? floorOfArea(views, id) : undefined;
+        if (room !== undefined) this._set({ room });
+      },
       trend: this._trend,
       wifiNote: this._hidden('notes') ? {} : this._channelNotes(t),
       bat: this._batFn(),
@@ -785,6 +872,7 @@ export class MeshNetworkCard extends LitElement {
     capture: true,
     handleEvent: (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (this._arranging) { e.preventDefault(); e.stopPropagation(); this._arranging.escape(); return; }
       const search = e.target instanceof HTMLInputElement && !!this._q;
       e.preventDefault();
       e.stopPropagation();
@@ -805,7 +893,7 @@ export class MeshNetworkCard extends LitElement {
 
   private _full(t: Localize, height: string) {
     const views = this._views;
-    const c = this._ctx(t, views);
+    const c = this._ctx(t, views), arr = views.length ? this._arranging : null;
     const focus = this._pin ?? this._hover;
     const showInfo = !this._hidden('info');
     const lg = this._lgOpen && !this._hidden('legend') && views.length ? renderLegend(views, c, this._view, () => (this._lgOpen = false)) : null;
@@ -813,31 +901,31 @@ export class MeshNetworkCard extends LitElement {
     const sidePanel = panel || (!!lg && this._wide);
     const details = this._menu === 'details' && !this._phone ? this._menuBody('details', t, views, c) : null;
     const sheet = this._phone && showInfo && this._pin ? html`<div class="sheet">${renderInfo(views, c, () => (this._pin = null))}</div>` : nothing;
-    const under = sheet !== nothing && this._view === 'tree'; // the sheet leaves a strip of the tree free for the device's row
+    const under = sheet !== nothing && (this._view === 'tree' || this._view === 'map'); // the sheet leaves a strip of the tree free for the device's row
     return html`<ha-card style="height:${height}" class="${this._phone ? 'phone' : this._wide ? '' : 'mid'} ${this._hidden('legend') ? '' : 'haslg'}" @pointermove=${() => { this._still = false; }}
-      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && this._menu) { e.stopPropagation(); this._closeMenu(); } else if (e.key === 'Escape' && (this._cmp || this._baseAsk || this._lgOpen)) { this._cmp = this._lgOpen = false; this._baseAsk = null; } }}>
-      <div class="top">
+      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape' && arr) { e.stopPropagation(); arr.escape(); } else if (e.key === 'Escape' && this._menu) { e.stopPropagation(); this._closeMenu(); } else if (e.key === 'Escape' && (this._cmp || this._baseAsk || this._lgOpen)) { this._cmp = this._lgOpen = false; this._baseAsk = null; } }}>
+      <div class="top" ?inert=${!!arr}>
         ${this._bar(t, views, c)}
         ${this._chips(t, views, c)}
         ${panel || this._hidden('summary') ? nothing : this._status(t, views)}
         ${!this._hidden('notes') && (panel || this._hidden('summary')) ? this._notesLine(t, !panel) : nothing}
       </div>
       <div class="main">
-        <div class="view ${this._view} ${under ? 'under' : ''} ${this._zoom > 1 ? 'zoomed' : ''}" @click=${() => { if (this._drag?.moved) this._drag = undefined; else this._pin = null; }}
+        <div class="view ${this._view} ${c.room?.plan || arr ? 'planned' : ''} ${under ? 'under' : ''} ${this._zoom > 1 ? 'zoomed' : ''}" @click=${() => { if (this._drag?.moved) this._drag = undefined; else this._pin = null; }}
           @wheel=${this._onWheel} @pointerdown=${this._onGrab} @pointermove=${this._onDrag} @touchstart=${this._onPinch} @touchmove=${this._onPinch} @touchend=${this._onPinch}>
           ${this._banners(t)}
           ${this._body(views, c, t)}
         </div>
         ${this._view === 'web' && views.length ? this._zoomer(t) : nothing}
         ${this._wheelHint && this._view === 'web' ? html`<div class="wheelhint" aria-hidden="true">${t('wheel_hint')}</div>` : nothing}
-        ${sidePanel ? html`<aside class="side">${lg ?? renderInfo(views, c)}</aside>` : nothing}
+        ${sidePanel ? html`<aside class="side">${arr ? arr.panel(views, c) : lg ?? renderInfo(views, c)}</aside>` : nothing}
         ${under ? sheet : nothing}
         ${this._phone ? this._legendButton(t, 'float') : nothing}
       </div>
       ${this._phone ? this._tabs(t) : nothing}
       ${lg && !sidePanel ? html`<div class=${this._phone ? 'sheet lgsheet' : 'overlay lgover'}>${lg}</div>` : nothing}
       ${details ? html`<div class="overlay" data-for="details">${details}</div>` : nothing}
-      ${showInfo && !lg && !details && !sidePanel && focus && !this._phone ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
+      ${showInfo && !lg && !details && !sidePanel && focus && !this._phone && !arr ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
       ${under ? nothing : sheet}
       ${this._phone && this._menu ? html`<div class="scrim" @click=${() => this._closeMenu()}></div>
         <div class="sheet msheet" data-for=${this._menu} role="group" aria-label=${this._menuTitle(this._menu, t)} @keydown=${this._menuKeys}>${this._menuBody(this._menu, t, views, c)}</div>` : nothing}
@@ -1004,12 +1092,15 @@ export class MeshNetworkCard extends LitElement {
     return html`<button class="mr" role="switch" aria-checked=${on} @click=${toggle}><span class="g">${label}</span>${sub === nothing ? nothing : html`<em>${sub}</em>`}<i class="tg ${on ? 'on' : ''}"></i></button>`;
   }
 
+  /** The floor shown was arranged by hand: there is nothing for Rearrange to do. */
+  private get _handmade() { return !!this._plans?.[this._roomCtx(localizer(this.hass, this._config!.language), this._views)?.floor ?? '']; }
+
   /** What Show offers in this view, after hide. */
   private get _showItems() {
     return [
-      this._hidden('floor_filter') ? '' : 'floors', this._hidden('weak_filter') ? '' : 'weak',
+      this._hidden('floor_filter') || this._view === 'map' ? '' : 'floors', this._hidden('weak_filter') ? '' : 'weak',
       this._view === 'circle' && !this._hidden('backups') ? 'backups' : '', this._view === 'tree' && !this._hidden('collapse') ? 'collapse' : '',
-      (this._view === 'web' || this._view === 'columns') && !this._hidden('backups') ? 'links' : '', this._view === 'web' ? 'rearrange' : '',
+      (this._view === 'web' || this._view === 'columns') && !this._hidden('backups') ? 'links' : '', this._view === 'web' || (this._view === 'map' && !this._handmade) ? 'rearrange' : '',
     ].filter(Boolean);
   }
 
@@ -1022,7 +1113,7 @@ export class MeshNetworkCard extends LitElement {
       ${has('weak') ? this._switch(this._weak, t('weak_links'), views.reduce((n, v) => n + v.topo.stats.weakUplinks, 0), () => this._set({ weak: !this._weak })) : nothing}
       ${has('backups') ? this._switch(this._backups, t('backup_links'), nothing, () => this._set({ backups: !this._backups })) : nothing}
       ${has('links') ? this._switch(this._links, t('backup_links'), nothing, () => this._set({ links: !this._links })) : nothing}
-      ${has('rearrange') ? html`<button class="mr" @click=${() => { clearPlaces(this._shown); this._zoom = 1; this._closeMenu(); }}><span class="g">${t('rearrange')}</span></button>` : nothing}
+      ${has('rearrange') ? html`<button class="mr" @click=${() => { if (this._view === 'map') clearRooms(); else clearPlaces(this._shown); this._zoom = 1; this._closeMenu(); }}><span class="g">${t('rearrange')}</span></button>` : nothing}
       ${has('collapse') ? html`<button class="mr" @click=${() => this._collapseAll(views)}><span class="g">${t(this._collapsed.size ? 'expand_all' : 'collapse_all')}</span></button>` : nothing}`;
   }
 
@@ -1061,14 +1152,14 @@ export class MeshNetworkCard extends LitElement {
     const q = this._phone && !this._find && this._q && this._nets.length > 1 && !this._hidden('network_switch') ? this._q : ''; // the field with the text is closed
     if (!this._filters && !q) return nothing;
     const chip = (name: string, undo: () => void, mark: unknown = nothing) => html`<button class="pill on" aria-label=${t('filter_off', { name })} @click=${undo}>${mark}<span>${name}</span>${icon('close', 13)}</button>`;
-    const floor = this._floor && floorsOf(views.map((v) => v.g)).find((f) => f.id === this._floor);
+    const on = this._floorOn, floor = on && floorsOf(views.map((v) => v.g)).find((f) => f.id === on);
     return html`<div class="tb chips">
-      ${this._floor ? chip(floor ? floor.name : this._floor, () => this._set({ floor: null }), floor ? html`<i class="fdot" style="background:${c.floorColor(floor.id)}"></i>` : nothing) : nothing}
+      ${on ? chip(floor ? floor.name : on, () => this._set({ floor: null }), floor ? html`<i class="fdot" style="background:${c.floorColor(floor.id)}"></i>` : nothing) : nothing}
       ${this._area ? chip(this._areaName(views), () => (this._area = null)) : nothing}
       ${this._weak ? chip(t('weak_links'), () => this._set({ weak: false })) : nothing}
       ${q ? chip(`“${q}”`, () => (this._q = '')) : nothing}
       <button class="pill" @click=${() => this._clear()}>${t('clear')}</button>
-      ${this._floor && !this._weak && !this._area && !this._q && !this._phone && this._view !== 'map' ? html`<span class="upd">${t('paler_floors')}</span>` : nothing}
+      ${on && !this._weak && !this._area && !this._q && !this._phone ? html`<span class="upd">${t('paler_floors')}</span>` : nothing}
     </div>`;
   }
 
@@ -1088,9 +1179,10 @@ export class MeshNetworkCard extends LitElement {
   private _pickNet(mode: Mode) { this._set({ mode }); this._pin = this._hover = null; }
 
   /** Filters on: floor, area, weak links. */
-  private get _filters() { return [this._floor, this._area, this._weak].filter(Boolean).length; }
+  private get _filters() { return [this._floorOn, this._area, this._weak].filter(Boolean).length; }
   private _showLabel(t: Localize, views: NetView[]) {
-    if (this._floor) return floorsOf(views.map((v) => v.g)).find((f) => f.id === this._floor)?.name ?? this._floor;
+    const on = this._floorOn;
+    if (on) return floorsOf(views.map((v) => v.g)).find((f) => f.id === on)?.name ?? on;
     return this._area ? this._areaName(views) : this._weak ? t('weak_links') : t('everything');
   }
 
@@ -1211,10 +1303,9 @@ export class MeshNetworkCard extends LitElement {
 
   private _body(views: NetView[], c: ViewCtx, t: Localize) {
     if (!views.length) return nothing;
-    if (this._view === 'map') return renderMap(views, c);
     if (this._view !== 'tree') {
       const any = !filtering(c) || views.some((v) => treeRows(v, c).length > 0);
-      const draw = { circle: renderCircle, web: renderWeb, columns: renderColumns }[this._view];
+      const draw = { circle: renderCircle, web: renderWeb, columns: renderColumns, map: renderRooms }[this._view];
       return html`${draw(views, c, this._vw, this._vh)}${any ? nothing : this._noMatch(t)}`;
     }
     return html`<div class="treewrap"><svg class="arcs"></svg>${views.map((v) => renderTree(v, c, views.length > 1 ? t(v.net) : undefined))}</div>`;
@@ -1350,7 +1441,7 @@ if (!w.customCards.some((c) => c.type === TAG)) {
   w.customCards.push({
     type: TAG,
     name: 'Mesh Network Card',
-    description: 'Zigbee (ZHA or Zigbee2MQTT), Thread and Z-Wave mesh: tree, columns, circle, web and area views, routes, link quality and backups',
+    description: 'Zigbee (ZHA or Zigbee2MQTT), Thread and Z-Wave mesh: tree, columns, circle, web and room views, routes, link quality and backups',
     preview: false,
     documentationURL: 'https://github.com/gekoul/mesh-network-card',
   });

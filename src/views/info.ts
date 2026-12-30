@@ -9,6 +9,7 @@ import { linkHistory } from '../history';
 import { parentTimeline } from '../parents';
 import type { Network } from '../types';
 import { busyCount, childCount, childLimit, dayName, isBusy, minLqi, pathToRoot, qOf, QCOL, QINK, rawText, type NetView, type ViewCtx } from './common';
+import { roomsOverview } from './rooms';
 
 /** How long an offline node has been gone, or '' when unknown. */
 export function offFor(n: MeshNode, c: Pick<ViewCtx, 'lang'>): string {
@@ -33,7 +34,10 @@ export function renderInfo(views: NetView[], c: ViewCtx, onClose?: () => void) {
   const id = c.pin ?? c.hover;
   const v = id ? views.find((x) => x.g.nodes.has(id)) : undefined;
   const close = onClose ? html`<button class="x" aria-label=${c.t('close')} @click=${onClose}>✕</button>` : nothing;
-  if (!v || !id) return html`<div class="info overview">${close}${views.map((x) => overview(x, c, views.length > 1))}</div>`;
+  if (!v || !id) {
+    const all = views.map((x) => overview(x, c, views.length > 1));
+    return html`<div class="info overview">${close}${c.room ? html`${roomsOverview(views, c)}<details class="whole"><summary>${c.t('rm_net')}</summary>${all}</details>` : all}</div>`;
+  }
   return html`<div class="info node">${close}${node(v, id, c)}</div>`;
 }
 
@@ -270,6 +274,8 @@ function node(v: NetView, id: string, c: ViewCtx) {
     ${types ? html`<div class="sub mtype">${types}</div>` : nothing}
     ${model ? html`<div class="sub">${model}</div>` : nothing}
     ${n.external ? html`<div class="kv"><span>${t('ext_addr')}</span><b>${n.thread?.extAddress}…</b></div>` : nothing}
+    ${c.room && p ? html`<div class="kv link through" role="button" tabindex="0" @click=${() => c.onPin(p)}
+      @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); c.onPin(p); } }}><span>${t('rm_through')}</span><b>${[lab(p), v.g.nodes.get(p)?.area?.name].filter(Boolean).join(', ')}</b></div>` : nothing}
     ${n.role !== 'root'
       ? html`<div class="kv"><span>${t('hops')}</span><b>${hops ?? '–'}</b></div>
         <div class="kv"><span>${t('uplink')}</span><b style="color:${QINK(qq)}">${rawText(raw, v, c.cfg)} · ${t(`q_${qq}` as Key)}</b></div>

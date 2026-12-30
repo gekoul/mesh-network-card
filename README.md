@@ -7,7 +7,7 @@ mesh networks in one place.
 
 <img src="images/dark-all-circle.png" alt="All networks in Home Assistant's dark theme: Zigbee routers on the outer ring, Thread routers as hexagons on the middle ring, Z-Wave nodes as squares on the inner ring, the network overview with its counts on the right" width="720">
 
-- [Five views](#views): **Tree**, **Columns**, **Circle**, **Web** and **Areas**. Web and Columns show every device and every connection.
+- [Five views](#views): **Tree**, **Columns**, **Circle**, **Web** and **Rooms**. Web and Columns show every device and every connection; Rooms shows each device in its room.
 - Each router's real uplink: from the coordinator's route table on Zigbee, from each node's own route table on Thread, and from
   each node's last working route on Z-Wave (with the route before it as a backup). Inferred links are marked.
 - Link quality on one colour scale per network, with the raw LQI or RSSI always shown, and the last 7 days of each uplink as a
@@ -60,7 +60,7 @@ Pick one from the **View** menu, or from the tabs at the bottom on a phone.
 | **Columns** | Every device and link, one column per hop | follow a route, and see how deep the network goes |
 | **Circle** | All routers around a ring, by floor | see which links go from one floor to another |
 | **Web** | Every device and link, good neighbours close together | see the shape of the mesh and its weak spots |
-| **Areas** | Your rooms, coloured by their best link | find the rooms with poor coverage |
+| **Rooms** | One floor at a time, every device in its room | see where a weak link is, and which room it goes to |
 
 ### Web
 
@@ -84,7 +84,7 @@ The coordinator or border router is on the left, then everything one hop away, t
 own line. Read a route from right to left: each device is joined to the one that carries its messages. Devices without a known route
 are listed below the columns.
 
-### In both
+### In Web and Columns
 
 - **The coloured lines are the routes in use:** green is good, amber is fair, red with an exclamation mark is poor, and dashed is
   estimated, or the device is offline.
@@ -99,6 +99,43 @@ To open the card in one of them, set `default_view: web` or `default_view: colum
 | Web on a phone | Web, zoomed in | Columns on a phone |
 | --- | --- | --- |
 | <img src="images/phone-web-dark.png" alt="Phone, dark theme: Zigbee web with the zoom buttons at the bottom left and five view tabs" width="230"> | <img src="images/phone-web-zoom-dark.png" alt="Phone, dark theme: the web enlarged around the coordinator, with more names" width="230"> | <img src="images/phone-columns-light.png" alt="Phone, light theme: the first columns, the rest a swipe to the left" width="230"> |
+
+### Rooms
+
+<img src="images/dark-rooms.png" alt="Dark theme, Zigbee rooms: one floor with its rooms as boxes, devices with their names, uplinks coloured by quality, small markers for uplinks that go to another floor, the list of rooms on the right" width="720">
+
+Pick a floor above the map. Each box is a room, with its devices and how each one connects.
+
+- **Nothing to set up.** The rooms are the areas and floors you already have in Home Assistant. Devices without an area are together in
+  one box, and areas without a floor are under **No floor**. To move a device to another room, change its area in Home Assistant.
+- **The card arranges the rooms**, with linked rooms close together, until you [arrange a floor yourself](#arrange-the-rooms-yourself).
+- **A small marker such as ↓ L0** means that the device connects through another floor. Tap it to go to the device at the other end.
+- **Select a device** to see its route and its best backup links. Its details name the device and the room it connects through.
+- **The side panel** lists the rooms of the floor with their weak links and offline devices, and counts the links to other floors. Tap
+  a room to highlight it. On a phone, **Details** opens the same.
+- **Rooms keep their place** when a new scan comes in. **Rearrange**, in the **Show** menu, works out all the places again.
+
+To open the card in it, set `default_view: map`.
+
+#### Arrange the rooms yourself
+
+<img src="images/dark-arrange.png" alt="Dark theme, Arrange mode: the rooms on a grid, one selected with handles on its sides and corners, Undo, Cancel and Save above, the instructions on the right" width="720">
+
+Press **Arrange**, above the rooms, to make a floor look like your home.
+
+- **Drag a room** to move it, or one of its handles to resize it. **Drag a device** to where it is in its room. With the keyboard, the
+  arrow keys move, and Shift and the arrow keys resize.
+- **Nothing changes until you press Save.** **Undo** (or Ctrl + Z) steps back, and **Cancel** leaves the floor as it was.
+- **Snap to the grid** keeps the rooms wall to wall. Switch it off to place things freely.
+- **The layout is kept in Home Assistant**, so every screen shows the same one. Each floor is saved on its own. This needs Home
+  Assistant 2025.12 or newer; without it there is no **Arrange** button.
+- **A new device** gets a free place in its room, and a new room appears below the others. What you placed stays where it is.
+- **To go back to the automatic layout**, press **Arrange this floor for me**, then **Save**.
+- On a phone you see the saved layout, and swipe sideways if it is larger than the screen. Arranging needs a wider card.
+
+| Rooms on a phone | A device selected |
+| --- | --- |
+| <img src="images/phone-rooms-light.png" alt="Phone, light theme: floor buttons above the rooms, five view tabs at the bottom" width="230"> | <img src="images/phone-rooms-device-dark.png" alt="Phone, dark theme: a router selected, its route and backup links in the rooms, its details in a sheet below" width="230"> |
 
 ## Screenshots
 
@@ -185,7 +222,7 @@ height: fill
 | --- | --- | --- |
 | `networks` | found automatically | Any of `zigbee`, `thread`, `zwave`. Leave it out to let the card find them (recommended). When you set it, networks with no devices show a message instead of being hidden. |
 | `default_network` | `all` if two or more | Network shown first: `zigbee`, `thread`, `zwave`, or `all` for every network at once. `both`, the name before 1.5.1, still works and means the same. |
-| `default_view` | `tree` | `tree`, `columns`, `circle`, `web` or `map` (the areas view). |
+| `default_view` | `tree` | `tree`, `columns`, `circle`, `web` or `map` (the Rooms view). |
 | `layout` | `full` | `auto`: a short summary when the card is narrower than 600 px, the full card when it is wider; new cards added from the card picker have it. `full`: always the full card. `compact`: a small health tile that opens the full card when tapped. |
 | `tap_path` | none | With `layout: compact`, open this dashboard path (such as `/lovelace/mesh`) instead of a popup. |
 | `height` | `fill` | `fill` (the rest of the screen, for panel views), `auto`, or a CSS length such as `600px`. |
@@ -196,7 +233,7 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. For a Thread router that is not in Matter: the address in its panel, or the full one. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary` (the line with weak links, offline devices and **Details**; shown only without the side panel), `info` (the side panel and a device's details), `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample in the **⋮** menu), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button; with `layout: auto` the card then stays full when narrow, as the summary needs it). |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary` (the line with weak links, offline devices and **Details**; shown only without the side panel), `info` (the side panel and a device's details), `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample in the **⋮** menu), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button; with `layout: auto` the card then stays full when narrow, as the summary needs it), `arrange` (the **Arrange** button of the Rooms view). |
 | `battery_low` | `20` | Battery level (%) at or below which a device is marked and listed as low. |
 | `stability.min_changes` | `3` | Parent changes seen in 7 days from which an end device or Z-Wave node is listed as unstable. |
 | `wifi_channels` | `[]` | Your 2.4 GHz Wi-Fi channels (1–14), for the overlap hint. The card also reads sensors named `sensor.*wifi_channel` or `sensor.*wi_fi_channel`, as ESPHome devices have. |

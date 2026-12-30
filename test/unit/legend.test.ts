@@ -60,9 +60,13 @@ describe('legend (1.7): only what the current view shows', () => {
     expect(ids([healthy()], 'circle', { bat })).not.toContain('mk-bat');
   });
 
-  it('areas view: tiles, no shapes', () => {
+  it('rooms view: lines, shapes and numbers; the floor marker only when a device uses it', () => {
     const s = legendSections([healthy()], ctx(), 'map');
-    expect(s.map((x) => x.id)).toEqual(['tiles', 'numbers']);
+    expect(s.map((x) => x.id)).toEqual(['lines', 'shapes', 'numbers']);
+    expect(ids([healthy()], 'map')).not.toContain('away');
+    const v = healthy();
+    v.g.nodes.get([...v.topo.parent.keys()].find((k) => v.topo.parent.get(k))!)!.floor = { id: 'up', name: 'Up', level: 1, colorIndex: 0 };
+    expect(ids([v], 'map')).toContain('away');
   });
 });
 

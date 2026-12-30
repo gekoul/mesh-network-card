@@ -8,9 +8,10 @@ const cases: [string, Record<string, unknown>, string][] = [
   ['thread tree, phone', { default_network: 'thread', default_view: 'tree' }, '&theme=light&w=390&h=780'],
   // Pale quality colours on a tinted page (Frosted Glass Light): quality-coloured numbers must still pass.
   ['both tree, tinted light', { default_network: 'both', default_view: 'tree' }, '&theme=tint'],
-  // 1.4: area tiles tinted by quality, and the compact tile.
-  ['both areas, tinted light', { default_network: 'both', default_view: 'map' }, '&theme=tint'],
-  ['zigbee areas, dark', { default_network: 'zigbee', default_view: 'map' }, '&theme=dark'],
+  // 1.14: rooms; 1.4: the compact tile.
+  ['both rooms, tinted light', { default_network: 'both', default_view: 'map' }, '&theme=tint'],
+  ['zigbee rooms, dark', { default_network: 'zigbee', default_view: 'map' }, '&theme=dark'],
+  ['zigbee rooms, phone, light', { default_network: 'zigbee', default_view: 'map' }, '&theme=light&w=390&h=780'],
   ['compact, light', { layout: 'compact' }, '&theme=light'],
   ['zwave tree, tinted light', {}, '&components=zwave_js&theme=tint'],
   ['zwave circle, dark', { default_view: 'circle' }, '&components=zwave_js&theme=dark'],
@@ -24,5 +25,17 @@ for (const [name, cfg, extra] of cases)
     // Active buttons take the theme's primary colour and its text colour: the theme decides that contrast, not the card.
     const r = await new AxeBuilder({ page }).include('mesh-network-card').exclude([['mesh-network-card', 'button.on']]).analyze();
     const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(bad.map((v) => `${v.id}: ${v.nodes.length} × ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
+  });
+
+for (const theme of ['dark', 'light', 'tint'])
+  test(`axe: Arrange mode, ${theme}`, async ({ page }) => {
+    await load(page, { default_view: 'map' }, `&theme=${theme}`);
+    await settled(page);
+    await page.locator('mesh-network-card .nb.arrange').click();
+    await page.locator('mesh-network-card svg.arranging .room').first().focus();
+    await page.keyboard.press('ArrowDown');
+    const res = await new AxeBuilder({ page }).include('mesh-network-card').analyze();
+    const bad = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(bad.map((v) => `${v.id}: ${v.nodes.length} × ${v.nodes[0]?.target.join(' ')}`)).toEqual([]);
   });
