@@ -24,6 +24,8 @@ import { renderCircle } from './views/circle';
 import { busyCount, filtering, floorColorFn, floorsOf, fold, found, pathToRoot, type NetView, type ViewCtx } from './views/common';
 import { renderColumns, renderWeb } from './views/graph-draw';
 import { icon, type IconName } from './views/icons';
+import { guideSteps, isSmall, progress, readGuide, saveGuide, type GuideSaved, type Show, type StepId } from './guide';
+import { guideLine, renderGuide, type GuideCtx } from './views/guide';
 import { renderInfo } from './views/info';
 import { renderLegend } from './views/legend';
 import { automaticPlan, floorOfArea, floorOfDevice, floorTabs, renderRooms, roomInputs, roomsOf } from './views/rooms';
@@ -50,7 +52,7 @@ export const TAG = 'mesh-network-card';
 
 type Mode = Network | 'both';
 /** The pull-downs of the top bar (1.9); on a phone they open as sheets. 'details' is the overview where there is no side panel. */
-type MenuId = 'net' | 'view' | 'show' | 'more' | 'details';
+type MenuId = 'net' | 'view' | 'show' | 'more' | 'details' | 'guide';
 interface Saved { mode?: Mode; view?: ViewMode; floor?: string | null; weak?: boolean; backups?: boolean; links?: boolean; room?: string }
 /** How long the first drawing waits for a language pack, in ms. */
 const LANG_WAIT = 1000;
@@ -100,6 +102,11 @@ export class MeshNetworkCard extends LitElement {
     _baseAsk: { state: true },
     _baseBusy: { state: true },
     _baseErr: { state: true },
+    _gd: { state: true },
+    _gdOpen: { state: true },
+    _gdStep: { state: true },
+    _gdPic: { state: true },
+    _gdErr: { state: true },
   };
   static override styles = styles;
 
@@ -168,6 +175,16 @@ export class MeshNetworkCard extends LitElement {
   private _baseAsk: ViewCtx['base']['ask'] = null;
   private _baseBusy = false;
   private _baseErr: string | null = null;
+  /** 1.16: the starter guide as kept in Home Assistant; null = cannot be kept there, or not an administrator. */
+  private _gd: { saved?: GuideSaved } | null = null;
+  private _gdRev = 0;
+  private _gdSaving: Promise<unknown> = Promise.resolve();
+  /** The guide has the side panel; undefined: as it comes. */
+  private _gdOpen?: boolean;
+  /** The step opened by hand; undefined: the one to look at. */
+  private _gdStep?: StepId | null;
+  private _gdPic = false;
+  private _gdErr: string | null = null;
   /** Compact layout: the full card is open in a popup (1.4). */
   private _popup = false;
   /** 1.7: the card is shown over the whole window; its place on the dashboard is kept. */
@@ -289,7 +306,7 @@ export class MeshNetworkCard extends LitElement {
     // The legend and a device's details share one place: picking a device shows the device.
     if (changed.has('_pin') && this._pin) {
       this._lgOpen = false;
-      if (this._menu === 'details') this._menu = null;
+      if (this._menu === 'details' || this._menu === 'guide') this._menu = null;
     }
     // The Rooms view follows the device picked, on whatever floor it is.
     if (this._view === 'map' && this._pin && (changed.has('_pin') || changed.has('_view'))) this._room = floorOfDevice(this._views, this._pin) ?? this._room;
@@ -408,13 +425,14 @@ export class MeshNetworkCard extends LitElement {
       const next = { ...this._state };
       for (const n of nets) if (!next[n]?.graph) next[n] = { status: 'loading' };
       this._state = next;
-      const rev = this._planRev;
-      const [reg, plans] = await Promise.all([fetchRegistries(this.hass), this.hass.user?.is_admin === false ? null : readPlans(this.hass)]);
+      const rev = this._planRev, gdRev = this._gdRev, admin = this.hass.user?.is_admin !== false;
+      const [reg, plans, gd] = await Promise.all([fetchRegistries(this.hass), admin ? readPlans(this.hass) : null, admin && !this._hidden('guide') && nets.includes('zigbee') ? readGuide(this.hass) : null]);
       // A failed read keeps what is shown; so does one that a save has overtaken.
       if (plans && rev === this._planRev) this._plans = plans;
+      if (gd && gdRev === this._gdRev) this._gd = gd;
       // Each network is shown as soon as it arrives: a slow Matter server must not hold back Zigbee.
       await Promise.all(nets.map(async (n) => {
-        const r = await loadNetwork(this.hass!, n, this._config!, reg);
+        const r = await loadNetwork(this.hass!, n, this._config!, reg, !!this._gd && this._gd.saved?.on !== false);
         if (r.graph) recordHistory(r.graph);
         if (r.graph && r.topo) {
           const v = { net: n, g: r.graph, topo: r.topo };
@@ -424,6 +442,10 @@ export class MeshNetworkCard extends LitElement {
         const prev = this._state[n];
         this._state = { ...this._state, [n]: r.status === 'error' && prev?.graph ? { ...prev, status: 'error', error: r.error } : r };
       }));
+      // A coordinator alone is shown for the starter guide only: not beside a network with devices, unless the guide was started.
+      const z = this._state.zigbee?.graph;
+      if (z && !this._gd?.saved?.on && z.nodes.size === z.rootIds.length && !z.others?.length && nets.some((n) => n !== 'zigbee' && this._state[n]?.graph))
+        this._state = { ...this._state, zigbee: { status: 'error', error: { code: 'not_loaded', message: 'empty' } } };
       if (this.hass.user?.is_admin !== false) this._base = await readBaseline(this.hass);
       else this._base = null;
       // Drop networks no longer configured; a new object only when one is dropped, as each one re-renders the card.
@@ -644,6 +666,79 @@ export class MeshNetworkCard extends LitElement {
     this._plans = next;
   }
 
+  // ---- starter guide (1.16) -------------------------------------------------------------------------------------
+  /** The Zigbee network shown, where the guide can be used. */
+  private _gdView(views: NetView[]) {
+    return this._gd && !this._hidden('guide') && this.hass?.user?.is_admin !== false ? views.find((v) => v.net === 'zigbee') : undefined;
+  }
+  /** In use: started, or the network is small and the guide was never closed. */
+  private _gdOn(views: NetView[]) {
+    const v = this._gdView(views);
+    return v && (this._gd!.saved ? this._gd!.saved.on : isSmall(v)) ? v : undefined;
+  }
+  /** Changes what is kept, at once here and then in Home Assistant, one write after the other. */
+  private _gdSave(p: Partial<GuideSaved>) {
+    const was = this._gd?.saved ?? { on: true, ticked: [], skipped: [] }, saved = { ...was, on: true, ...p };
+    this._gdOpen ??= this._guideOpen; // opened by itself: stays open once something is kept
+    this._gd = { saved };
+    this._gdRev++;
+    this._gdSaving = this._gdSaving.then(() => saveGuide(this.hass!, saved)).then(() => { this._gdErr = null; }, (e) => { this._gdErr = (e as { message?: string })?.message ?? String(e); });
+  }
+  private _gdStart() {
+    this._gdSave({});
+    this._gdStep = undefined;
+    this._pin = this._hover = null;
+    this._lgOpen = false;
+    this._gdOpen = true;
+    this._menu = this._hasPanel ? null : 'guide';
+    this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('.guidep .ghd[aria-expanded="true"], .guidep .ghd')?.focus({ preventScroll: true }));
+  }
+  private _guideCtx(t: Localize, views: NetView[]): GuideCtx | null {
+    const v = this._gdOn(views);
+    if (!v) return null;
+    const saved = this._gd!.saved, base = this._hidden('baseline') || !this._base ? null : this._base.zigbee ? 'saved' : 'none';
+    const steps = guideSteps(v, this._config!, { saved, wifi: wifiChannels(this._config!, this.hass?.states), baseline: base });
+    const flip = (k: 'ticked' | 'skipped', id: StepId, on: boolean) => {
+      const list = (saved?.[k] ?? []).filter((x) => x !== id);
+      this._gdSave({ [k]: on ? [...list, id] : list });
+      this._gdStep = on ? undefined : id;
+    };
+    return {
+      steps, pic: this._gdPic, error: this._gdErr ? t('gd_failed', { msg: this._gdErr }) : this._baseErr, box: this._hasPanel && !this._guideOpen,
+      open: this._gdStep === undefined ? progress(steps).next?.id ?? null : this._gdStep,
+      shown: (s) => (s.kind === 'weak' ? this._weak : s.kind === 'area' ? this._area === s.id && this._view === 'map' : this._whatIf === s.id),
+      onStep: (id) => (this._gdStep = id),
+      onTick: (id, on) => flip('ticked', id, on),
+      onSkip: (id, on) => flip('skipped', id, on),
+      onPic: () => (this._gdPic = !this._gdPic),
+      onBaseline: () => this._baseSave('zigbee', true, views),
+      onShow: (s) => this._gdShow(s),
+      onOpen: () => { this._gdStep = undefined; this._gdOpen = true; },
+      onClose: () => { this._gdOpen = false; if (!saved) this._gdSave({}); },
+      onStop: () => {
+        this._gdSave({ on: false });
+        this._gdOpen = undefined;
+        if (this._menu === 'guide') this._menu = null;
+        if (isSmall(v) && v.g.nodes.size === v.g.rootIds.length) void this._gdSaving.then(() => this._load()); // without the guide, a coordinator alone is not shown
+      },
+    };
+  }
+  /** The guide has the side panel: opened, or by itself on a small network until it is closed once. */
+  private get _guideOpen() { return this._gdOpen ?? !this._gd?.saved; }
+  private get _hasPanel() { return this._wide && !this._hidden('info'); }
+
+  /** Shows what a step is about on the map, or clears it again. */
+  private _gdShow(s: Show) {
+    if (s.kind === 'weak') this._set({ weak: !this._weak });
+    else if (s.kind === 'area') {
+      const on = this._area === s.id && this._view === 'map';
+      this._pin = this._hover = null;
+      if (!on) this._set({ view: 'map', room: s.floor });
+      this._area = on ? null : s.id;
+    } else { this._pin = this._whatIf = s.id; }
+    if (!this._hasPanel) this._menu = null;
+  }
+
   private _ctx(t: Localize, views: NetView[]): ViewCtx {
     return {
       t, cfg: this._config!, phone: this._phone, lang: this._locale,
@@ -669,6 +764,7 @@ export class MeshNetworkCard extends LitElement {
         const room = id ? floorOfArea(views, id) : undefined;
         if (room !== undefined) this._set({ room });
       },
+      guide: this._guideCtx(t, views),
       trend: this._trend,
       wifiNote: this._hidden('notes') ? {} : this._channelNotes(t),
       bat: this._batFn(),
@@ -916,9 +1012,11 @@ export class MeshNetworkCard extends LitElement {
     const focus = this._pin ?? this._hover;
     const showInfo = !this._hidden('info');
     const lg = this._lgOpen && !this._hidden('legend') && views.length ? renderLegend(views, c, this._view, () => (this._lgOpen = false)) : null;
-    const panel = showInfo && this._wide; // the overview has its place beside the map
+    const panel = this._hasPanel; // the overview has its place beside the map
+    const guide = c.guide;
     const sidePanel = panel || (!!lg && this._wide);
-    const details = this._menu === 'details' && !this._phone ? this._menuBody('details', t, views, c) : null;
+    const over = this._menu === 'details' || (this._menu === 'guide' && guide) ? this._menu : null; // opened from a line above the map
+    const details = over && !this._phone ? this._menuBody(over, t, views, c) : null;
     const sheet = this._phone && showInfo && this._pin ? html`<div class="sheet">${renderInfo(views, c, () => (this._pin = null))}</div>` : nothing;
     const under = sheet !== nothing && (this._view === 'tree' || this._view === 'map'); // the sheet leaves a strip of the tree free for the device's row
     return html`<ha-card style="height:${height}" class="${this._phone ? 'phone' : this._wide ? '' : 'mid'} ${this._hidden('legend') ? '' : 'haslg'}" @pointermove=${() => { this._still = false; }}
@@ -926,6 +1024,7 @@ export class MeshNetworkCard extends LitElement {
       <div class="top" ?inert=${!!arr}>
         ${this._bar(t, views, c)}
         ${this._chips(t, views, c)}
+        ${guide && !panel ? guideLine(guide, c, this._menu === 'guide', () => this._toggleMenu('guide')) : nothing}
         ${panel || this._hidden('summary') ? nothing : this._status(t, views)}
         ${!this._hidden('notes') && (panel || this._hidden('summary')) ? this._notesLine(t, !panel) : nothing}
       </div>
@@ -934,19 +1033,20 @@ export class MeshNetworkCard extends LitElement {
           @wheel=${this._onWheel} @pointerdown=${this._onGrab} @pointermove=${this._onDrag} @touchstart=${this._onPinch} @touchmove=${this._onPinch} @touchend=${this._onPinch}>
           ${this._banners(t)}
           ${this._body(views, c, t)}
+          ${guide && views.length === 1 && views[0].g.nodes.size === views[0].g.rootIds.length ? html`<div class="firstday">${t('gd_first')}</div>` : nothing}
         </div>
         ${this._view === 'web' && views.length ? this._zoomer(t) : nothing}
         ${this._wheelHint && this._view === 'web' ? html`<div class="wheelhint" aria-hidden="true">${t('wheel_hint')}</div>` : nothing}
-        ${sidePanel ? html`<aside class="side">${arr ? arr.panel(views, c) : lg ?? renderInfo(views, c)}</aside>` : nothing}
+        ${sidePanel ? html`<aside class="side">${arr ? arr.panel(views, c) : lg ?? (guide && this._guideOpen && !this._pin ? renderGuide(guide, c, true) : renderInfo(views, c))}</aside>` : nothing}
         ${under ? sheet : nothing}
         ${this._phone ? this._legendButton(t, 'float') : nothing}
       </div>
       ${this._phone ? this._tabs(t) : nothing}
       ${lg && !sidePanel ? html`<div class=${this._phone ? 'sheet lgsheet' : 'overlay lgover'}>${lg}</div>` : nothing}
-      ${details ? html`<div class="overlay" data-for="details">${details}</div>` : nothing}
+      ${details ? html`<div class="overlay ${over}" data-for=${over!}>${details}</div>` : nothing}
       ${showInfo && !lg && !details && !sidePanel && focus && !this._phone && !arr ? html`<div class="overlay">${renderInfo(views, c, () => { this._pin = this._hover = null; })}</div>` : nothing}
       ${under ? nothing : sheet}
-      ${this._phone && this._menu ? html`<div class="scrim" @click=${() => this._closeMenu()}></div>
+      ${this._phone && this._menu && (this._menu !== 'guide' || guide) ? html`<div class="scrim" @click=${() => this._closeMenu()}></div>
         <div class="sheet msheet" data-for=${this._menu} role="group" aria-label=${this._menuTitle(this._menu, t)} @keydown=${this._menuKeys}>${this._menuBody(this._menu, t, views, c)}</div>` : nothing}
     </ha-card>`;
   }
@@ -1088,16 +1188,17 @@ export class MeshNetworkCard extends LitElement {
   }
 
   private _menuTitle(id: MenuId, t: Localize) {
-    return t(({ net: 'network', view: 'view', show: 'show', more: 'more', details: 'details' } as const)[id]);
+    return t(({ net: 'network', view: 'view', show: 'show', more: 'more', details: 'details', guide: 'gd_title' } as const)[id]);
   }
 
   private _menuBody(id: MenuId, t: Localize, views: NetView[], c: ViewCtx) {
-    const head = this._phone || id === 'details'
+    const head = this._phone || id === 'details' || id === 'guide'
       ? html`<div class="mhead"><h4>${this._menuTitle(id, t)}</h4><button class="x" aria-label=${t('close')} @click=${() => this._closeMenu()}>✕</button></div>` : nothing;
     const body = id === 'net' ? this._modes.map((n) => this._choice(this._mode === n, NET_ICON[n], this._netName(t, n), nothing, () => this._pickNet(n)))
       : id === 'view' ? VIEWS.map((v) => this._choice(this._view === v, icon(v, 18), t(v), t(`${v}_sub` as Key), () => this._set({ view: v })))
       : id === 'show' ? this._showMenu(t, views, c)
-      : id === 'more' ? this._moreMenu(t)
+      : id === 'more' ? this._moreMenu(t, views)
+      : id === 'guide' ? (c.guide ? renderGuide(c.guide, c, false) : nothing)
       : html`${this._hidden('notes') ? nothing : this._notesLine(t, false)}${renderInfo(views, { ...c, pin: null, hover: null })}`;
     return html`${head}${body}`;
   }
@@ -1137,7 +1238,7 @@ export class MeshNetworkCard extends LitElement {
   }
 
   /** Things rarely needed: refresh, scans, full screen on a phone, and the sample for a wrong map. */
-  private _moreMenu(t: Localize) {
+  private _moreMenu(t: Localize, views: NetView[]) {
     const admin = this.hass?.user?.is_admin !== false, scans = admin && !this._hidden('rescan');
     const last = this._lastLoad;
     const left = this._rescanLeft, time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
@@ -1152,6 +1253,7 @@ export class MeshNetworkCard extends LitElement {
         ? html`<button class="mr ${this._zw === 'confirm' ? 'on' : ''}" title=${t('zw_rebuild_tip')} ?disabled=${this._zw === 'started'} @click=${() => this._rebuild()}>${icon('scan', 18)}<span class="g">${
             this._zw === 'confirm' ? t('zw_rebuild_confirm') : this._zw === 'started' ? t('zw_rebuild_started') : this._zw === 'failed' ? t('rescan_failed') : t('zw_rebuild')}</span></button>`
         : nothing}
+      ${this._gdView(views) ? html`<button class="mr" @click=${() => this._gdStart()}>${icon('guide', 18)}<span class="g">${t('gd_title')}</span></button>` : nothing}
       ${this._phone && !this._fs && !this._hidden('full_screen')
         ? html`<button class="mr" @click=${() => { this._menu = null; this._fs = true; }}>${icon('full', 18)}<span class="g">${t('full_screen')}</span></button>` : nothing}
       ${sample === nothing ? nothing : html`<div class="hr"></div>${sample}`}`;
@@ -1229,6 +1331,7 @@ export class MeshNetworkCard extends LitElement {
     this.updateComplete.then(() => {
       const box = this.renderRoot.querySelector('[data-for]');
       (box?.querySelector<HTMLElement>('.mr[aria-pressed="true"]') ?? box?.querySelector<HTMLElement>('.mr, .x'))?.focus({ preventScroll: true });
+      if (id === 'guide') box?.querySelector('.gstep.cur')?.scrollIntoView({ block: 'nearest' });
     });
   }
 

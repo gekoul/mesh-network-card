@@ -10,6 +10,7 @@ import { parentTimeline } from '../parents';
 import type { Network } from '../types';
 import { busyCount, childCount, childLimit, dayName, isBusy, minLqi, pathToRoot, qOf, QCOL, QINK, rawText, type NetView, type ViewCtx } from './common';
 import { roomsOverview } from './rooms';
+import { guideBox } from './guide';
 
 /** How long an offline node has been gone, or '' when unknown. */
 export function offFor(n: MeshNode, c: Pick<ViewCtx, 'lang'>): string {
@@ -36,7 +37,7 @@ export function renderInfo(views: NetView[], c: ViewCtx, onClose?: () => void) {
   const close = onClose ? html`<button class="x" aria-label=${c.t('close')} @click=${onClose}>✕</button>` : nothing;
   if (!v || !id) {
     const all = views.map((x) => overview(x, c, views.length > 1));
-    return html`<div class="info overview">${close}${c.room ? html`${roomsOverview(views, c)}<details class="whole"><summary>${c.t('rm_net')}</summary>${all}</details>` : all}</div>`;
+    return html`<div class="info overview">${close}${c.guide?.box ? guideBox(c.guide, c) : nothing}${c.room ? html`${roomsOverview(views, c)}<details class="whole"><summary>${c.t('rm_net')}</summary>${all}</details>` : all}</div>`;
   }
   return html`<div class="info node">${close}${node(v, id, c)}</div>`;
 }

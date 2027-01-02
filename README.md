@@ -8,6 +8,7 @@ mesh networks in one place.
 <img src="images/dark-all-circle.png" alt="All networks in Home Assistant's dark theme: Zigbee routers on the outer ring, Thread routers as hexagons on the middle ring, Z-Wave nodes as squares on the inner ring, the network overview with its counts on the right" width="720">
 
 - [Five views](#views): **Tree**, **Columns**, **Circle**, **Web** and **Rooms**. Web and Columns show every device and every connection; Rooms shows each device in its room.
+- A [starter guide](#starter-guide) that helps you build a healthy Zigbee mesh and checks most steps for you.
 - Each router's real uplink: from the coordinator's route table on Zigbee, from each node's own route table on Thread, and from
   each node's last working route on Z-Wave (with the route before it as a backup). Inferred links are marked.
 - Link quality on one colour scale per network, with the raw LQI or RSSI always shown, and the last 7 days of each uplink as a
@@ -151,6 +152,26 @@ they match it, and press **Save**.
 | --- | --- |
 | <img src="images/phone-rooms-light.png" alt="Phone, light theme: floor buttons above the rooms, five view tabs at the bottom" width="230"> | <img src="images/phone-rooms-device-dark.png" alt="Phone, dark theme: a router selected, its route and backup links in the rooms, its details in a sheet below" width="230"> |
 
+## Starter guide
+
+<img src="images/dark-guide.png" alt="Dark theme: a new Zigbee network with the starter guide beside the map; the step about the coordinator is open, with a drawing of a USB extension cable between the computer and the coordinator" width="720">
+
+Nine short steps to a healthy Zigbee mesh, with ZHA or Zigbee2MQTT:
+
+- **The card checks the steps with a round mark** from your real links and routes. Those with a square mark are yours to tick.
+- **An amber mark needs attention.** Open the step to read what is wrong, and press **Show on the map** to see where.
+- **With fewer than ten devices it opens by itself**, until you close it once. Otherwise start it from the **⋮** menu.
+- **Closed, it is a small box** in the side panel, and one line above the map on a phone. **Skip** a step that does not apply to you, or
+  **Stop the guide** when you are done.
+
+The guide does not ask for a number of routers, because that depends on your home: it goes by your links and routes. It needs Home
+Assistant 2025.12 or newer and an administrator; the ticks are kept in Home Assistant. Fill in `wifi_channels` so that it can check
+your channel. To leave the guide out, use `hide: [guide]`.
+
+| The guide on a phone | One line when it is closed |
+| --- | --- |
+| <img src="images/phone-guide-light.png" alt="Phone, light theme: the steps in a sheet over the map" width="230"> | <img src="images/phone-guide-line-dark.png" alt="Phone, dark theme: one line above the map with the next step and how many are done" width="230"> |
+
 ## Screenshots
 
 *Rendered from the sanitised test fixtures (generic names; Z-Wave is a synthetic network), in Home Assistant's default themes.*
@@ -247,7 +268,7 @@ height: fill
 | `circle_max_labels` | `80` | Above this many routers on a ring, the circle labels only the focused node and the nodes linked to it. |
 | `labels` | `{}` | Display names: keys are the device name, IEEE address, device id or Thread extended address. For a Thread router that is not in Matter: the address in its panel, or the full one. |
 | `floor_colors` | `{}` | Colours by floor id, e.g. `ground_floor: '#26a69a'`. CSS colours only. |
-| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary` (the line with weak links, offline devices and **Details**; shown only without the side panel), `info` (the side panel and a device's details), `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample in the **⋮** menu), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button; with `layout: auto` the card then stays full when narrow, as the summary needs it), `arrange` (the **Arrange** button of the Rooms view). |
+| `hide` | `[]` | Parts to hide: `network_switch`, `view_switch`, `floor_filter`, `weak_filter`, `backups`, `collapse`, `rescan`, `legend`, `summary` (the line with weak links, offline devices and **Details**; shown only without the side panel), `info` (the side panel and a device's details), `notes` (the line about integrations without devices, the Wi-Fi overlap hint and the sample in the **⋮** menu), `search`, `changes` (changed since yesterday), `unstable`, `batteries`, `baseline` (save and compare), `border_router_note`, `full_screen` (its button; with `layout: auto` the card then stays full when narrow, as the summary needs it), `arrange` (the **Arrange** button of the Rooms view), `guide` (the starter guide). |
 | `battery_low` | `20` | Battery level (%) at or below which a device is marked and listed as low. |
 | `stability.min_changes` | `3` | Parent changes seen in 7 days from which an end device or Z-Wave node is listed as unstable. |
 | `wifi_channels` | `[]` | Your 2.4 GHz Wi-Fi channels (1–14), for the overlap hint. The card also reads sensors named `sensor.*wifi_channel` or `sensor.*wi_fi_channel`, as ESPHome devices have. |

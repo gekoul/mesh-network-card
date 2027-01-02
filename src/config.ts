@@ -5,7 +5,7 @@ export const NETWORKS: Network[] = ['zigbee', 'thread', 'zwave'];
 export const VIEWS: ViewMode[] = ['tree', 'columns', 'circle', 'web', 'map'];
 export const HIDE_KEYS: HideKey[] = [
   'network_switch', 'view_switch', 'floor_filter', 'weak_filter', 'backups', 'collapse', 'rescan', 'legend', 'summary', 'info', 'notes', 'search',
-  'changes', 'unstable', 'batteries', 'baseline', 'border_router_note', 'full_screen', 'arrange',
+  'changes', 'unstable', 'batteries', 'baseline', 'border_router_note', 'full_screen', 'arrange', 'guide',
 ];
 
 export const DEFAULTS: Omit<CardConfig, 'type'> = {

@@ -1,4 +1,4 @@
-// The pictures in README.md, from the sanitised test fixtures. Usage: npm run build && node scripts/readme-images.mjs
+// The pictures in README.md, from the sanitised test fixtures. Usage: npm run build && node scripts/readme-images.mjs [names]
 import { spawn } from 'node:child_process';
 import { chromium } from '@playwright/test';
 
@@ -71,7 +71,10 @@ const SHOTS = [
   { file: 'dark-floor-plan', ...wide, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: all, act: planned },
   { file: 'phone-rooms-light', ...phone, theme: 'ha-light', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: '&components=zha,matter' },
   { file: 'phone-rooms-device-dark', ...phone, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'map' }, extra: '&components=zha,matter', act: (l) => l('svg.rooms .node').filter({ hasText: 'Router 15' }).first().click() },
-];
+  { file: 'dark-guide', ...wide, theme: 'ha-dark', cfg: { default_network: 'zigbee', default_view: 'circle' }, extra: '&components=zha&small=8', act: (l) => l('[data-step="place"] .nb').filter({ hasText: 'Show me' }).click() },
+  { file: 'phone-guide-light', ...phone, theme: 'ha-light', cfg: { default_network: 'zigbee' }, extra: '&components=zha&small=8', act: (l) => l('.gline').click() },
+  { file: 'phone-guide-line-dark', ...phone, theme: 'ha-dark', cfg: { default_network: 'zigbee' }, extra: '&components=zha&small=8' },
+].filter((s) => process.argv.length < 3 || process.argv.includes(s.file));
 try {
   await Promise.all(SHOTS.map(async (s) => {
     const page = await browser.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: s.scale });

@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.16.0 (2027-01-02)
+
+### Starter guide: build a healthy Zigbee mesh, step by step
+- **A guide beside the map**, in nine short steps: start right, build the backbone, add the rest. It works with ZHA and Zigbee2MQTT.
+- **The card checks seven steps for you** from your real links and routes, and ticks them off as your mesh grows. Two are yours to
+  tick: where the coordinator stands, and pairing battery devices last.
+- **When something needs attention, it says what and where**: a router that others depend on alone, a floor with poor links and no
+  router, a channel that overlaps your Wi-Fi. **Show on the map** takes you there.
+- **New to Zigbee?** With fewer than ten devices the guide opens by itself, even when you only have a coordinator. Close it once and it
+  stays closed.
+- **Already have ten devices or more?** Nothing changes on your card. Start the guide from the **⋮** menu when you want a check-up.
+- **Out of the way when you close it**: a small box in the side panel shows how far you are and the step to look at. On a phone it is one
+  line above the map.
+- **Skip** what does not apply to you, and **Stop the guide** when you are done.
+- In all eleven languages.
+
+### Good to know
+- The guide never asks for a number of routers. How many you need depends on your home, so it looks at your links and routes instead.
+- To check your channel, the card has to know your Wi-Fi channels: fill in **Wi-Fi channels in use** in the card's editor.
+- Your ticks are kept in Home Assistant, the same in every browser. This needs Home Assistant 2025.12 or newer, and only administrators
+  see the guide.
+- To leave it out completely, add `guide` to `hide`.
+
 ## 1.15.0 (2026-12-30)
 
 ### Rooms: see your mesh room by room
