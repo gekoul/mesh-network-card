@@ -195,7 +195,7 @@ export const styles = css`
   .info .kv b { color: var(--primary-text-color); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
   /* 1.5: the side panel as tiles, each network opening with its four counts */
   .side .info.overview { padding: 0; }
-  .side .info.overview > section, .side .info.node, .side .info.lgp { border: 1px solid var(--divider-color); border-radius: 14px; padding: 10px 12px 8px;
+  .side .info.overview > section, .side .info.node, .side .info.lgp, .side .info.guidep { border: 1px solid var(--divider-color); border-radius: 14px; padding: 10px 12px 8px;
     background: var(--card-background-color, transparent); }
   .side .info.overview > section + section { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider-color); }
   .info .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0 2px; }
@@ -389,6 +389,29 @@ export const styles = css`
   .lgnode { fill: transparent; stroke: var(--mesh-good); stroke-width: 2; } .lgnode.plain { stroke: var(--secondary-text-color); } .lgnode.off { stroke: var(--mesh-poor); stroke-dasharray: 3 2; }
   .lgroot { fill: var(--primary-color); } .lgchip { fill: none; stroke: var(--secondary-text-color); } .lgchipdot { fill: var(--secondary-text-color); }
   .lgarc { fill: none; stroke-width: 3; stroke-linecap: round; }
+  /* 1.16: starter guide */
+  .guidep { color: var(--primary-text-color); }
+  .ghead { display: flex; align-items: center; gap: 8px; color: var(--secondary-text-color); font-size: 13px; }
+  .ghead h4, .ghead > b { flex: 1; margin: 0; color: var(--primary-text-color); } .guidep .ghead h4 { font-size: 15px; } .ghead .x { position: static; padding: 4px; }
+  .gbar { display: flex; gap: 3px; margin: 8px 0; } .gbar i { flex: 1; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--primary-text-color) 24%, transparent); } .gbar i.done { background: var(--mesh-good); } .gbar i.problem { background: var(--mesh-fair); }
+  .gkey { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; color: var(--secondary-text-color); } .gkey span { display: inline-flex; align-items: center; gap: 6px; } .gkey .gmark { width: 11px; height: 11px; border-width: 1.5px; } .gkey .gmark.yours { border-radius: 3px; }
+  .gmark { flex: none; box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--primary-text-color) 50%, transparent); display: inline-flex; align-items: center; justify-content: center; font: 700 13px/1 inherit; font-style: normal; }
+  .gmark.yours { border-radius: 5px; } .gmark.done { border-color: var(--mesh-good); background: color-mix(in srgb, var(--mesh-good) 30%, transparent); } .gmark.problem { border-color: var(--mesh-fair); background: color-mix(in srgb, var(--mesh-fair) 30%, transparent); font-weight: 700; }
+  .gmark.skipped { border-style: dashed; } .gmark.todo.next { border-color: var(--primary-color); background: radial-gradient(var(--primary-color) 35%, transparent 40%); }
+  .gstep { margin: 0 -8px; border-radius: 10px; } .gstep.cur { background: var(--mesh-pick); }
+  .ghd { width: 100%; min-height: 34px; padding: 5px 8px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 10px; background: transparent; color: var(--primary-text-color); font-size: 13.5px; line-height: 1.3; text-align: left; }
+  .ghd .g { flex: 1; min-width: 0; position: relative; } .cur > .ghd { font-weight: 600; } .ghd em { font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--secondary-text-color); } .cur > .ghd em { color: var(--primary-text-color); } .ghd:hover { background: color-mix(in srgb, var(--primary-text-color) 7%, transparent); }
+  .gbody { padding: 0 8px 10px 38px; } .gbody p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .gacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .gacts .nb.go { border-color: var(--primary-color); font-weight: 600; } .gacts:not(:has(.nb)) { display: none; }
+  .gpic { display: block; width: 100%; max-width: 300px; margin-top: 8px; } .gp { fill: none; stroke: var(--primary-text-color); stroke-width: 1.6; stroke-linecap: round; } .gp.on { stroke: var(--primary-color); stroke-width: 2.2; } .gp.dot { fill: var(--primary-color); stroke: none; }
+  .gpic text { font-size: 10.5px; text-anchor: middle; fill: var(--primary-text-color); } .gpic text.on { font-weight: 600; }
+  .gall { margin-top: 8px; font-weight: 600; } .gstop { margin-top: 12px; }
+  .gbox { display: block; width: 100%; box-sizing: border-box; margin-bottom: 10px; padding: 10px 12px; text-align: left; border: 1px solid var(--divider-color); border-radius: 14px; background: var(--card-background-color, transparent); color: var(--primary-text-color); font-size: 12.5px; line-height: 1.45; } .gbox:hover { border-color: var(--primary-color); }
+  .gnext { display: flex; gap: 10px; } .gnext > span { min-width: 0; } .gnext b { display: block; font-weight: 600; }
+  :is(.ghd, .gbox):focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+  .gline { background: var(--mesh-pick); } .gline.problem { background: color-mix(in srgb, var(--mesh-fair) 14%, transparent); }
+  .overlay.guide { max-height: calc(100% - 24px); } .phone .ghd { min-height: 44px; } .phone .gacts .nb { height: 44px; }
+  .firstday { position: absolute; left: 0; right: 0; bottom: 24%; margin: auto; max-width: 340px; padding: 0 16px; text-align: center; font-size: 14px; line-height: 1.5; color: var(--secondary-text-color); pointer-events: none; }
   /* 1.8: health summary of a narrow card */
   ha-card.summary { min-height: 0; padding: 14px 16px 16px; gap: 10px; box-sizing: border-box; font-size: 14px; }
   .sumtitle { font-size: 13px; color: var(--secondary-text-color); }

@@ -132,7 +132,8 @@ test.describe('wide', () => {
     const menu = await openMenu(page, 'more');
     await expect(menuRow(page, 'Refresh').locator('em')).toHaveText(/^updated \d/);
     await expect(menuRow(page, 'Rescan Zigbee').locator('em')).toHaveText('about 2 min');
-    await expect(menu.locator('.mr')).toHaveCount(2);
+    await expect(menu.locator('.g')).toContainText(['Refresh', 'Rescan Zigbee', 'Starter guide']);
+    await expect(menu.locator('.mr')).toHaveCount(3);
     const n = await page.evaluate(() => ((window as any).calls.length));
     await menuRow(page, 'Refresh').click();
     await expect.poll(() => page.evaluate(() => (window as any).calls.length)).toBeGreaterThan(n);
@@ -150,7 +151,7 @@ test.describe('wide', () => {
   });
 
   test('hide: every key still removes its control', async ({ page }) => {
-    await load(page, { default_view: 'circle', hide: ['network_switch', 'view_switch', 'search', 'legend', 'full_screen', 'rescan'] });
+    await load(page, { default_view: 'circle', hide: ['network_switch', 'view_switch', 'search', 'legend', 'full_screen', 'rescan', 'guide'] });
     await settled(page);
     await expect(inCard(page, '[data-menu="net"], [data-menu="view"], input.search, .lgbtn, .fsbtn')).toHaveCount(0);
     await expect((await openMenu(page, 'more')).locator('.g')).toHaveText(['Refresh']);

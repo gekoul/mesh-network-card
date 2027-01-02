@@ -35,6 +35,12 @@ if (theme === 'fg' || theme === 'fgl') {
 const cfg = JSON.parse(q.get('cfg') || '{}');
 const get = (f) => fetch('/test/fixtures/' + f).then((r) => r.json());
 const [zha, thread, reg, zw] = await Promise.all([get('zha-house-a.json'), get('thread-house-a.json'), get('registry-house-a.json'), get('zwave-synthetic.json')]);
+// ?small=N: the Zigbee network with its coordinator and the first N devices only (1.16 starter guide).
+if (q.get('small') != null) {
+  zha.splice(1 + Number(q.get('small')));
+  const kept = new Set(zha.map((d) => d.ieee));
+  for (const d of zha) d.neighbors = (d.neighbors || []).filter((n) => kept.has(n.ieee));
+}
 // ?external=1|2: a small Thread network with one or two routers that are not Matter devices (issue #24, synthetic).
 if (q.get('external')) {
   const addr = (h) => Number(BigInt('0x' + h)), b64 = (h) => btoa(h.match(/../g).map((x) => String.fromCharCode(parseInt(x, 16))).join(''));

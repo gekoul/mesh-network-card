@@ -20,6 +20,7 @@ const PATH = {
   minus: 'M5 11h14v2H5z',
   map: 'M3 3h8v8H3zm10 0h8v5h-8zm0 7h8v11h-8zM3 13h8v8H3z',
   check: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z',
+  guide: 'M3 5.4 4.4 4l1.3 1.3L8.6 2.4 10 3.8 5.7 8zM12 5h9v2h-9zM3 12.4 4.4 11l1.3 1.3 2.9-2.9 1.4 1.4L5.7 15zM12 12h9v2h-9zM4 18h4v2H4zm8 1h9v2h-9z',
   undo: 'M12.5 8c-2.6 0-5 1-6.9 2.6L2 7v9h9l-3.6-3.6A8 8 0 0 1 20 16l2.4-.8A10.5 10.5 0 0 0 12.5 8',
   arrange: 'M12 2 8 6h3v5H6V8l-4 4 4 4v-3h5v5H8l4 4 4-4h-3v-5h5v3l4-4-4-4v3h-5V6h3z',
   warn: 'M12 2 1 21h22zm1 16h-2v-2h2zm0-4h-2v-4h2z',

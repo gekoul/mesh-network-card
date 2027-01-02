@@ -11,6 +11,7 @@ import type { Battery } from '../battery';
 import type { Change } from '../trends';
 import type { Arranger } from './rooms-arrange';
 import type { Plan } from './rooms-plan';
+import type { GuideCtx } from './guide';
 
 export const ICONS: Record<Kind, string> = {
   coord: 'mdi:router-wireless', plug: 'mdi:power-plug', bulb: 'mdi:lightbulb', repeater: 'mdi:access-point', router: 'mdi:router',
@@ -85,6 +86,8 @@ export interface ViewCtx extends ViewState {
     /** The side panel is shown. */
     panel: boolean;
   } | null;
+  /** Starter guide (1.16); null when it is not in use here. */
+  guide: GuideCtx | null;
   /** Changes since the last earlier day and unstable devices, per network (1.6). */
   trend: Partial<Record<Network, { day: number | null; items: Change[]; unstable: { id: string; n: number }[] }>>;
   /** Wi-Fi overlap note per network (1.4), for the Network block of the panel (1.8.3). */

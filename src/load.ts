@@ -34,7 +34,8 @@ export function zigbeeSource(hass: Pick<HomeAssistant, 'config'> | undefined, cf
   return !c || c.includes('zha') ? 'zha' : 'zigbee2mqtt';
 }
 
-export async function loadNetwork(hass: HomeAssistant, net: Network, cfg: CardConfig, reg: Registries): Promise<NetState> {
+/** `alone`: a Zigbee coordinator without devices is a network to show (the starter guide begins there, 1.16). */
+export async function loadNetwork(hass: HomeAssistant, net: Network, cfg: CardConfig, reg: Registries, alone = false): Promise<NetState> {
   if (hass.user && hass.user.is_admin === false)
     return { status: 'error', error: { code: 'admin_required', message: 'admin_required' } };
   try {
@@ -57,7 +58,7 @@ export async function loadNetwork(hass: HomeAssistant, net: Network, cfg: CardCo
       graph = normaliseZwave(raw, reg, cfg);
     } else graph = normaliseThread(await fetchThread(hass, cfg), reg, cfg);
     // Only a coordinator, controller or border router (a fresh install, Matter with no Thread devices yet) counts as empty.
-    if (![...graph.nodes.keys()].some((id) => !graph.rootIds.includes(id)) && !graph.others?.length)
+    if (![...graph.nodes.keys()].some((id) => !graph.rootIds.includes(id)) && !graph.others?.length && !(alone && net === 'zigbee' && graph.rootIds.length))
       return { status: 'error', error: { code: 'not_loaded', message: 'empty' } };
     const fetchedAt = graph.network?.source === 'zigbee2mqtt' ? graph.fetchedAt : new Date();
     return { status: 'ok', graph, topo: computeTopology(graph, cfg), fetchedAt, entryId };
